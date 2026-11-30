@@ -433,19 +433,17 @@ function buildClassesTab() {
 }
 function renderClassAdmin() {
   const list = state.allClasses.filter((c) => c.namHoc === state.classYearFilter);
-  $('classAdmin').innerHTML = list.length ? `<div class="tablewrap"><table>
-    <tr><th>Lớp</th><th>GVCN</th><th>Sĩ số</th><th>Trạng thái</th><th></th></tr>
-    ${list.map((c) => `<tr>
-      <td><strong>${esc(c.lop)}</strong></td>
-      <td><input type="text" data-gvcn="${esc(c.lop)}" value="${esc(c.gvcn || '')}" style="margin:0"></td>
-      <td><input type="number" data-siso="${esc(c.lop)}" value="${c.siSo ?? ''}" style="margin:0;width:80px"></td>
-      <td>${c.active ? 'Đang dùng' : '<span class="err">Ngừng dùng</span>'}</td>
-      <td><div class="flex">
+  $('classAdmin').innerHTML = list.length ? list.map((c) => `<div class="viol-item">
+      <div class="viol-head"><strong style="font-size:1.05rem">${esc(c.lop)}</strong>
+        ${c.active ? '<span class="badge">Đang dùng</span>' : '<span class="badge" style="background:#fee2e2;color:#b91c1c">Ngừng dùng</span>'}</div>
+      <label>GVCN <input type="text" data-gvcn="${esc(c.lop)}" value="${esc(c.gvcn || '')}"></label>
+      <label>Sĩ số <input type="number" data-siso="${esc(c.lop)}" value="${c.siSo ?? ''}"></label>
+      <div class="flex" style="margin-top:10px">
         <button class="btn small" data-saveclass="${esc(c.lop)}">Lưu</button>
         <button class="btn small" data-renameclass="${esc(c.lop)}">Đổi tên</button>
         <button class="btn small ${c.active ? 'danger' : ''}" data-activeclass="${esc(c.lop)}" data-active="${c.active ? '0' : '1'}">${c.active ? 'Ngừng dùng' : 'Dùng lại'}</button>
-      </div></td></tr>`).join('')}
-    </table></div>` : '<p class="muted">Năm học này chưa có lớp nào.</p>';
+      </div>
+    </div>`).join('') : '<p class="muted">Năm học này chưa có lớp nào.</p>';
   document.querySelectorAll('[data-saveclass]').forEach((b) => b.addEventListener('click', async () => {
     const lop = b.dataset.saveclass;
     await api(`/api/admin/classes/${encodeURIComponent(lop)}?namHoc=${encodeURIComponent(state.classYearFilter)}`, {
