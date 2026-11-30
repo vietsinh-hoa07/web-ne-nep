@@ -114,7 +114,7 @@ async function redisHGetAllJSON(key) {
 const DEFAULT_NAM_HOC = '2026–2027';
 function defaultDB() {
   return {
-    users: [], entries: [], attendance: {},
+    users: [], entries: [], attendance: {}, bonus: [],
     classes: SEED_CLASSES.map((c) => ({ ...c, namHoc: DEFAULT_NAM_HOC, active: true })),
     violations: core.DEFAULT_VIOLATIONS.map((v) => ({ ...v })),
     weeks: {},
@@ -286,6 +286,7 @@ function syncDefaultViolations(db) {
 }
 function finishLoadDB(db) {
   syncDefaultViolations(db);
+  if (!Array.isArray(db.bonus)) db.bonus = [];
   // Di trú nhẹ cho dữ liệu cũ: lớp nào chưa có năm học / trạng thái thì bổ sung
   for (const c of db.classes || []) {
     if (!c.namHoc) c.namHoc = db.currentNamHoc || DEFAULT_NAM_HOC;
@@ -457,7 +458,36 @@ function summaryFor(db, week) {
   return core.computeSummary({
     classes: weekClasses(db, week), entries, violations: db.violations,
     attendance: weekAttendance(db, week), locked: weekLocked(db, week),
+    bonus: (db.bonus || []).filter((b) => Number(b.week) === Number(week)),
   });
+}
+// Các tuần đã có dữ liệu (đã mở tuần hoặc đã có phiếu), tăng dần.
+function weeksWithData(db) {
+  const set = new Set(Object.keys(db.weeks || {}).map(Number));
+  for (const e of db.entries) set.add(Number(e.week));
+  return [...set].filter((w) => w > 0).sort((a, b) => a - b);
+}
+// Lũy kế tổng điểm trừ + vị thứ của mọi lớp từ đầu năm đến hết tuần uptoWeek
+// (cộng dồn tổng từng tuần, xếp hạng lại trên tổng lũy kế).
+function cumulativeFor(db, uptoWeek) {
+  const weeks = weeksWithData(db).filter((w) => w <= Number(uptoWeek));
+  const byLop = new Map();
+  for (const w of weeks) {
+    const { rows } = summaryFor(db, w);
+    for (const r of rows) {
+      const cur = byLop.get(r.lop) || { lop: r.lop, gvcn: r.gvcn, tnxkPoints: 0, sdbPoints: 0, bonusPoints: 0, total: 0 };
+      cur.gvcn = r.gvcn;
+      cur.tnxkPoints += r.tnxkPoints;
+      cur.sdbPoints += r.sdbPoints + (r.hasMuc8 ? (r.muc8Points || 0) : 0);
+      cur.bonusPoints += r.bonusPoints || 0;
+      cur.total += r.total;
+      byLop.set(r.lop, cur);
+    }
+  }
+  const rows = [...byLop.values()];
+  for (const r of rows) r.rank = 1 + rows.filter((x) => x.total > r.total).length;
+  rows.sort((a, b) => a.rank - b.rank || a.lop.localeCompare(b.lop));
+  return { weeks, rows };
 }
 function entryView(db, e) {
   const v = db.violations.find((x) => x.id === e.violationId);
@@ -488,7 +518,7 @@ async function exportFull(db, week) {
     ws.getCell(`F${r}`).value = row.tnxkPoints;
     ws.getCell(`G${r}`).value = row.sdbText || null;
     ws.getCell(`H${r}`).value = row.sdbPoints + (row.hasMuc8 ? (row.muc8Points ?? 0) : 0);
-    ws.getCell(`I${r}`).value = { formula: `SUM(F${r}+H${r})` };
+    ws.getCell(`I${r}`).value = { formula: row.bonusPoints ? `SUM(F${r}+H${r})+${row.bonusPoints}` : `SUM(F${r}+H${r})` };
     ws.getCell(`J${r}`).value = { formula: `RANK(I${r},$I$6:$I$47,0)` };
     ws.getCell(`K${r}`).value = { formula: `IF(J${r}<=3,"Tuyên dương","")` };
     ws.getCell(`L${r}`).value = row.warnings.length ? row.warnings.join(' ') : null;
@@ -576,7 +606,14 @@ const handler = async (req, res) => {
             delete v.createdByName; delete v.createdBy;
             return v;
           });
-        return send(res, 200, { week, gvcn: cls.gvcn, row, entries });
+        // Lũy kế đến tuần hiện tại (tuần mới nhất có dữ liệu) cho GVCN xem
+        const latestWeek = weeksWithData(db).at(-1) || week;
+        const cumRow = cumulativeFor(db, latestWeek).rows.find((r) => r.lop === lop);
+        const cumulative = cumRow ? { upto: latestWeek, total: cumRow.total, rank: cumRow.rank } : null;
+        const bonus = (db.bonus || [])
+          .filter((b) => Number(b.week) === week && b.lop === lop)
+          .map((b) => ({ points: b.points, reason: b.reason }));
+        return send(res, 200, { week, gvcn: cls.gvcn, row, entries, cumulative, bonus });
       }
 
       const me = await currentUser(req, db);
@@ -678,6 +715,51 @@ const handler = async (req, res) => {
         const week = Number(url.searchParams.get('week')) || 0;
         const { rows, muc8Points } = summaryFor(db, week);
         return send(res, 200, { week, locked: weekLocked(db, week), muc8Points, rows });
+      }
+      if (p === '/api/cumulative' && req.method === 'GET') {
+        if (!isAdmin) return send(res, 403, { error: 'Chỉ quản trị xem được bảng lũy kế toàn trường' });
+        const all = weeksWithData(db);
+        const upto = Number(url.searchParams.get('upto')) || all.at(-1) || 0;
+        const { weeks, rows } = cumulativeFor(db, upto);
+        return send(res, 200, { upto, weeks: all, rows });
+      }
+
+      // ----- Điểm cộng phong trào (chỉ admin) -----
+      if (p === '/api/bonus' && req.method === 'GET') {
+        if (!isAdmin) return send(res, 403, { error: 'Chỉ quản trị xem được điểm cộng' });
+        const week = Number(url.searchParams.get('week')) || 0;
+        const items = (db.bonus || []).filter((b) => Number(b.week) === week)
+          .slice().sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+        return send(res, 200, { week, items });
+      }
+      if (p === '/api/bonus' && req.method === 'POST') {
+        if (!isAdmin) return send(res, 403, { error: 'Chỉ quản trị cộng được điểm' });
+        const body = await readBody(req);
+        const week = Number(body.week) || 0;
+        const lop = String(body.lop || '').trim();
+        const points = Number(body.points);
+        const reason = String(body.reason || '').trim();
+        if (!week) return send(res, 400, { error: 'Chưa chọn tuần' });
+        if (!(db.classes || []).some((c) => c.lop === lop)) return send(res, 400, { error: 'Lớp không hợp lệ' });
+        if (!Number.isInteger(points) || points <= 0 || points > 1000) return send(res, 400, { error: 'Điểm cộng phải là số nguyên dương (tối đa 1000)' });
+        if (!reason || reason.length > 200) return send(res, 400, { error: 'Cần ghi phong trào / lý do cộng điểm' });
+        const item = {
+          id: 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+          week, lop, points, reason,
+          createdBy: me.id, createdByName: me.name, createdAt: new Date().toISOString(),
+        };
+        db.bonus.push(item);
+        await saveDB(db);
+        return send(res, 201, { ok: true, item });
+      }
+      if (p.startsWith('/api/bonus/') && req.method === 'DELETE') {
+        if (!isAdmin) return send(res, 403, { error: 'Chỉ quản trị xóa được điểm cộng' });
+        const id = decodeURIComponent(p.slice('/api/bonus/'.length));
+        const before = db.bonus.length;
+        db.bonus = db.bonus.filter((b) => b.id !== id);
+        if (db.bonus.length === before) return send(res, 404, { error: 'Không thấy mục điểm cộng này' });
+        await saveDB(db);
+        return send(res, 200, { ok: true });
       }
       if (p === '/api/class-detail' && req.method === 'GET') {
         // Chi tiết theo lớp trong trang quản trị: chỉ admin. GVCN dùng
