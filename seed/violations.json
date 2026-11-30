@@ -1,0 +1,420 @@
+[
+  {
+    "id": "sdb-thieu-ky-ghi",
+    "muc": 1,
+    "name": "SĐB thiếu ký/ghi tiết, PPCT, tên bài dạy",
+    "short": "SĐB không ký đủ tiết/không ghi PPCT, tên bài dạy",
+    "source": "SDB",
+    "points": -1,
+    "per": "tiet"
+  },
+  {
+    "id": "vang-co-phep",
+    "muc": 2,
+    "name": "Vắng học có phép",
+    "short": "vắng có phép",
+    "source": "BOTH",
+    "points": -2,
+    "per": "student"
+  },
+  {
+    "id": "di-tre",
+    "muc": 2,
+    "name": "Đi trễ (sinh hoạt 15p / tiết 1)",
+    "short": "đi trễ",
+    "source": "BOTH",
+    "points": -2,
+    "per": "student"
+  },
+  {
+    "id": "gvcn-khong-tong-ket",
+    "muc": 2,
+    "name": "GVCN không tổng kết / không ký tổng kết",
+    "short": "GVCN không tổng kết/không ký",
+    "source": "SDB",
+    "points": -2,
+    "per": "lan"
+  },
+  {
+    "id": "vang-khong-phep",
+    "muc": 3,
+    "name": "Vắng học / vắng lễ, ngoại khóa không phép",
+    "short": "vắng không phép",
+    "source": "BOTH",
+    "points": -5,
+    "per": "student"
+  },
+  {
+    "id": "dep-le",
+    "muc": 3,
+    "name": "Đi dép lê / crocs / dép gót quá cao",
+    "short": "dép lê",
+    "source": "BOTH",
+    "points": -5,
+    "per": "student"
+  },
+  {
+    "id": "son-mong-moi",
+    "muc": 3,
+    "name": "Sơn móng tay/chân, son môi",
+    "short": "son móng/son môi",
+    "source": "BOTH",
+    "points": -5,
+    "per": "student"
+  },
+  {
+    "id": "sai-dong-phuc",
+    "muc": 3,
+    "name": "Không mang / sai đồng phục",
+    "short": "sai đồng phục",
+    "source": "BOTH",
+    "points": -5,
+    "per": "student"
+  },
+  {
+    "id": "khong-dong-thung",
+    "muc": 3,
+    "name": "Không đóng thùng",
+    "short": "k đóng thùng",
+    "source": "BOTH",
+    "points": -5,
+    "per": "student"
+  },
+  {
+    "id": "ra-ngoai-khong-li-do",
+    "muc": 3,
+    "name": "Ra ngoài trong giờ học không có lí do",
+    "short": "ra ngoài trong giờ không lí do",
+    "source": "BOTH",
+    "points": -5,
+    "per": "student"
+  },
+  {
+    "id": "khong-bang-ten",
+    "muc": 3,
+    "name": "Không có bảng tên",
+    "short": "k bten",
+    "source": "BOTH",
+    "points": -5,
+    "per": "student"
+  },
+  {
+    "id": "khong-logo",
+    "muc": 3,
+    "name": "Không có logo",
+    "short": "k logo",
+    "source": "BOTH",
+    "points": -5,
+    "per": "student"
+  },
+  {
+    "id": "bang-ten-logo-dan",
+    "muc": 3,
+    "name": "Bảng tên / logo DÁN (dễ rớt)",
+    "short": "bảng tên/logo dán",
+    "source": "BOTH",
+    "points": -5,
+    "per": "student"
+  },
+  {
+    "id": "khong-ghe-chao-co",
+    "muc": 3,
+    "name": "Không có ghế ngồi tiết chào cờ / ôm nhau khi ngồi chào cờ",
+    "short": "không ghế chào cờ",
+    "source": "TNXK",
+    "points": -5,
+    "per": "student"
+  },
+  {
+    "id": "ngoi-sang-hang-lop-khac",
+    "muc": 3,
+    "name": "Ngồi sang hàng lớp khác",
+    "short": "ngồi sang hàng lớp khác",
+    "source": "TNXK",
+    "points": -5,
+    "per": "student"
+  },
+  {
+    "id": "noi-chuyen-trong-gio",
+    "muc": 3,
+    "name": "Nói chuyện trong giờ học",
+    "short": "nói chuyện",
+    "source": "BOTH",
+    "points": -5,
+    "per": "student"
+  },
+  {
+    "id": "khong-chu-y",
+    "muc": 3,
+    "name": "Không chú ý nghe giảng / nằm gục trên bàn",
+    "short": "không chú ý nghe giảng",
+    "source": "SDB",
+    "points": -5,
+    "per": "student"
+  },
+  {
+    "id": "dung-hanh-lang",
+    "muc": 3,
+    "name": "Đứng ở hành lang khi trống đánh vào lớp",
+    "short": "đứng ở hành lang khi trống vào lớp",
+    "source": "BOTH",
+    "points": -5,
+    "per": "student"
+  },
+  {
+    "id": "loi-khac",
+    "muc": 3,
+    "name": "Lỗi phát sinh khác (tự nhập điểm + mô tả)",
+    "short": "",
+    "source": "BOTH",
+    "points": 0,
+    "per": "lan",
+    "manual": true
+  },
+  {
+    "id": "gio-b",
+    "muc": 4,
+    "name": "SĐB có giờ B",
+    "short": "giờ B",
+    "source": "SDB",
+    "points": -10,
+    "per": "gio"
+  },
+  {
+    "id": "gio-c",
+    "muc": 4,
+    "name": "SĐB có giờ C",
+    "short": "giờ C",
+    "source": "SDB",
+    "points": -20,
+    "per": "gio"
+  },
+  {
+    "id": "gio-d",
+    "muc": 4,
+    "name": "SĐB có giờ D",
+    "short": "giờ D",
+    "source": "SDB",
+    "points": -30,
+    "per": "gio"
+  },
+  {
+    "id": "cup-tiet",
+    "muc": 5,
+    "name": "Cúp tiết",
+    "short": "cúp tiết",
+    "source": "BOTH",
+    "points": -10,
+    "per": "student"
+  },
+  {
+    "id": "xa-rac-an-trong-gio",
+    "muc": 5,
+    "name": "Xả rác trên lớp sau khi ăn / ăn trong giờ",
+    "short": "xả rác/ăn trong giờ",
+    "source": "BOTH",
+    "points": -10,
+    "per": "student"
+  },
+  {
+    "id": "khong-ghi-vang",
+    "muc": 5,
+    "name": "Không ghi vắng vào SĐB (không vắng cũng ghi V0)",
+    "short": "không ghi vắng",
+    "source": "SDB",
+    "points": -10,
+    "per": "lan"
+  },
+  {
+    "id": "nhan-do-an-cong",
+    "muc": 5,
+    "name": "Nhận đồ ăn ở cổng / xuống canteen mua đồ ăn trong giờ",
+    "short": "nhận đồ ăn ở cổng/xuống canteen trong giờ",
+    "source": "BOTH",
+    "points": -10,
+    "per": "student"
+  },
+  {
+    "id": "di-cong-giao-vien",
+    "muc": 5,
+    "name": "Đi cổng dành cho cán bộ giáo viên, nhân viên",
+    "short": "đi cổng giáo viên",
+    "source": "BOTH",
+    "points": -10,
+    "per": "student"
+  },
+  {
+    "id": "dung-dien-thoai",
+    "muc": 5,
+    "name": "Sử dụng điện thoại không có sự cho phép của GV",
+    "short": "sử dụng điện thoại",
+    "source": "BOTH",
+    "points": -10,
+    "per": "student"
+  },
+  {
+    "id": "dung-bang-ten-khac",
+    "muc": 5,
+    "name": "Dùng bảng tên lớp cũ / bảng tên của HS khác",
+    "short": "dùng bten trường khác",
+    "source": "BOTH",
+    "points": -10,
+    "per": "student"
+  },
+  {
+    "id": "khong-mu-bao-hiem",
+    "muc": 6,
+    "name": "Vi phạm giao thông / không đội mũ bảo hiểm",
+    "short": "k đội mũ bảo hiểm",
+    "source": "TNXK",
+    "points": -20,
+    "per": "student"
+  },
+  {
+    "id": "bao-sai-ten-lop",
+    "muc": 6,
+    "name": "Báo sai tên, lớp / khai báo gian dối",
+    "short": "báo sai tên/lớp",
+    "source": "BOTH",
+    "points": -20,
+    "per": "student"
+  },
+  {
+    "id": "hut-thuoc",
+    "muc": 6,
+    "name": "Hút thuốc / thuốc lá điện tử",
+    "short": "hút thuốc",
+    "source": "BOTH",
+    "points": -20,
+    "per": "student"
+  },
+  {
+    "id": "uong-ruou-danh-bai",
+    "muc": 6,
+    "name": "Uống rượu / đánh bài",
+    "short": "uống rượu/đánh bài",
+    "source": "BOTH",
+    "points": -20,
+    "per": "student"
+  },
+  {
+    "id": "gay-go-danh-nhau",
+    "muc": 6,
+    "name": "Gây rối, tụ tập gây gổ / đánh nhau",
+    "short": "đánh nhau",
+    "source": "BOTH",
+    "points": -20,
+    "per": "student"
+  },
+  {
+    "id": "khuyen-tai-toc",
+    "muc": 6,
+    "name": "Khuyên tai/mũi, cạo trọc, tóc xẻ đường, uốn/nhuộm tóc",
+    "short": "khuyên tai/tóc nhuộm",
+    "source": "BOTH",
+    "points": -20,
+    "per": "student"
+  },
+  {
+    "id": "tap-trung-muon",
+    "muc": 6,
+    "name": "Lớp tập trung muộn (chào cờ, meeting…)",
+    "short": "Tập trung muộn",
+    "source": "TNXK",
+    "points": -20,
+    "per": "lan"
+  },
+  {
+    "id": "khong-hoan-thanh-nhiem-vu",
+    "muc": 6,
+    "name": "Lớp không hoàn thành nhiệm vụ được giao (trực tuần, lao động…)",
+    "short": "không hoàn thành nhiệm vụ",
+    "source": "BOTH",
+    "points": -20,
+    "per": "lan"
+  },
+  {
+    "id": "ve-sinh-khong-dat",
+    "muc": 6,
+    "name": "Vệ sinh không đạt / phòng học bẩn",
+    "short": "phòng học bẩn",
+    "source": "BOTH",
+    "points": -20,
+    "per": "lan"
+  },
+  {
+    "id": "de-doa-tnxk",
+    "muc": 7,
+    "name": "Đe dọa TNXK / cố tình bỏ trốn tổ nề nếp, TNXK",
+    "short": "đe dọa/bỏ trốn TNXK",
+    "source": "BOTH",
+    "points": -30,
+    "per": "student"
+  },
+  {
+    "id": "mang-hung-khi",
+    "muc": 7,
+    "name": "Mang hung khí đến trường",
+    "short": "mang hung khí",
+    "source": "BOTH",
+    "points": -30,
+    "per": "student"
+  },
+  {
+    "id": "vo-le-gv",
+    "muc": 7,
+    "name": "Vô lễ với giáo viên",
+    "short": "vô lễ với GV",
+    "source": "BOTH",
+    "points": -30,
+    "per": "student"
+  },
+  {
+    "id": "treo-rao",
+    "muc": 7,
+    "name": "Trèo rào",
+    "short": "trèo rào",
+    "source": "BOTH",
+    "points": -30,
+    "per": "student"
+  },
+  {
+    "id": "vi-pham-quy-che-thi",
+    "muc": 7,
+    "name": "Vi phạm quy chế thi",
+    "short": "vi phạm quy chế thi",
+    "source": "BOTH",
+    "points": -30,
+    "per": "student"
+  },
+  {
+    "id": "khong-nop-sdb",
+    "muc": 8,
+    "name": "Không nộp sổ đầu bài",
+    "short": "Không nộp SĐB",
+    "source": "SDB",
+    "points": null,
+    "per": "lan",
+    "special": "muc8"
+  },
+  {
+    "id": "sdb-p",
+    "muc": 2,
+    "name": "SĐB: số vắng có phép “p”",
+    "short": "p",
+    "source": "SDB",
+    "points": -2,
+    "per": "count",
+    "prefix": "p"
+  },
+  {
+    "id": "sdb-kp",
+    "muc": 3,
+    "name": "SĐB: số vắng không phép “kp”",
+    "short": "kp",
+    "source": "SDB",
+    "points": -5,
+    "per": "count",
+    "prefix": "kp"
+  }
+]
