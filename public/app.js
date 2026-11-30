@@ -51,9 +51,9 @@ async function boot() {
 }
 function buildTabs() {
   const tabs = [];
-  if (['tnxk', 'admin'].includes(state.me.role)) tabs.push(['entry', 'Nhập phiếu']);
+  if (['tnxk', 'admin'].includes(state.me.role)) tabs.push(['entry', 'Nhập lỗi']);
   if (state.me.role === 'admin') {
-    tabs.push(['summary', 'Tổng hợp tuần'], ['users', 'Tài khoản'], ['classes', 'Danh sách lớp'], ['violations', 'Bảng điểm trừ']);
+    tabs.push(['summary', 'Tổng hợp tuần'], ['cumulative', 'Lũy kế'], ['bonus', 'Điểm cộng'], ['users', 'Tài khoản'], ['classes', 'Danh sách lớp'], ['violations', 'Bảng điểm trừ']);
   }
   $('tabbar').innerHTML = tabs.map(([id, label]) => `<button class="tabbtn" data-tab="${id}">${label}</button>`).join('');
   document.querySelectorAll('.tabbtn').forEach((btn) => btn.addEventListener('click', () => showTab(btn.dataset.tab)));
@@ -62,6 +62,8 @@ function showTab(id) {
   document.querySelectorAll('.tabbtn').forEach((b) => b.classList.toggle('active', b.dataset.tab === id));
   document.querySelectorAll('.tabpage').forEach((pg) => { pg.hidden = pg.id !== `tab-${id}`; });
   if (id === 'summary') loadSummary();
+  if (id === 'cumulative') loadCumulative();
+  if (id === 'bonus') loadBonus();
 }
 
 // ---------- Form nhập phiếu ----------
@@ -254,18 +256,71 @@ async function loadSummary() {
   try {
     const data = await api(`/api/summary?week=${week()}`);
     $('summaryMeta').textContent = `Tuần ${data.week} — ${data.locked ? 'ĐÃ KHÓA' : 'chưa khóa'}${data.muc8Points != null ? ` · điểm Mục 8 tuần này: ${data.muc8Points}` : ''}`;
-    $('summaryTable').innerHTML = `<tr><th>Lớp</th><th>GVCN</th><th>Vắng CC</th><th>TNXK</th><th>Điểm</th><th>SĐB</th><th>Điểm</th><th>Tổng</th><th>Vị thứ</th><th>Đánh giá</th></tr>` +
+    $('summaryTable').innerHTML = `<tr><th>Lớp</th><th>GVCN</th><th>Vắng CC</th><th>TNXK</th><th>Điểm</th><th>SĐB</th><th>Điểm</th><th>Điểm cộng</th><th>Tổng</th><th>Vị thứ</th><th>Đánh giá</th></tr>` +
       data.rows.map((r) => `<tr class="${r.rank <= 3 ? 'top3' : ''}">
         <td><strong>${esc(r.lop)}</strong>${r.warnings.map((w) => `<div class="warn">⚠ ${esc(w)}</div>`).join('')}</td>
         <td>${esc(r.gvcn || '')}</td><td>${esc(r.vangChaoCo || '')}</td>
         <td>${esc(r.tnxkText || '')}</td><td>${r.tnxkPoints}</td>
         <td>${esc(r.sdbText || '')}</td><td>${r.sdbPoints + (r.hasMuc8 ? (r.muc8Points ?? 0) : 0)}</td>
+        <td>${r.bonusPoints || 0}</td>
         <td><strong>${r.total}</strong></td><td>${r.rank}</td><td>${esc(r.danhGia || '')}</td></tr>`).join('');
     const sel = $('detailClassSelect');
     const current = sel.value;
     sel.innerHTML = data.rows.map((r) => `<option value="${esc(r.lop)}">${esc(r.lop)}</option>`).join('');
     if (current) sel.value = current;
   } catch (e) { $('summaryMeta').textContent = e.message; }
+}
+async function loadCumulative() {
+  if (state.me.role !== 'admin') return;
+  try {
+    const sel = $('cumWeekSelect');
+    const upto = sel.value ? Number(sel.value) : 0;
+    const data = await api(`/api/cumulative${upto ? `?upto=${upto}` : ''}`);
+    const current = sel.value;
+    sel.innerHTML = (data.weeks || []).map((w) => `<option value="${w}">Tuần ${w}</option>`).join('');
+    sel.value = current && (data.weeks || []).includes(Number(current)) ? current : data.upto;
+    $('cumMeta').textContent = `Lũy kế từ đầu năm học đến hết tuần ${data.upto} · ${data.rows.length} lớp`;
+    $('cumTable').innerHTML = `<tr><th>Lớp</th><th>GVCN</th><th>TNXK</th><th>SĐB</th><th>Điểm cộng</th><th>Tổng điểm trừ</th><th>Vị thứ</th></tr>` +
+      data.rows.map((r) => `<tr class="${r.rank <= 3 ? 'top3' : ''}">
+        <td><strong>${esc(r.lop)}</strong></td><td>${esc(r.gvcn || '')}</td>
+        <td>${r.tnxkPoints}</td><td>${r.sdbPoints}</td><td>${r.bonusPoints || 0}</td>
+        <td><strong>${r.total}</strong></td><td>${r.rank}</td></tr>`).join('');
+  } catch (e) { $('cumMeta').textContent = e.message; }
+}
+// ---------- Điểm cộng phong trào ----------
+async function loadBonus() {
+  if (state.me.role !== 'admin') return;
+  const sel = $('bonusClassSelect');
+  if (!sel.options.length) {
+    sel.innerHTML = state.classes.map((c) => `<option value="${esc(c.lop)}">${esc(c.lop)}</option>`).join('');
+  }
+  try {
+    const data = await api(`/api/bonus?week=${week()}`);
+    $('bonusList').innerHTML = data.items.length ? data.items.map((b) => `
+      <div class="entry-row">
+        <div><strong>${esc(b.lop)}</strong> — ${esc(b.reason)} <span class="badge">+${b.points} điểm</span></div>
+        <div class="meta">Người cộng: ${esc(b.createdByName || '')} · <button class="btn small danger" data-del-bonus="${esc(b.id)}">Xóa</button></div>
+      </div>`).join('') : '<p class="muted">Tuần này chưa có điểm cộng nào.</p>';
+    document.querySelectorAll('[data-del-bonus]').forEach((btn) => btn.addEventListener('click', async () => {
+      if (!confirm('Xóa điểm cộng này?')) return;
+      try { await api(`/api/bonus/${encodeURIComponent(btn.dataset.delBonus)}`, { method: 'DELETE' }); loadBonus(); loadSummary(); }
+      catch (e) { $('bonusErr').textContent = e.message; }
+    }));
+  } catch (e) { $('bonusErr').textContent = e.message; }
+}
+async function addBonus() {
+  $('bonusErr').textContent = '';
+  try {
+    await api('/api/bonus', {
+      method: 'POST',
+      body: {
+        week: week(), lop: $('bonusClassSelect').value,
+        points: Number($('bonusPoints').value), reason: $('bonusReason').value,
+      },
+    });
+    $('bonusPoints').value = ''; $('bonusReason').value = '';
+    loadBonus(); loadSummary();
+  } catch (e) { $('bonusErr').textContent = e.message; }
 }
 async function loadClassDetail() {
   const lop = $('detailClassSelect').value;
@@ -476,6 +531,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('attKp').addEventListener('input', updateAttPreview);
   $('btnSaveAtt').addEventListener('click', saveAttendance);
   $('btnReloadSummary').addEventListener('click', loadSummary);
+  $('btnReloadCum').addEventListener('click', loadCumulative);
+  $('cumWeekSelect').addEventListener('change', loadCumulative);
+  $('btnAddBonus').addEventListener('click', addBonus);
   $('btnImport').addEventListener('click', importExcel);
   $('btnClassDetail').addEventListener('click', loadClassDetail);
   $('btnExport').addEventListener('click', () => { location.href = `/api/export?week=${week()}`; });
