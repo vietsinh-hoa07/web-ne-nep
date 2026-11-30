@@ -1,0 +1,874 @@
+'use strict';
+/*
+ * Web tổng kết nề nếp — THPT Cư M'gar (host riêng, cùng phong cách web thi thử).
+ * Chỉ dùng module có sẵn của Node.js + exceljs (chỉ để xuất Excel theo mẫu).
+ *
+ * Vai trò:
+ *  - admin (anh Sinh): đăng nhập bằng tên đăng nhập để trống hoặc "admin" +
+ *    ADMIN_PASSWORD. Toàn quyền: tài khoản, chốt khóa tuần, bảng điểm trừ,
+ *    tổng hợp, xuất Excel.
+ *  - tnxk: nhập phiếu CẢ HAI nguồn TNXK và SĐB (không còn vai sdb riêng),
+ *    sửa/xóa phiếu của mình khi tuần chưa khóa. Mỗi tài khoản TNXK được
+ *    admin gán phụ trách theo KHỐI (10/11/12, có thể nhiều khối): chỉ thấy
+ *    và nhập được lớp thuộc khối được gán — server chặn phiếu cho lớp
+ *    ngoài khối, không chỉ ẩn giao diện. Admin không bị giới hạn khối.
+ * Không còn tài khoản GVCN: GVCN tra cứu CÔNG KHAI ở /tra-cuu (không đăng
+ * nhập), chọn tuần + lớp để xem chi tiết đúng lớp đó. Quản lý lớp, bảng
+ * điểm trừ, khóa tuần, tài khoản: CHỈ admin, kiểm tra role ở server trong
+ * mọi endpoint /api/admin/* (không chỉ ẩn giao diện).
+ *
+ * Dữ liệu lưu ở Upstash Redis khi có UPSTASH_REDIS_REST_URL +
+ * UPSTASH_REDIS_REST_TOKEN (hoặc KV_REST_API_URL/KV_REST_API_TOKEN), ngược
+ * lại lưu file JSON trong data/ (chạy local). Phiếu nhập lưu ở kho riêng
+ * theo từng phiếu (hash Redis / file entries.json) để nhiều người ghi cùng
+ * lúc không đè nhau — xem mục "Lưu trữ" bên dưới. Mật khẩu băm scrypt;
+ * phiên đăng nhập là cookie được ký HMAC như web thi thử.
+ */
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const crypto = require('crypto');
+const core = require('./lib/core');
+
+const PORT = process.env.PORT || 3000;
+const ADMIN_PASSWORD = process.env['ADMIN_PASSWORD'] || 'admin-ne-nep';
+const ROOT = __dirname;
+const PUBLIC_DIR = path.join(ROOT, 'public');
+const TEMPLATE_FILE = path.join(ROOT, 'template', 'tong-hop-tuan-mau.xlsx');
+const SEED_CLASSES = JSON.parse(fs.readFileSync(path.join(ROOT, 'seed', 'classes.json'), 'utf8'));
+
+function resolveDataDir() {
+  if (process.env.DATA_DIR) return process.env.DATA_DIR;
+  if (process.env.VERCEL) return path.join(os.tmpdir(), 'web-ne-nep-data');
+  const local = path.join(ROOT, 'data');
+  try { fs.mkdirSync(local, { recursive: true }); fs.accessSync(local, fs.constants.W_OK); return local; }
+  catch { return path.join(os.tmpdir(), 'web-ne-nep-data'); }
+}
+const DATA_DIR = resolveDataDir();
+const DB_FILE = path.join(DATA_DIR, 'db.json');
+// Phiếu nhập (entries) lưu ở kho RIÊNG, tách khỏi db.json — xem mục lưu trữ.
+const ENTRIES_FILE = path.join(DATA_DIR, 'entries.json');
+const DB_BACKUP_FILE = path.join(DATA_DIR, 'db.json.legacy-backup');
+
+// ---------- Lưu trữ: Upstash Redis (REST) hoặc file JSON ----------
+// Hai kho tách biệt (giống cách web thi thử tách bài nộp khỏi đề/tài khoản):
+//  - Kho "chính": tài khoản, lớp, tuần/snapshot, bảng lỗi, vắng chào cờ. Ít
+//    ghi và hầu như không ghi đồng thời nên vẫn lưu một document JSON:
+//    Redis key REDIS_DB_KEY, hoặc file data/db.json. Document này KHÔNG
+//    còn chứa phiếu nhập.
+//  - Kho PHIẾU: mỗi phiếu là MỘT field trong Redis hash
+//    REDIS_ENTRIES_HASH_KEY (field = id phiếu, value = JSON phiếu): thêm
+//    phiếu = HSET đúng một field (nguyên tử), sửa = HSET lại field đó,
+//    xóa = HDEL đúng field đó, liệt kê = HGETALL. Nhờ vậy nhiều TNXK nộp
+//    phiếu cùng một tích tắc không thể ghi đè phiếu của nhau (cách cũ đọc–
+//    ghi cả cục JSON chứa mọi phiếu có cửa sổ ghi đè đó). Bản file tương
+//    đương là data/entries.json: mỗi lần ghi phiếu đều ĐỌC LẠI file ngay
+//    trong cùng một khối đồng bộ rồi ghi nguyên tử (file tạm + đổi tên),
+//    nên trong cùng một tiến trình hai lần ghi không xen vào giữa nhau được.
+//  Di trú dữ liệu cũ: bản đầu tiên chạy cơ chế mới, nếu kho phiếu đang
+//  trống mà document cũ (trong key/file db) còn mảng "entries" thì tự nhập
+//  từng phiếu sang kho phiếu, đánh dấu đã di trú để không nhập lại (phiếu
+//  đã xóa không bị "hồi sinh"), và GIỮ NGUYÊN bản cũ làm sao lưu (Redis:
+//  copy nguyên văn sang key REDIS_DB_BACKUP_KEY trước khi ghi đè; file:
+//  copy db.json sang db.json.legacy-backup).
+const UPSTASH_URL = (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || '').replace(/\/+$/, '');
+const UPSTASH_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || '';
+const USE_REDIS = Boolean(UPSTASH_URL && UPSTASH_TOKEN);
+const REDIS_DB_KEY = 'web-ne-nep:db';
+const REDIS_ENTRIES_HASH_KEY = 'web-ne-nep:entries';
+const REDIS_ENTRIES_MIGRATED_KEY = 'web-ne-nep:entries-migrated';
+const REDIS_DB_BACKUP_KEY = 'web-ne-nep:db-backup-legacy';
+
+async function redisCmd(...args) {
+  const res = await fetch(UPSTASH_URL, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${UPSTASH_TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(args),
+  });
+  if (!res.ok) throw new Error(`Upstash Redis trả HTTP ${res.status}`);
+  const data = await res.json();
+  if (data && data.error) throw new Error(`Upstash Redis: ${data.error}`);
+  return data ? data.result : null;
+}
+// --- Lệnh hash cho kho phiếu (cùng phong cách web thi thử): HSET ghi đúng
+// một field (nguyên tử ở phía Redis); HGETALL trả mảng phẳng
+// [field1, value1, field2, value2, ...]; HDEL xóa đúng các field được nêu.
+const redisHSetJSON = (key, field, data) => redisCmd('HSET', key, field, JSON.stringify(data));
+const redisHDel = (key, fields) => (fields.length ? redisCmd('HDEL', key, ...fields) : Promise.resolve(0));
+async function redisHGetAllJSON(key) {
+  const res = await redisCmd('HGETALL', key);
+  const out = [];
+  if (Array.isArray(res)) {
+    for (let i = 0; i + 1 < res.length; i += 2) {
+      try {
+        const v = JSON.parse(res[i + 1]);
+        if (v && typeof v === 'object') out.push(v);
+      } catch { /* bỏ qua field hỏng, không để một field lỗi làm sập cả danh sách */ }
+    }
+  }
+  return out;
+}
+
+const DEFAULT_NAM_HOC = '2026–2027';
+function defaultDB() {
+  return {
+    users: [], entries: [], attendance: {},
+    classes: SEED_CLASSES.map((c) => ({ ...c, namHoc: DEFAULT_NAM_HOC, active: true })),
+    violations: core.DEFAULT_VIOLATIONS.map((v) => ({ ...v })),
+    weeks: {},
+    currentNamHoc: DEFAULT_NAM_HOC,
+  };
+}
+function readJSONFile(file, fallback) {
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; }
+}
+function writeJSONFile(file, data) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = file + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8');
+  fs.renameSync(tmp, file);
+}
+// Phần dữ liệu ghi vào kho chính: mọi thứ TRỪ phiếu nhập (phiếu có kho
+// riêng, saveDB không bao giờ đụng vào kho phiếu nên không ghi đè được).
+function metaOf(db) {
+  const { entries, ...meta } = db;
+  return meta;
+}
+function sortEntries(entries) {
+  // Hash Redis không đảm bảo thứ tự field: sắp lại theo thời gian tạo cho
+  // khớp thứ tự nhập tăng dần như khi phiếu còn nằm trong mảng JSON cũ.
+  return (entries || []).slice().sort((a, b) => {
+    const ta = String(a.createdAt || ''); const tb = String(b.createdAt || '');
+    return ta < tb ? -1 : ta > tb ? 1 : 0;
+  });
+}
+
+// ---------- Kho phiếu nhập ----------
+// Di trú Redis: chạy tối đa một lần cho mỗi tiến trình (idempotent theo id
+// phiếu kể cả khi chạy lại/chạy song song từ hai instance).
+let entriesMigrationPromise = null;
+function migrateLegacyEntries(legacyEntries, rawBlob) {
+  if (!USE_REDIS) return Promise.resolve();
+  if (!entriesMigrationPromise) {
+    entriesMigrationPromise = (async () => {
+      if ((await redisCmd('GET', REDIS_ENTRIES_MIGRATED_KEY)) != null) return;
+      // Giữ nguyên bản document cũ làm sao lưu trước khi kho chính bị ghi
+      // đè lần đầu theo cơ chế mới (chỉ copy khi chưa có bản sao lưu).
+      if (rawBlob != null && (await redisCmd('GET', REDIS_DB_BACKUP_KEY)) == null) {
+        await redisCmd('SET', REDIS_DB_BACKUP_KEY, rawBlob);
+      }
+      for (const e of legacyEntries || []) {
+        if (e && e.id) await redisHSetJSON(REDIS_ENTRIES_HASH_KEY, e.id, e);
+      }
+      // Đánh dấu đã chuyển xong: các lần chạy sau bỏ qua, kể cả khi hash bị
+      // xóa bớt phiếu (phiếu đã xóa không bị hồi sinh từ bản sao lưu cũ).
+      await redisCmd('SET', REDIS_ENTRIES_MIGRATED_KEY, '1');
+    })().catch((err) => { entriesMigrationPromise = null; throw err; });
+  }
+  return entriesMigrationPromise;
+}
+// Di trú bản file (đồng bộ): nếu chưa có entries.json mà db.json còn mảng
+// entries (định dạng cũ) thì tách mảng đó sang entries.json, copy db.json
+// gốc sang file sao lưu, rồi ghi lại db.json không còn mảng entries.
+// Kho phiếu là nguồn sự thật duy nhất: loadDB luôn bỏ qua mảng entries nếu
+// còn sót trong db.json, nên kể cả khi việc tách bị ngắt giữa chừng thì lần
+// chạy sau vẫn nhất quán.
+function migrateFileEntries() {
+  if (fs.existsSync(ENTRIES_FILE)) return;
+  const rawDb = fs.existsSync(DB_FILE) ? readJSONFile(DB_FILE, null) : null;
+  const legacy = rawDb && Array.isArray(rawDb.entries) ? rawDb.entries : [];
+  writeJSONFile(ENTRIES_FILE, legacy);
+  if (rawDb && Array.isArray(rawDb.entries)) {
+    if (!fs.existsSync(DB_BACKUP_FILE)) fs.copyFileSync(DB_FILE, DB_BACKUP_FILE);
+    writeJSONFile(DB_FILE, metaOf(rawDb));
+  }
+}
+function readEntriesFile() {
+  migrateFileEntries();
+  const arr = readJSONFile(ENTRIES_FILE, []);
+  return Array.isArray(arr) ? arr : [];
+}
+// Ghi MỘT phiếu vào bản file: đọc lại entries.json ngay trong cùng khối
+// đồng bộ (không await ở giữa) rồi ghi nguyên tử — hai phiếu ghi "cùng lúc"
+// trong cùng tiến trình không thể xen vào giữa đọc–ghi của nhau.
+function upsertEntryFile(entry) {
+  const arr = readEntriesFile();
+  const idx = arr.findIndex((e) => e.id === entry.id);
+  if (idx >= 0) arr[idx] = entry; else arr.push(entry);
+  writeJSONFile(ENTRIES_FILE, arr);
+}
+function removeEntryFile(id) {
+  writeJSONFile(ENTRIES_FILE, readEntriesFile().filter((e) => e.id !== id));
+}
+async function loadEntries(rawBlob, legacyEntries) {
+  if (USE_REDIS) {
+    await migrateLegacyEntries(legacyEntries, rawBlob);
+    return sortEntries(await redisHGetAllJSON(REDIS_ENTRIES_HASH_KEY));
+  }
+  return readEntriesFile();
+}
+async function addEntry(entry) {
+  if (USE_REDIS) {
+    await migrateLegacyEntries([], null);
+    await redisHSetJSON(REDIS_ENTRIES_HASH_KEY, entry.id, entry);
+    return;
+  }
+  upsertEntryFile(entry);
+}
+// Sửa phiếu = ghi lại đúng phiếu đó (HSET cùng field / thay đúng phần tử).
+const updateEntry = addEntry;
+async function deleteEntryById(id) {
+  if (USE_REDIS) {
+    await migrateLegacyEntries([], null);
+    await redisHDel(REDIS_ENTRIES_HASH_KEY, [id]);
+    return;
+  }
+  removeEntryFile(id);
+}
+
+async function loadDB() {
+  let db;
+  if (USE_REDIS) {
+    const raw = await redisCmd('GET', REDIS_DB_KEY);
+    if (raw == null) {
+      db = defaultDB();
+      await redisCmd('SET', REDIS_DB_KEY, JSON.stringify(metaOf(db)));
+      db.entries = await loadEntries(null, []);
+      return finishLoadDB(db);
+    }
+    const parsed = JSON.parse(raw);
+    const legacyEntries = Array.isArray(parsed.entries) ? parsed.entries : [];
+    db = { ...defaultDB(), ...metaOf(parsed) };
+    db.entries = await loadEntries(raw, legacyEntries);
+  } else if (!fs.existsSync(DB_FILE)) {
+    db = defaultDB();
+    writeJSONFile(DB_FILE, metaOf(db));
+    writeJSONFile(ENTRIES_FILE, []);
+    return finishLoadDB(db);
+  } else {
+    migrateFileEntries();
+    db = { ...defaultDB(), ...metaOf(readJSONFile(DB_FILE, {})) };
+    db.entries = readEntriesFile();
+  }
+  return finishLoadDB(db);
+}
+function finishLoadDB(db) {
+  // Di trú nhẹ cho dữ liệu cũ: lớp nào chưa có năm học / trạng thái thì bổ sung
+  for (const c of db.classes || []) {
+    if (!c.namHoc) c.namHoc = db.currentNamHoc || DEFAULT_NAM_HOC;
+    if (c.active === undefined) c.active = true;
+  }
+  // Di trú vai trò: vai "sdb" đã bỏ — tài khoản sdb cũ thành tnxk (nhập cả
+  // hai nguồn) và được gán đủ 3 khối để không bị mất quyền đang dùng.
+  for (const u of db.users || []) {
+    if (u.role === 'sdb') { u.role = 'tnxk'; if (!Array.isArray(u.khoi) || !u.khoi.length) u.khoi = ['10', '11', '12']; }
+    if (!Array.isArray(u.khoi)) u.khoi = [];
+  }
+  return db;
+}
+async function saveDB(db) {
+  // Chỉ ghi kho chính (metaOf đã bỏ mảng entries): phiếu nằm ở kho riêng
+  // nên saveDB không bao giờ ghi đè được phiếu do người khác vừa ghi.
+  const meta = metaOf(db);
+  if (USE_REDIS) await redisCmd('SET', REDIS_DB_KEY, JSON.stringify(meta));
+  else writeJSONFile(DB_FILE, meta);
+}
+
+// ---------- Mật khẩu (scrypt) + phiên đăng nhập (cookie ký HMAC) ----------
+function hashPassword(pw) {
+  const salt = crypto.randomBytes(16);
+  const hash = crypto.scryptSync(String(pw), salt, 64);
+  return `scrypt:${salt.toString('hex')}:${hash.toString('hex')}`;
+}
+function verifyPassword(pw, stored) {
+  const parts = String(stored || '').split(':');
+  if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
+  const salt = Buffer.from(parts[1], 'hex');
+  const expected = Buffer.from(parts[2], 'hex');
+  const actual = crypto.scryptSync(String(pw), salt, expected.length);
+  return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
+}
+const SESSION_SECRET = crypto.createHash('sha256').update('web-ne-nep:' + ADMIN_PASSWORD).digest();
+function issueSession(user) {
+  const payload = Buffer.from(JSON.stringify({ uid: user.id, username: user.username, role: user.role, lop: user.lop || null }), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  return payload + '.' + sig;
+}
+function getCookie(req, name) {
+  const raw = req.headers.cookie || '';
+  const m = raw.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+  return m ? decodeURIComponent(m[1]) : null;
+}
+function sessionUser(req) {
+  const t = getCookie(req, 'ne_nep_token');
+  if (!t) return null;
+  const dot = t.lastIndexOf('.');
+  if (dot < 1) return null;
+  const payload = t.slice(0, dot);
+  const sig = Buffer.from(t.slice(dot + 1));
+  const expected = Buffer.from(crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url'));
+  if (sig.length !== expected.length || !crypto.timingSafeEqual(sig, expected)) return null;
+  try {
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    return data && data.uid && data.role ? data : null;
+  } catch { return null; }
+}
+const SUPER_ADMIN = { id: 'admin', username: 'admin', displayName: 'Nguyễn Viết Sinh', role: 'admin', lop: null, active: true };
+function publicUser(u) {
+  return {
+    id: u.id, username: u.username, displayName: u.displayName, role: u.role, lop: u.lop || null,
+    khoi: Array.isArray(u.khoi) ? u.khoi : [], active: u.active !== false, createdAt: u.createdAt || null,
+  };
+}
+// Chuẩn hoá danh sách khối được gán: chỉ nhận '10' | '11' | '12'
+function normalizeKhoi(input) {
+  const arr = Array.isArray(input) ? input : (input == null ? [] : [input]);
+  return [...new Set(arr.map((k) => String(k).trim()).filter((k) => ['10', '11', '12'].includes(k)))];
+}
+// Tách khối phụ trách khỏi một dòng danh sách dán vào, vd:
+// "Nguyễn Văn A – khối 10" -> { name: 'Nguyễn Văn A', khoi: ['10'] }
+// "Trần B — khối 10, 11"   -> { name: 'Trần B', khoi: ['10', '11'] }
+function parseBulkLine(line) {
+  let khoi = [];
+  let name = String(line || '');
+  const m = name.match(/khối\s*([0-9][0-9,\s]*)/i);
+  if (m) {
+    khoi = normalizeKhoi((m[1].match(/10|11|12/g) || []));
+    name = (name.slice(0, m.index) + name.slice(m.index + m[0].length)).trim();
+  }
+  name = name.replace(/[|\-–—,;:\s]+$/, '').replace(/^[|\-–—,;:\s]+/, '').trim();
+  return { name, khoi };
+}
+// Khối của một lớp suy từ tiền tố tên lớp: "10A01" -> "10", "12A13" -> "12"
+const classKhoi = (lop) => String(lop || '').slice(0, 2);
+// Tài khoản này có được đụng vào lớp này không (admin: mọi lớp)
+function canAccessClass(me, lop) {
+  if (!me || me.role === 'admin') return true;
+  return (me.khoi || []).includes(classKhoi(lop));
+}
+async function currentUser(req, db) {
+  const s = sessionUser(req);
+  if (!s) return null;
+  if (s.uid === 'admin') return SUPER_ADMIN;
+  const u = db.users.find((x) => x.id === s.uid);
+  if (!u || u.active === false) return null;
+  return publicUser(u);
+}
+
+// ---------- HTTP helpers ----------
+function send(res, code, body, type = 'application/json; charset=utf-8') {
+  const buf = Buffer.isBuffer(body) ? body : Buffer.from(typeof body === 'string' ? body : JSON.stringify(body), 'utf8');
+  res.writeHead(code, { 'Content-Type': type, 'Content-Length': buf.length });
+  res.end(buf);
+}
+function readBody(req, maxBytes = 5 * 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    const chunks = []; let size = 0;
+    req.on('data', (c) => { size += c.length; if (size > maxBytes) reject(new Error('Body quá lớn')); else chunks.push(c); });
+    req.on('end', () => {
+      const txt = Buffer.concat(chunks).toString('utf8');
+      if (!txt) return resolve({});
+      try { resolve(JSON.parse(txt)); } catch { reject(new Error('JSON không hợp lệ')); }
+    });
+    req.on('error', reject);
+  });
+}
+const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
+function serveFile(res, file) {
+  if (!fs.existsSync(file)) return send(res, 404, 'Không tìm thấy trang', 'text/plain; charset=utf-8');
+  const ext = path.extname(file);
+  const buf = fs.readFileSync(file);
+  if (['.html', '.css', '.js'].includes(ext)) {
+    res.writeHead(200, { 'Content-Type': MIME[ext], 'Content-Length': buf.length, 'Cache-Control': 'no-cache' });
+    return res.end(buf);
+  }
+  return send(res, 200, buf, MIME[ext] || 'application/octet-stream');
+}
+const newId = () => crypto.randomUUID();
+const weekLocked = (db, week) => Boolean(db.weeks && db.weeks[String(week)] && db.weeks[String(week)].locked);
+function weekAttendance(db, week) {
+  const out = {};
+  for (const [key, val] of Object.entries(db.attendance || {})) {
+    const [w, lop] = key.split('|');
+    if (Number(w) === Number(week)) out[lop] = val;
+  }
+  return out;
+}
+// Danh sách lớp DÙNG CHO MỘT TUẦN: ưu tiên SNAPSHOT đã lưu khi tuần được
+// tạo; tuần chưa có snapshot thì lấy lớp đang dùng của năm học hiện tại.
+// Sửa/thêm/ngừng dùng lớp về sau KHÔNG đụng vào snapshot của tuần cũ.
+function weekClasses(db, week) {
+  const w = db.weeks && db.weeks[String(week)];
+  if (w && Array.isArray(w.classes) && w.classes.length) return w.classes;
+  return (db.classes || [])
+    .filter((c) => c.active !== false && c.namHoc === (db.currentNamHoc || DEFAULT_NAM_HOC))
+    .map((c) => ({ lop: c.lop, gvcn: c.gvcn, siSo: c.siSo ?? null }));
+}
+// Tạo snapshot cho tuần (gọi khi có phiếu/ghi vắng đầu tiên của tuần, hoặc
+// admin bấm tạo tuần). Trả true nếu vừa tạo mới.
+function ensureWeekSnapshot(db, week) {
+  db.weeks = db.weeks || {};
+  const key = String(week);
+  if (db.weeks[key] && Array.isArray(db.weeks[key].classes)) return false;
+  db.weeks[key] = {
+    ...(db.weeks[key] || {}),
+    locked: Boolean(db.weeks[key] && db.weeks[key].locked),
+    namHoc: db.currentNamHoc || DEFAULT_NAM_HOC,
+    classes: weekClasses(db, week),
+    createdAt: new Date().toISOString(),
+  };
+  return true;
+}
+function summaryFor(db, week) {
+  const entries = db.entries.filter((e) => e.week === Number(week));
+  return core.computeSummary({
+    classes: weekClasses(db, week), entries, violations: db.violations,
+    attendance: weekAttendance(db, week), locked: weekLocked(db, week),
+  });
+}
+function entryView(db, e) {
+  const v = db.violations.find((x) => x.id === e.violationId);
+  return {
+    ...e,
+    violationName: v ? v.name : '(lỗi đã bị xóa)',
+    muc: v ? v.muc : null,
+    points: core.entryPoints(e, db.violations),
+    segment: core.segmentFor(e, v),
+  };
+}
+
+// ---------- Xuất Excel ----------
+async function exportFull(db, week) {
+  const ExcelJS = require('exceljs');
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.readFile(TEMPLATE_FILE);
+  const ws = wb.getWorksheet('ĐIỂM THI ĐUA TUẦN') || wb.worksheets[0];
+  const { rows } = summaryFor(db, week);
+  const byLop = new Map(rows.map((r) => [r.lop, r]));
+  ws.getCell('A2').value = `TỔNG HỢP THI ĐUA TUẦN ${week}`;
+  for (let r = 6; r <= 47; r++) {
+    const lop = ws.getCell(`B${r}`).value;
+    const row = byLop.get(lop);
+    if (!row) continue;
+    ws.getCell(`D${r}`).value = row.vangChaoCo || null;
+    ws.getCell(`E${r}`).value = row.tnxkText || null;
+    ws.getCell(`F${r}`).value = row.tnxkPoints;
+    ws.getCell(`G${r}`).value = row.sdbText || null;
+    ws.getCell(`H${r}`).value = row.sdbPoints + (row.hasMuc8 ? (row.muc8Points ?? 0) : 0);
+    ws.getCell(`I${r}`).value = { formula: `SUM(F${r}+H${r})` };
+    ws.getCell(`J${r}`).value = { formula: `RANK(I${r},$I$6:$I$47,0)` };
+    ws.getCell(`K${r}`).value = { formula: `IF(J${r}<=3,"Tuyên dương","")` };
+    ws.getCell(`L${r}`).value = row.warnings.length ? row.warnings.join(' ') : null;
+  }
+  wb.calcProperties = { ...wb.calcProperties, fullCalcOnLoad: true };
+  return wb.xlsx.writeBuffer();
+}
+async function exportShort(db, week) {
+  const ExcelJS = require('exceljs');
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet(`TUẦN ${week}`);
+  ws.columns = [{ width: 12 }, { width: 16 }, { width: 12 }];
+  const title = ws.addRow([`TỔNG ĐIỂM THI ĐUA TUẦN ${week}`]);
+  title.font = { name: 'Times New Roman', size: 13, bold: true };
+  ws.mergeCells('A1:C1');
+  const head = ws.addRow(['Lớp', 'Tổng điểm', 'Vị thứ']);
+  head.eachCell((c) => { c.font = { name: 'Times New Roman', bold: true }; });
+  const { rows } = summaryFor(db, week);
+  for (const r of rows) {
+    const row = ws.addRow([r.lop, r.total, r.rank]);
+    row.eachCell((c) => { c.font = { name: 'Times New Roman', size: 12 }; });
+  }
+  return wb.xlsx.writeBuffer();
+}
+
+// ---------- Handler ----------
+const handler = async (req, res) => {
+  try {
+    const url = new URL(req.url, 'http://localhost');
+    const p = url.pathname;
+
+    // ----- API -----
+    if (p.startsWith('/api/')) {
+      const db = await loadDB();
+
+      if (p === '/api/login' && req.method === 'POST') {
+        const body = await readBody(req);
+        const username = String(body.username || '').trim();
+        const password = String(body.password || '');
+        if ((username === '' || username.toLowerCase() === 'admin') && password === ADMIN_PASSWORD) {
+          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Set-Cookie': `ne_nep_token=${issueSession(SUPER_ADMIN)}; HttpOnly; Path=/; SameSite=Lax` });
+          return res.end(JSON.stringify({ ok: true, user: SUPER_ADMIN }));
+        }
+        const user = db.users.find((u) => u.username.toLowerCase() === username.toLowerCase());
+        if (!user || user.active === false || !verifyPassword(password, user.passwordHash)) {
+          return send(res, 401, { error: 'Sai tên đăng nhập hoặc mật khẩu (hoặc tài khoản đã bị khóa)' });
+        }
+        const pub = publicUser(user);
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Set-Cookie': `ne_nep_token=${issueSession(pub)}; HttpOnly; Path=/; SameSite=Lax` });
+        return res.end(JSON.stringify({ ok: true, user: pub }));
+      }
+      if (p === '/api/logout' && req.method === 'POST') {
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Set-Cookie': 'ne_nep_token=; HttpOnly; Path=/; Max-Age=0' });
+        return res.end(JSON.stringify({ ok: true }));
+      }
+
+      // ----- Tra cứu CÔNG KHAI cho GVCN (không cần đăng nhập) -----
+      // Chỉ trả dữ liệu của ĐÚNG lớp được chọn; không kèm lớp khác.
+      if (p === '/api/public/weeks' && req.method === 'GET') {
+        const weekNums = new Set([
+          ...Object.keys(db.weeks || {}),
+          ...db.entries.map((e) => String(e.week)),
+        ]);
+        const weeks = [...weekNums].map(Number).filter((n) => Number.isInteger(n) && n > 0)
+          .sort((a, b) => a - b)
+          .map((week) => ({
+            week, locked: weekLocked(db, week),
+            classes: weekClasses(db, week).map((c) => c.lop),
+          }));
+        return send(res, 200, { weeks });
+      }
+      if (p === '/api/public/class-detail' && req.method === 'GET') {
+        const week = Number(url.searchParams.get('week')) || 0;
+        const lop = String(url.searchParams.get('lop') || '');
+        const classes = weekClasses(db, week);
+        const cls = classes.find((c) => c.lop === lop);
+        if (!week || !cls) return send(res, 404, { error: 'Không thấy tuần/lớp này' });
+        const { rows } = summaryFor(db, week);
+        const row = rows.find((r) => r.lop === lop);
+        const entries = db.entries.filter((e) => e.week === week && e.lop === lop)
+          .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
+          .map((e) => entryView(db, e));
+        return send(res, 200, { week, gvcn: cls.gvcn, row, entries });
+      }
+
+      const me = await currentUser(req, db);
+      if (!me) return send(res, 401, { error: 'Chưa đăng nhập' });
+      const isAdmin = me.role === 'admin';
+
+      if (p === '/api/me' && req.method === 'GET') return send(res, 200, { user: me });
+      if (p === '/api/bootstrap' && req.method === 'GET') {
+        // Người dùng thường chỉ nhận lớp đang dùng của năm học hiện tại (để
+        // nhập phiếu); TNXK chỉ nhận lớp thuộc KHỐI được gán; admin nhận
+        // thêm toàn bộ danh sách lớp để quản lý.
+        const entryClasses = (db.classes || [])
+          .filter((c) => c.active !== false && c.namHoc === (db.currentNamHoc || DEFAULT_NAM_HOC))
+          .filter((c) => isAdmin || canAccessClass(me, c.lop))
+          .map((c) => ({ lop: c.lop, gvcn: c.gvcn, siSo: c.siSo ?? null, namHoc: c.namHoc }));
+        return send(res, 200, {
+          user: me, classes: entryClasses, violations: db.violations,
+          weeks: db.weeks || {}, currentNamHoc: db.currentNamHoc || DEFAULT_NAM_HOC,
+          allClasses: isAdmin ? db.classes : undefined,
+        });
+      }
+
+      // ----- Phiếu nhập -----
+      if (p === '/api/entries' && req.method === 'GET') {
+        const week = Number(url.searchParams.get('week'));
+        let list = db.entries.filter((e) => !week || e.week === week);
+        if (me.role === 'tnxk') list = list.filter((e) => e.createdBy === me.id);
+        list = list.slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+        return send(res, 200, { entries: list.map((e) => entryView(db, e)) });
+      }
+      if (p === '/api/entries' && req.method === 'POST') {
+        if (!['tnxk', 'admin'].includes(me.role)) return send(res, 403, { error: 'Vai trò của bạn không được nhập phiếu' });
+        const body = await readBody(req);
+        // TNXK nhập được cả hai nguồn TNXK và SĐB, nhưng chỉ trong khối được gán
+        if (!isAdmin && !canAccessClass(me, body.lop)) {
+          return send(res, 403, { error: `Lớp ${body.lop || '?'} không thuộc khối bạn phụ trách (${(me.khoi || []).join(', ') || 'chưa được gán khối'})` });
+        }
+        if (!isAdmin && weekLocked(db, body.week)) return send(res, 403, { error: `Tuần ${body.week} đã khóa, không nhập thêm được` });
+        if (!weekClasses(db, body.week).some((c) => c.lop === body.lop)) return send(res, 400, { error: 'Lớp không có trong danh sách của tuần này' });
+        const check = core.validateEntryInput(body, db.violations);
+        if (!check.ok) return send(res, 400, { error: check.errors.join('; ') });
+        ensureWeekSnapshot(db, body.week); // phiếu đầu tiên của tuần -> chốt snapshot lớp cho tuần
+        const entry = {
+          ...check.entry, id: newId(),
+          createdBy: me.id, createdByName: me.displayName || me.username,
+          createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+        };
+        db.entries.push(entry);
+        await saveDB(db); // ghi phần kho chính (snapshot tuần vừa tạo nếu có)
+        await addEntry(entry); // ghi đúng MỘT phiếu vào kho phiếu (HSET 1 field / ghi riêng file phiếu)
+        return send(res, 200, { ok: true, entry: entryView(db, entry) });
+      }
+      const entryMatch = p.match(/^\/api\/entries\/([0-9a-f-]+)$/i);
+      if (entryMatch && (req.method === 'PATCH' || req.method === 'DELETE')) {
+        const idx = db.entries.findIndex((e) => e.id === entryMatch[1]);
+        if (idx < 0) return send(res, 404, { error: 'Không tìm thấy phiếu' });
+        const entry = db.entries[idx];
+        if (!isAdmin && entry.createdBy !== me.id) return send(res, 403, { error: 'Bạn chỉ sửa/xóa được phiếu của chính mình' });
+        if (!isAdmin && !canAccessClass(me, entry.lop)) return send(res, 403, { error: 'Lớp này không còn thuộc khối bạn phụ trách' });
+        if (!isAdmin && weekLocked(db, entry.week)) return send(res, 403, { error: `Tuần ${entry.week} đã khóa` });
+        if (req.method === 'DELETE') {
+          db.entries.splice(idx, 1);
+          await deleteEntryById(entry.id); // xóa đúng field/phần tử của phiếu này ở kho phiếu
+          return send(res, 200, { ok: true });
+        }
+        const body = await readBody(req);
+        const merged = { ...entry, ...body, week: entry.week, source: entry.source };
+        if (!isAdmin && !canAccessClass(me, merged.lop)) return send(res, 403, { error: 'Không được chuyển phiếu sang lớp ngoài khối phụ trách' });
+        const check = core.validateEntryInput(merged, db.violations);
+        if (!check.ok) return send(res, 400, { error: check.errors.join('; ') });
+        Object.assign(entry, check.entry, { updatedAt: new Date().toISOString() });
+        await updateEntry(entry); // ghi lại đúng phiếu này ở kho phiếu
+        return send(res, 200, { ok: true, entry: entryView(db, entry) });
+      }
+
+      // ----- Vắng chào cờ (cột D) -----
+      if (p === '/api/attendance' && req.method === 'PUT') {
+        if (!['admin', 'tnxk'].includes(me.role)) return send(res, 403, { error: 'Chỉ TNXK hoặc quản trị nhập vắng chào cờ' });
+        const body = await readBody(req);
+        if (!isAdmin && !canAccessClass(me, body.lop)) return send(res, 403, { error: 'Lớp không thuộc khối bạn phụ trách' });
+        const week = Number(body.week);
+        if (!isAdmin && weekLocked(db, week)) return send(res, 403, { error: `Tuần ${week} đã khóa` });
+        const pCount = Math.max(0, Number(body.p) || 0);
+        const kpCount = Math.max(0, Number(body.kp) || 0);
+        ensureWeekSnapshot(db, week);
+        db.attendance = db.attendance || {};
+        db.attendance[`${week}|${body.lop}`] = { p: pCount, kp: kpCount, by: me.id, at: new Date().toISOString() };
+        await saveDB(db);
+        return send(res, 200, { ok: true });
+      }
+      if (p === '/api/attendance' && req.method === 'GET') {
+        const week = Number(url.searchParams.get('week'));
+        return send(res, 200, { attendance: weekAttendance(db, week) });
+      }
+
+      // ----- Tổng hợp + chi tiết theo lớp -----
+      if (p === '/api/summary' && req.method === 'GET') {
+        if (!isAdmin) return send(res, 403, { error: 'Chỉ quản trị xem được bảng tổng hợp toàn trường' });
+        const week = Number(url.searchParams.get('week')) || 0;
+        const { rows, muc8Points } = summaryFor(db, week);
+        return send(res, 200, { week, locked: weekLocked(db, week), muc8Points, rows });
+      }
+      if (p === '/api/class-detail' && req.method === 'GET') {
+        // Chi tiết theo lớp trong trang quản trị: chỉ admin. GVCN dùng
+        // trang tra cứu công khai /tra-cuu.
+        if (!isAdmin) return send(res, 403, { error: 'Chỉ quản trị xem được chi tiết lớp ở trang này' });
+        const week = Number(url.searchParams.get('week')) || 0;
+        const lop = String(url.searchParams.get('lop') || '');
+        const { rows } = summaryFor(db, week);
+        const row = rows.find((r) => r.lop === lop);
+        if (!row) return send(res, 404, { error: 'Không thấy lớp' });
+        const entries = db.entries.filter((e) => e.week === week && e.lop === lop)
+          .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
+          .map((e) => entryView(db, e));
+        return send(res, 200, { week, row, entries });
+      }
+
+      // ----- Xuất Excel (admin) -----
+      if (p === '/api/export' && req.method === 'GET') {
+        if (!isAdmin) return send(res, 403, { error: 'Chỉ quản trị xuất được Excel' });
+        const week = Number(url.searchParams.get('week')) || 0;
+        const buf = await exportFull(db, week);
+        res.writeHead(200, {
+          'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          'Content-Disposition': `attachment; filename="TONG_HOP_THI_DUA_TUAN_${week}.xlsx"`,
+          'Content-Length': buf.length,
+        });
+        return res.end(buf);
+      }
+      if (p === '/api/export-short' && req.method === 'GET') {
+        if (!isAdmin) return send(res, 403, { error: 'Chỉ quản trị xuất được Excel' });
+        const week = Number(url.searchParams.get('week')) || 0;
+        const buf = await exportShort(db, week);
+        res.writeHead(200, {
+          'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          'Content-Disposition': `attachment; filename="TONG_DIEM_TUAN_${week}.xlsx"`,
+          'Content-Length': buf.length,
+        });
+        return res.end(buf);
+      }
+
+      // ----- Quản trị -----
+      if (p.startsWith('/api/admin/')) {
+        if (!isAdmin) return send(res, 403, { error: 'Chỉ quản trị' });
+
+        if (p === '/api/admin/users' && req.method === 'GET') {
+          return send(res, 200, { users: db.users.map(publicUser) });
+        }
+        if (p === '/api/admin/users' && req.method === 'POST') {
+          const body = await readBody(req);
+          const displayName = String(body.displayName || '').trim();
+          const role = String(body.role || 'tnxk');
+          if (!displayName) return send(res, 400, { error: 'Thiếu họ tên' });
+          if (role !== 'tnxk') return send(res, 400, { error: 'Chỉ còn vai trò tnxk (không còn vai sdb/gvcn riêng)' });
+          const khoi = normalizeKhoi(body.khoi);
+          const password = String(body.password || '');
+          if (password.length < 6) return send(res, 400, { error: 'Mật khẩu phải có ít nhất 6 ký tự' });
+          let username = String(body.username || '').trim().toLowerCase() || core.slugifyName(displayName);
+          const base = username;
+          let n = 2;
+          while (db.users.some((u) => u.username.toLowerCase() === username)) username = `${base}${n++}`;
+          const user = {
+            id: newId(), username, displayName, role, lop: null, khoi,
+            passwordHash: hashPassword(password), active: true, createdAt: new Date().toISOString(),
+          };
+          db.users.push(user);
+          await saveDB(db);
+          return send(res, 200, { ok: true, user: publicUser(user) });
+        }
+        if (p === '/api/admin/users/bulk' && req.method === 'POST') {
+          const body = await readBody(req);
+          const role = String(body.role || 'tnxk');
+          if (role !== 'tnxk') return send(res, 400, { error: 'Chỉ còn vai trò tnxk (không còn vai sdb/gvcn riêng)' });
+          const lines = String(body.text || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+          if (!lines.length) return send(res, 400, { error: 'Chưa dán danh sách' });
+          const defaultKhoi = normalizeKhoi(body.khoi);
+          const created = [];
+          const skipped = [];
+          for (const line of lines) {
+            // Mỗi dòng: "Họ tên – khối 10" (khối lấy ngay trong dòng; dòng
+            // không ghi khối thì dùng khối mặc định của cả danh sách nếu có)
+            const { name: displayName, khoi: lineKhoi } = parseBulkLine(line);
+            if (!displayName) { skipped.push(line); continue; }
+            const khoi = lineKhoi.length ? lineKhoi : defaultKhoi;
+            let username = core.slugifyName(displayName);
+            const base = username; let n = 2;
+            while (db.users.some((u) => u.username.toLowerCase() === username)) username = `${base}${n++}`;
+            const password = 'nn' + crypto.randomInt(100000, 999999);
+            const user = {
+              id: newId(), username, displayName, role, lop: null, khoi,
+              passwordHash: hashPassword(password), active: true, createdAt: new Date().toISOString(),
+            };
+            db.users.push(user);
+            created.push({ username, password, displayName, role, khoi });
+          }
+          await saveDB(db);
+          return send(res, 200, { ok: true, created, skipped });
+        }
+        const userMatch = p.match(/^\/api\/admin\/users\/([0-9a-f-]+)$/i);
+        if (userMatch && req.method === 'PATCH') {
+          const body = await readBody(req);
+          const user = db.users.find((u) => u.id === userMatch[1]);
+          if (!user) return send(res, 404, { error: 'Không tìm thấy tài khoản' });
+          if (typeof body.active === 'boolean') user.active = body.active;
+          if (body.displayName) user.displayName = String(body.displayName).trim();
+          if (body.lop !== undefined) user.lop = body.lop ? String(body.lop) : null;
+          if (body.khoi !== undefined) user.khoi = normalizeKhoi(body.khoi);
+          if (body.password !== undefined) {
+            const password = String(body.password || '');
+            if (password.length < 6) return send(res, 400, { error: 'Mật khẩu phải có ít nhất 6 ký tự' });
+            user.passwordHash = hashPassword(password);
+          }
+          await saveDB(db);
+          return send(res, 200, { ok: true, user: publicUser(user) });
+        }
+        if (userMatch && req.method === 'DELETE') {
+          const idx = db.users.findIndex((u) => u.id === userMatch[1]);
+          if (idx < 0) return send(res, 404, { error: 'Không tìm thấy tài khoản' });
+          db.users.splice(idx, 1);
+          await saveDB(db);
+          return send(res, 200, { ok: true });
+        }
+        const weekMatch = p.match(/^\/api\/admin\/weeks\/(\d+)\/(lock|unlock)$/);
+        if (weekMatch && req.method === 'POST') {
+          db.weeks = db.weeks || {};
+          db.weeks[weekMatch[1]] = { ...(db.weeks[weekMatch[1]] || {}), locked: weekMatch[2] === 'lock' };
+          await saveDB(db);
+          return send(res, 200, { ok: true, locked: weekMatch[2] === 'lock' });
+        }
+        if (p === '/api/admin/violations' && req.method === 'PUT') {
+          const body = await readBody(req);
+          if (!Array.isArray(body.violations) || !body.violations.length) return send(res, 400, { error: 'Bảng lỗi không hợp lệ' });
+          for (const v of body.violations) {
+            if (!v.id || !v.name || !['TNXK', 'SDB', 'BOTH'].includes(v.source)) return send(res, 400, { error: `Dòng lỗi không hợp lệ: ${v.id || '?'}` });
+          }
+          db.violations = body.violations;
+          await saveDB(db);
+          return send(res, 200, { ok: true });
+        }
+        // ----- Quản lý danh sách lớp (CHỈ admin — khối /api/admin/* đã
+        // chặn role ở trên; tnxk/sdb gọi vào đây đều nhận 403) -----
+        if (p === '/api/admin/classes' && req.method === 'POST') {
+          const body = await readBody(req);
+          const lop = String(body.lop || '').trim().toUpperCase();
+          const namHoc = String(body.namHoc || db.currentNamHoc || DEFAULT_NAM_HOC).trim();
+          if (!lop) return send(res, 400, { error: 'Thiếu tên lớp' });
+          if (db.classes.some((c) => c.lop === lop && c.namHoc === namHoc)) {
+            return send(res, 400, { error: `Lớp ${lop} đã có trong năm học ${namHoc}` });
+          }
+          const cls = {
+            lop, gvcn: String(body.gvcn || '').trim(),
+            siSo: body.siSo === '' || body.siSo == null ? null : Number(body.siSo),
+            namHoc, active: true,
+          };
+          db.classes.push(cls);
+          await saveDB(db);
+          return send(res, 200, { ok: true, class: cls });
+        }
+        const classMatch = p.match(/^\/api\/admin\/classes\/(.+)$/);
+        if (classMatch && req.method === 'PATCH') {
+          const body = await readBody(req);
+          const lopParam = decodeURIComponent(classMatch[1]);
+          const namHocParam = url.searchParams.get('namHoc');
+          const cls = db.classes.find((c) => c.lop === lopParam && (!namHocParam || c.namHoc === namHocParam));
+          if (!cls) return send(res, 404, { error: 'Không thấy lớp' });
+          if (body.gvcn !== undefined) cls.gvcn = String(body.gvcn || '').trim();
+          if (body.siSo !== undefined) cls.siSo = body.siSo === '' || body.siSo === null ? null : Number(body.siSo);
+          if (typeof body.active === 'boolean') cls.active = body.active; // ngừng dùng = soft-delete, không xóa cứng
+          if (body.namHoc !== undefined) cls.namHoc = String(body.namHoc || '').trim() || cls.namHoc;
+          if (body.newLop !== undefined) {
+            // Đổi tên lớp chỉ đổi ở danh sách gốc; snapshot các tuần đã tạo
+            // giữ nguyên tên cũ nên số liệu cũ không bị thay đổi.
+            const newLop = String(body.newLop || '').trim().toUpperCase();
+            if (!newLop) return send(res, 400, { error: 'Tên lớp mới không được trống' });
+            if (db.classes.some((c) => c !== cls && c.lop === newLop && c.namHoc === cls.namHoc)) {
+              return send(res, 400, { error: `Đã có lớp ${newLop} trong năm học ${cls.namHoc}` });
+            }
+            cls.lop = newLop;
+          }
+          await saveDB(db);
+          return send(res, 200, { ok: true, class: cls });
+        }
+        if (p === '/api/admin/nam-hoc/copy' && req.method === 'POST') {
+          // Tạo bộ lớp cho năm học mới bằng cách sao chép một năm học cũ
+          // (dữ liệu năm cũ giữ nguyên, không bị đụng tới).
+          const body = await readBody(req);
+          const from = String(body.from || '').trim();
+          const to = String(body.to || '').trim();
+          if (!from || !to || from === to) return send(res, 400, { error: 'Cần năm học nguồn và năm học mới khác nhau' });
+          if (db.classes.some((c) => c.namHoc === to)) return send(res, 400, { error: `Năm học ${to} đã có danh sách lớp` });
+          const src = db.classes.filter((c) => c.namHoc === from);
+          if (!src.length) return send(res, 400, { error: `Không có lớp nào của năm học ${from}` });
+          for (const c of src) db.classes.push({ lop: c.lop, gvcn: c.gvcn, siSo: c.siSo ?? null, namHoc: to, active: true });
+          await saveDB(db);
+          return send(res, 200, { ok: true, copied: src.length });
+        }
+        if (p === '/api/admin/nam-hoc/current' && req.method === 'POST') {
+          const body = await readBody(req);
+          const namHoc = String(body.namHoc || '').trim();
+          if (!namHoc) return send(res, 400, { error: 'Thiếu năm học' });
+          db.currentNamHoc = namHoc;
+          await saveDB(db);
+          return send(res, 200, { ok: true, currentNamHoc: namHoc });
+        }
+        const weekCreateMatch = p.match(/^\/api\/admin\/weeks\/(\d+)\/create$/);
+        if (weekCreateMatch && req.method === 'POST') {
+          ensureWeekSnapshot(db, Number(weekCreateMatch[1]));
+          await saveDB(db);
+          return send(res, 200, { ok: true, week: db.weeks[weekCreateMatch[1]] });
+        }
+        return send(res, 404, { error: 'API không tồn tại' });
+      }
+
+      return send(res, 404, { error: 'API không tồn tại' });
+    }
+
+    // ----- Trang tĩnh -----
+    if (p === '/' || p === '/index.html') return serveFile(res, path.join(PUBLIC_DIR, 'index.html'));
+    if (p === '/tra-cuu') return serveFile(res, path.join(PUBLIC_DIR, 'tra-cuu.html'));
+    const file = path.join(PUBLIC_DIR, path.normalize(p).replace(/^([/\\])+/, ''));
+    if (!file.startsWith(PUBLIC_DIR)) return send(res, 403, 'Forbidden', 'text/plain; charset=utf-8');
+    return serveFile(res, file);
+  } catch (err) {
+    return send(res, 500, { error: String((err && err.message) || err) });
+  }
+};
+
+module.exports = handler;
+module.exports.handler = handler;
+if (require.main === module) {
+  http.createServer(handler).listen(PORT, () => console.log(`Web nề nếp đang chạy tại http://localhost:${PORT}`));
+}

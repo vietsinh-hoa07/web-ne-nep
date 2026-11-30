@@ -1,0 +1,18 @@
+{
+  "name": "web-ne-nep",
+  "version": "1.0.0",
+  "description": "Web tổng kết nề nếp THPT Cư M'gar: TNXK/SĐB nhập phiếu vi phạm, tự tổng hợp thi đua tuần và xuất Excel theo mẫu.",
+  "main": "server.js",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/test-core.js",
+    "smoke": "node test/smoke.js"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0"
+  },
+  "license": "MIT"
+}
