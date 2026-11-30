@@ -57,8 +57,8 @@ async function lookup() {
       <div class="meta">Trừ bằng tổng điểm trừ cao nhất của tuần</div>
     </div>` : '';
   $('resultEntries').innerHTML = data.entries.length || r.hasMuc8
-    ? cluster('Cụm TNXK', data.entries.filter((e) => e.source === 'TNXK'), '', 0)
-      + cluster('Cụm Sổ đầu bài', data.entries.filter((e) => e.source === 'SDB'), muc8Row, r.hasMuc8 ? (r.muc8Points || 0) : 0)
+    ? cluster('TNXK', data.entries.filter((e) => e.source === 'TNXK'), '', 0)
+      + cluster('Sổ đầu bài', data.entries.filter((e) => e.source === 'SDB'), muc8Row, r.hasMuc8 ? (r.muc8Points || 0) : 0)
     : '<p class="muted">Tuần này lớp chưa có vi phạm nào được ghi nhận.</p>';
 }
 document.addEventListener('DOMContentLoaded', () => {
