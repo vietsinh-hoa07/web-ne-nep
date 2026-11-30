@@ -67,7 +67,7 @@ function showTab(id) {
 // ---------- Form nhập phiếu ----------
 function buildClassGrid() {
   $('classGrid').innerHTML = state.classes.map((c) =>
-    `<button class="classchip ${state.lop === c.lop ? 'sel' : ''}" data-lop="${esc(c.lop)}">${esc(c.lop)}</button>`).join('');
+    `<button class="classchip k${esc(String(c.lop).slice(0, 2))} ${state.lop === c.lop ? 'sel' : ''}" data-lop="${esc(c.lop)}">${esc(c.lop)}</button>`).join('');
   document.querySelectorAll('.classchip').forEach((chip) => chip.addEventListener('click', () => {
     state.lop = chip.dataset.lop;
     document.querySelectorAll('.classchip').forEach((x) => x.classList.toggle('sel', x.dataset.lop === state.lop));

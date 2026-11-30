@@ -30,7 +30,10 @@ label.inline { display: inline-flex; align-items: center; gap: 8px; }
 .tabbtn.active { background: #16a34a; color: #fff; font-weight: 700; }
 /* Lưới chọn lớp: 42 lớp, nút gọn để đỡ phải cuộn (phương án A) */
 .classgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; }
+/* Viền nút lớp theo KHỐI (anh Sinh chốt): 10 hồng nhạt, 11 vàng, 12 xanh nhạt */
 .classchip { padding: 8px 2px; font-size: .95rem; font-weight: 600; border: 1.5px solid #ead1dc; background: #fff; color: #15803d; border-radius: 9px; cursor: pointer; }
+.classchip.k11 { border-color: #facc15; }
+.classchip.k12 { border-color: #93c5fd; }
 .classchip.sel { background: #16a34a; color: #fff; }
 /* Chip lỗi gọn hơn trước */
 .muc-title { margin: 10px 0 4px; font-weight: 700; color: #14532d; }
