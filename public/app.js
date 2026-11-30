@@ -88,15 +88,21 @@ function buildViolations() {
     b.onclick = () => { state.source = b.dataset.src; state.violationId = null; buildViolations(); refreshDetailForm(); };
   });
   const groups = new Map();
+  const others = []; // Lỗi khác (tự nhập) luôn nằm CUỐI CÙNG (anh Sinh chốt)
   for (const v of applicableViolations()) {
+    if (v.manual) { others.push(v); continue; }
     if (!groups.has(v.muc)) groups.set(v.muc, []);
     groups.get(v.muc).push(v);
   }
+  const chipHtml = (v) => `
+      <button class="violchip ${state.violationId === v.id ? 'sel' : ''}" data-vid="${v.id}">${esc(v.name)} <span class="pts">${v.points == null ? 'đặc biệt' : (v.manual ? 'tự nhập' : v.points)}</span></button>`;
   $('violationGroups').innerHTML = [...groups.entries()].map(([muc, list]) => `
     <div class="muc-title">Mục ${muc}</div>
-    <div class="violchips">${list.map((v) => `
-      <button class="violchip ${state.violationId === v.id ? 'sel' : ''}" data-vid="${v.id}">${esc(v.name)} <span class="pts">${v.points == null ? 'đặc biệt' : (v.manual ? 'tự nhập' : v.points)}</span></button>`).join('')}
-    </div>`).join('');
+    <div class="violchips">${list.map(chipHtml).join('')}
+    </div>`).join('') + (others.length ? `
+    <div class="muc-title">Lỗi khác</div>
+    <div class="violchips">${others.map(chipHtml).join('')}
+    </div>` : '');
   document.querySelectorAll('.violchip').forEach((chip) => chip.addEventListener('click', () => {
     state.violationId = chip.dataset.vid;
     document.querySelectorAll('.violchip').forEach((x) => x.classList.toggle('sel', x.dataset.vid === state.violationId));

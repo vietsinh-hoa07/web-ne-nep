@@ -30,7 +30,7 @@ label.inline { display: inline-flex; align-items: center; gap: 8px; }
 .tabbtn.active { background: #16a34a; color: #fff; font-weight: 700; }
 /* Lưới chọn lớp: 42 lớp, nút gọn để đỡ phải cuộn (phương án A) */
 .classgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; }
-.classchip { padding: 8px 2px; font-size: .95rem; font-weight: 600; border: 1.5px solid #16a34a; background: #fff; color: #15803d; border-radius: 9px; cursor: pointer; }
+.classchip { padding: 8px 2px; font-size: .95rem; font-weight: 600; border: 1.5px solid #ead1dc; background: #fff; color: #15803d; border-radius: 9px; cursor: pointer; }
 .classchip.sel { background: #16a34a; color: #fff; }
 /* Chip lỗi gọn hơn trước */
 .muc-title { margin: 10px 0 4px; font-weight: 700; color: #14532d; }
@@ -56,6 +56,8 @@ label.inline { display: inline-flex; align-items: center; gap: 8px; }
 table { width: 100%; border-collapse: collapse; font-size: .92rem; }
 th, td { border-bottom: 1px solid #e2e8f0; padding: 7px; text-align: left; vertical-align: top; }
 .tablewrap { overflow-x: auto; }
+.cluster { margin-top: 14px; }
+.cluster-title { font-weight: 700; font-size: 1.02rem; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 8px 10px; }
 .entry-row { border-bottom: 1px dashed #e2e8f0; padding: 9px 0; }
 .entry-row .meta { color: #64748b; font-size: .85rem; }
 .warn { background: #fef9c3; border: 1px solid #fde047; border-radius: 8px; padding: 8px 10px; margin: 6px 0; font-size: .9rem; }

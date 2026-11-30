@@ -36,14 +36,30 @@ async function lookup() {
     `Điểm TNXK: <strong>${r.tnxkPoints}</strong> · Điểm SĐB: <strong>${sdbTotal}</strong> · ` +
     `Tổng điểm: <strong>${r.total}</strong> · Vị thứ toàn trường: <strong>${r.rank}</strong>${r.danhGia ? ` · <strong>${esc(r.danhGia)}</strong>` : ''}` +
     (r.warnings && r.warnings.length ? r.warnings.map((w) => `<div class="warn">⚠ ${esc(w)}</div>`).join('') : '');
-  $('resultEntries').innerHTML = data.entries.length ? data.entries.map((e) => {
+  // Chỉ hiện 2 cụm: TNXK và Sổ đầu bài — mỗi cụm ghi rõ số lỗi, tổng điểm
+  // trừ và học sinh vi phạm; KHÔNG hiện người nhập (anh Sinh chốt).
+  const entryRow = (e) => {
     const names = (e.students || []).length ? ` — Học sinh: <strong>${esc(e.students.join(', '))}</strong>` : '';
-    const when = e.createdAt ? new Date(e.createdAt).toLocaleDateString('vi-VN') : '';
     return `<div class="entry-row">
-      <div>[${e.source}] ${esc(e.violationName)}${names} <span class="badge">${e.points == null ? 'chờ chốt' : e.points + ' điểm'}</span></div>
-      <div class="meta">Số lượng ${e.qty}${e.note ? ` · ${esc(e.note)}` : ''} · Người nhập: ${esc(e.createdByName || '')} · ${when}</div>
+      <div>${esc(e.violationName)}${names} <span class="badge">${e.points == null ? 'chờ chốt' : e.points + ' điểm'}</span></div>
+      <div class="meta">Số lượng ${e.qty}${e.note ? ` · ${esc(e.note)}` : ''}</div>
     </div>`;
-  }).join('') : '<p class="muted">Tuần này lớp chưa có vi phạm nào được ghi nhận.</p>';
+  };
+  const cluster = (title, list, extraRow, extraPoints) => {
+    const subtotal = list.reduce((s, e) => s + (e.points || 0), 0) + (extraPoints || 0);
+    const count = list.length + (extraRow ? 1 : 0);
+    if (!count) return `<div class="cluster"><div class="cluster-title">${title} — chưa có lỗi nào</div></div>`;
+    return `<div class="cluster"><div class="cluster-title">${title} — ${count} lỗi · trừ ${Math.abs(subtotal)} điểm</div>`
+      + list.map(entryRow).join('') + (extraRow || '') + '</div>';
+  };
+  const muc8Row = r.hasMuc8 ? `<div class="entry-row">
+      <div>Không nộp sổ đầu bài (Mục 8) <span class="badge">${r.muc8Points == null ? 'chờ chốt' : r.muc8Points + ' điểm'}</span></div>
+      <div class="meta">Trừ bằng tổng điểm trừ cao nhất của tuần</div>
+    </div>` : '';
+  $('resultEntries').innerHTML = data.entries.length || r.hasMuc8
+    ? cluster('Cụm TNXK', data.entries.filter((e) => e.source === 'TNXK'), '', 0)
+      + cluster('Cụm Sổ đầu bài', data.entries.filter((e) => e.source === 'SDB'), muc8Row, r.hasMuc8 ? (r.muc8Points || 0) : 0)
+    : '<p class="muted">Tuần này lớp chưa có vi phạm nào được ghi nhận.</p>';
 }
 document.addEventListener('DOMContentLoaded', () => {
   $('weekSelect').addEventListener('change', fillClasses);
