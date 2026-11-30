@@ -298,7 +298,7 @@ async function loadSummary() {
   try {
     const data = await api(`/api/summary?week=${week()}`);
     $('summaryMeta').textContent = `Tuần ${data.week} — ${data.locked ? 'ĐÃ KHÓA' : 'chưa khóa'}${data.muc8Points != null ? ` · điểm Mục 8 tuần này: ${data.muc8Points}` : ''}`;
-    $('summaryTable').innerHTML = `<tr><th>Lớp</th><th>GVCN</th><th>Vắng CC</th><th>TNXK</th><th>Điểm</th><th>SĐB</th><th>Điểm</th><th>Điểm cộng</th><th>Tổng</th><th>Vị thứ</th><th>Đánh giá</th></tr>` +
+    $('summaryTable').innerHTML = `<tr><th>Lớp</th><th>GVCN</th><th>Vắng CC</th><th>TNXK</th><th>Điểm</th><th>SĐB</th><th>Điểm</th><th>Điểm cộng</th><th>Tổng</th><th>Vị thứ toàn trường tuần hiện tại</th><th>Đánh giá</th></tr>` +
       data.rows.map((r) => `<tr class="${r.rank <= 3 ? 'top3' : ''}">
         <td><strong>${esc(r.lop)}</strong>${r.warnings.map((w) => `<div class="warn">⚠ ${esc(w)}</div>`).join('')}</td>
         <td>${esc(r.gvcn || '')}</td><td>${esc(r.vangChaoCo || '')}</td>
@@ -322,7 +322,7 @@ async function loadCumulative() {
     sel.innerHTML = (data.weeks || []).map((w) => `<option value="${w}">Tuần ${w}</option>`).join('');
     sel.value = current && (data.weeks || []).includes(Number(current)) ? current : data.upto;
     $('cumMeta').textContent = `Tổng điểm từ đầu năm học đến hết tuần ${data.upto} · ${data.rows.length} lớp`;
-    $('cumTable').innerHTML = `<tr><th>Lớp</th><th>GVCN</th><th>TNXK</th><th>SĐB</th><th>Điểm cộng</th><th>Tổng điểm trừ</th><th>Vị thứ</th></tr>` +
+    $('cumTable').innerHTML = `<tr><th>Lớp</th><th>GVCN</th><th>TNXK</th><th>SĐB</th><th>Điểm cộng</th><th>Tổng điểm trừ</th><th>Vị thứ toàn trường</th></tr>` +
       data.rows.map((r) => `<tr class="${r.rank <= 3 ? 'top3' : ''}">
         <td><strong>${esc(r.lop)}</strong></td><td>${esc(r.gvcn || '')}</td>
         <td>${r.tnxkPoints}</td><td>${r.sdbPoints}</td><td>${r.bonusPoints || 0}</td>
@@ -333,7 +333,7 @@ async function loadClassDetail() {
   const lop = $('detailClassSelect').value;
   const data = await api(`/api/class-detail?week=${week()}&lop=${encodeURIComponent(lop)}`);
   $('classDetail').innerHTML = `
-    <p><strong>${esc(data.row.lop)}</strong> — GVCN: ${esc(data.row.gvcn || '')} · TNXK ${data.row.tnxkPoints} · SĐB ${data.row.sdbPoints + (data.row.hasMuc8 ? (data.row.muc8Points ?? 0) : 0)} · Tổng <strong>${data.row.total}</strong> · Vị thứ ${data.row.rank}</p>
+    <p><strong>${esc(data.row.lop)}</strong> — GVCN: ${esc(data.row.gvcn || '')} · TNXK ${data.row.tnxkPoints} · SĐB ${data.row.sdbPoints + (data.row.hasMuc8 ? (data.row.muc8Points ?? 0) : 0)} · Tổng <strong>${data.row.total}</strong> · Vị thứ toàn trường tuần hiện tại ${data.row.rank}</p>
     ${data.entries.length ? data.entries.map((e) => entryRowHtml(e, false)).join('') : '<p class="muted">Chưa có phiếu nào.</p>'}`;
 }
 
@@ -355,7 +355,7 @@ async function importExcel() {
       <p class="ok">Đã nhập <strong>${data.created} phiếu</strong> cho tuần ${week()}.</p>
       ${data.warnings.length ? `<div class="warn">Lưu ý:<br>${data.warnings.map((w) => `• ${esc(w)}`).join('<br>')}</div>` : ''}
       <div class="tablewrap"><table>
-        <tr><th>Lớp</th><th>TNXK</th><th>SĐB</th><th>Tổng</th><th>Vị thứ</th></tr>
+        <tr><th>Lớp</th><th>TNXK</th><th>SĐB</th><th>Tổng</th><th>Vị thứ toàn trường tuần hiện tại</th></tr>
         ${data.rows.map((r) => `<tr><td><strong>${esc(r.lop)}</strong></td><td>${r.tnxkPoints}</td><td>${r.sdbPoints}</td><td><strong>${r.total}</strong></td><td>${r.rank}</td></tr>`).join('')}
       </table></div>`;
     loadMyEntries(); loadSummary();
