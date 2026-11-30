@@ -2,8 +2,26 @@
   {
     "id": "sdb-thieu-ky-ghi",
     "muc": 1,
-    "name": "SĐB thiếu ký/ghi tiết, PPCT, tên bài dạy",
-    "short": "SĐB không ký đủ tiết/không ghi PPCT, tên bài dạy",
+    "name": "SĐB không ký đủ tiết",
+    "short": "SĐB không ký đủ tiết",
+    "source": "SDB",
+    "points": -1,
+    "per": "tiet"
+  },
+  {
+    "id": "sdb-khong-ghi-ppct",
+    "muc": 1,
+    "name": "SĐB không ghi PPCT",
+    "short": "SĐB không ghi PPCT",
+    "source": "SDB",
+    "points": -1,
+    "per": "tiet"
+  },
+  {
+    "id": "sdb-khong-ghi-ten-bai-day",
+    "muc": 1,
+    "name": "SĐB không ghi tên bài dạy",
+    "short": "SĐB không ghi tên bài dạy",
     "source": "SDB",
     "points": -1,
     "per": "tiet"
@@ -29,8 +47,17 @@
   {
     "id": "gvcn-khong-tong-ket",
     "muc": 2,
-    "name": "GVCN không tổng kết / không ký tổng kết",
-    "short": "GVCN không tổng kết/không ký",
+    "name": "GVCN không tổng kết cuối tuần",
+    "short": "GVCN không tổng kết",
+    "source": "SDB",
+    "points": -2,
+    "per": "lan"
+  },
+  {
+    "id": "gvcn-khong-ky-tong-ket",
+    "muc": 2,
+    "name": "GVCN không ký tổng kết",
+    "short": "GVCN không ký tổng kết",
     "source": "SDB",
     "points": -2,
     "per": "lan"
@@ -38,8 +65,17 @@
   {
     "id": "vang-khong-phep",
     "muc": 3,
-    "name": "Vắng học / vắng lễ, ngoại khóa không phép",
+    "name": "Vắng học không phép",
     "short": "vắng không phép",
+    "source": "BOTH",
+    "points": -5,
+    "per": "student"
+  },
+  {
+    "id": "vang-le-khong-phep",
+    "muc": 3,
+    "name": "Vắng lễ / ngoại khóa không phép",
+    "short": "vắng lễ không phép",
     "source": "BOTH",
     "points": -5,
     "per": "student"
@@ -47,8 +83,26 @@
   {
     "id": "dep-le",
     "muc": 3,
-    "name": "Đi dép lê / crocs / dép gót quá cao",
+    "name": "Đi dép lê",
     "short": "dép lê",
+    "source": "BOTH",
+    "points": -5,
+    "per": "student"
+  },
+  {
+    "id": "di-crocs",
+    "muc": 3,
+    "name": "Đi dép crocs",
+    "short": "crocs",
+    "source": "BOTH",
+    "points": -5,
+    "per": "student"
+  },
+  {
+    "id": "dep-got-cao",
+    "muc": 3,
+    "name": "Đi dép gót quá cao",
+    "short": "dép gót cao",
     "source": "BOTH",
     "points": -5,
     "per": "student"
@@ -56,8 +110,17 @@
   {
     "id": "son-mong-moi",
     "muc": 3,
-    "name": "Sơn móng tay/chân, son môi",
-    "short": "son móng/son môi",
+    "name": "Sơn móng tay / móng chân",
+    "short": "sơn móng",
+    "source": "BOTH",
+    "points": -5,
+    "per": "student"
+  },
+  {
+    "id": "son-moi",
+    "muc": 3,
+    "name": "Son môi",
+    "short": "son môi",
     "source": "BOTH",
     "points": -5,
     "per": "student"
@@ -110,8 +173,17 @@
   {
     "id": "bang-ten-logo-dan",
     "muc": 3,
-    "name": "Bảng tên / logo DÁN (dễ rớt)",
-    "short": "bảng tên/logo dán",
+    "name": "Bảng tên DÁN (dễ rớt)",
+    "short": "bảng tên dán",
+    "source": "BOTH",
+    "points": -5,
+    "per": "student"
+  },
+  {
+    "id": "logo-dan",
+    "muc": 3,
+    "name": "Logo DÁN (dễ rớt)",
+    "short": "logo dán",
     "source": "BOTH",
     "points": -5,
     "per": "student"
@@ -119,8 +191,17 @@
   {
     "id": "khong-ghe-chao-co",
     "muc": 3,
-    "name": "Không có ghế ngồi tiết chào cờ / ôm nhau khi ngồi chào cờ",
+    "name": "Không có ghế ngồi tiết chào cờ",
     "short": "không ghế chào cờ",
+    "source": "TNXK",
+    "points": -5,
+    "per": "student"
+  },
+  {
+    "id": "om-nhau-chao-co",
+    "muc": 3,
+    "name": "Ôm nhau khi ngồi chào cờ",
+    "short": "ôm nhau khi chào cờ",
     "source": "TNXK",
     "points": -5,
     "per": "student"
@@ -146,8 +227,17 @@
   {
     "id": "khong-chu-y",
     "muc": 3,
-    "name": "Không chú ý nghe giảng / nằm gục trên bàn",
+    "name": "Không chú ý nghe giảng",
     "short": "không chú ý nghe giảng",
+    "source": "SDB",
+    "points": -5,
+    "per": "student"
+  },
+  {
+    "id": "nam-guc-tren-ban",
+    "muc": 3,
+    "name": "Nằm gục trên bàn trong giờ học",
+    "short": "nằm gục trên bàn",
     "source": "SDB",
     "points": -5,
     "per": "student"
@@ -210,8 +300,17 @@
   {
     "id": "xa-rac-an-trong-gio",
     "muc": 5,
-    "name": "Xả rác trên lớp sau khi ăn / ăn trong giờ",
-    "short": "xả rác/ăn trong giờ",
+    "name": "Xả rác trên lớp sau khi ăn",
+    "short": "xả rác sau khi ăn",
+    "source": "BOTH",
+    "points": -10,
+    "per": "student"
+  },
+  {
+    "id": "an-trong-gio",
+    "muc": 5,
+    "name": "Ăn trong giờ học",
+    "short": "ăn trong giờ",
     "source": "BOTH",
     "points": -10,
     "per": "student"
@@ -228,8 +327,17 @@
   {
     "id": "nhan-do-an-cong",
     "muc": 5,
-    "name": "Nhận đồ ăn ở cổng / xuống canteen mua đồ ăn trong giờ",
-    "short": "nhận đồ ăn ở cổng/xuống canteen trong giờ",
+    "name": "Nhận đồ ăn ở cổng trường",
+    "short": "nhận đồ ăn ở cổng",
+    "source": "BOTH",
+    "points": -10,
+    "per": "student"
+  },
+  {
+    "id": "xuong-canteen-trong-gio",
+    "muc": 5,
+    "name": "Xuống canteen mua đồ ăn trong giờ",
+    "short": "xuống canteen trong giờ",
     "source": "BOTH",
     "points": -10,
     "per": "student"
@@ -255,8 +363,17 @@
   {
     "id": "dung-bang-ten-khac",
     "muc": 5,
-    "name": "Dùng bảng tên lớp cũ / bảng tên của HS khác",
-    "short": "dùng bten trường khác",
+    "name": "Dùng bảng tên lớp cũ",
+    "short": "dùng bten lớp cũ",
+    "source": "BOTH",
+    "points": -10,
+    "per": "student"
+  },
+  {
+    "id": "dung-bang-ten-cua-hs-khac",
+    "muc": 5,
+    "name": "Dùng bảng tên của HS khác",
+    "short": "dùng bten của HS khác",
     "source": "BOTH",
     "points": -10,
     "per": "student"
@@ -264,8 +381,17 @@
   {
     "id": "khong-mu-bao-hiem",
     "muc": 6,
-    "name": "Vi phạm giao thông / không đội mũ bảo hiểm",
+    "name": "Không đội mũ bảo hiểm",
     "short": "k đội mũ bảo hiểm",
+    "source": "TNXK",
+    "points": -20,
+    "per": "student"
+  },
+  {
+    "id": "vi-pham-giao-thong",
+    "muc": 6,
+    "name": "Vi phạm luật giao thông",
+    "short": "vi phạm giao thông",
     "source": "TNXK",
     "points": -20,
     "per": "student"
@@ -273,8 +399,17 @@
   {
     "id": "bao-sai-ten-lop",
     "muc": 6,
-    "name": "Báo sai tên, lớp / khai báo gian dối",
+    "name": "Báo sai tên / lớp",
     "short": "báo sai tên/lớp",
+    "source": "BOTH",
+    "points": -20,
+    "per": "student"
+  },
+  {
+    "id": "khai-bao-gian-doi",
+    "muc": 6,
+    "name": "Khai báo gian dối",
+    "short": "khai báo gian dối",
     "source": "BOTH",
     "points": -20,
     "per": "student"
@@ -282,8 +417,17 @@
   {
     "id": "hut-thuoc",
     "muc": 6,
-    "name": "Hút thuốc / thuốc lá điện tử",
+    "name": "Hút thuốc lá",
     "short": "hút thuốc",
+    "source": "BOTH",
+    "points": -20,
+    "per": "student"
+  },
+  {
+    "id": "hut-thuoc-la-dien-tu",
+    "muc": 6,
+    "name": "Hút thuốc lá điện tử",
+    "short": "thuốc lá điện tử",
     "source": "BOTH",
     "points": -20,
     "per": "student"
@@ -291,8 +435,17 @@
   {
     "id": "uong-ruou-danh-bai",
     "muc": 6,
-    "name": "Uống rượu / đánh bài",
-    "short": "uống rượu/đánh bài",
+    "name": "Uống rượu",
+    "short": "uống rượu",
+    "source": "BOTH",
+    "points": -20,
+    "per": "student"
+  },
+  {
+    "id": "danh-bai",
+    "muc": 6,
+    "name": "Đánh bài",
+    "short": "đánh bài",
     "source": "BOTH",
     "points": -20,
     "per": "student"
@@ -300,8 +453,17 @@
   {
     "id": "gay-go-danh-nhau",
     "muc": 6,
-    "name": "Gây rối, tụ tập gây gổ / đánh nhau",
+    "name": "Đánh nhau",
     "short": "đánh nhau",
+    "source": "BOTH",
+    "points": -20,
+    "per": "student"
+  },
+  {
+    "id": "gay-roi-gay-go",
+    "muc": 6,
+    "name": "Gây rối / tụ tập gây gổ",
+    "short": "gây gổ",
     "source": "BOTH",
     "points": -20,
     "per": "student"
@@ -309,8 +471,44 @@
   {
     "id": "khuyen-tai-toc",
     "muc": 6,
-    "name": "Khuyên tai/mũi, cạo trọc, tóc xẻ đường, uốn/nhuộm tóc",
-    "short": "khuyên tai/tóc nhuộm",
+    "name": "Đeo khuyên tai / khuyên mũi",
+    "short": "khuyên tai/mũi",
+    "source": "BOTH",
+    "points": -20,
+    "per": "student"
+  },
+  {
+    "id": "cao-troc-dau",
+    "muc": 6,
+    "name": "Cạo trọc đầu",
+    "short": "cạo trọc",
+    "source": "BOTH",
+    "points": -20,
+    "per": "student"
+  },
+  {
+    "id": "toc-xe-duong",
+    "muc": 6,
+    "name": "Tóc xẻ đường",
+    "short": "tóc xẻ đường",
+    "source": "BOTH",
+    "points": -20,
+    "per": "student"
+  },
+  {
+    "id": "uon-toc",
+    "muc": 6,
+    "name": "Uốn tóc",
+    "short": "uốn tóc",
+    "source": "BOTH",
+    "points": -20,
+    "per": "student"
+  },
+  {
+    "id": "nhuom-toc",
+    "muc": 6,
+    "name": "Nhuộm tóc",
+    "short": "nhuộm tóc",
     "source": "BOTH",
     "points": -20,
     "per": "student"
@@ -336,7 +534,16 @@
   {
     "id": "ve-sinh-khong-dat",
     "muc": 6,
-    "name": "Vệ sinh không đạt / phòng học bẩn",
+    "name": "Vệ sinh không đạt",
+    "short": "vệ sinh không đạt",
+    "source": "BOTH",
+    "points": -20,
+    "per": "lan"
+  },
+  {
+    "id": "phong-hoc-ban",
+    "muc": 6,
+    "name": "Phòng học bẩn",
     "short": "phòng học bẩn",
     "source": "BOTH",
     "points": -20,
@@ -345,8 +552,17 @@
   {
     "id": "de-doa-tnxk",
     "muc": 7,
-    "name": "Đe dọa TNXK / cố tình bỏ trốn tổ nề nếp, TNXK",
-    "short": "đe dọa/bỏ trốn TNXK",
+    "name": "Đe dọa TNXK",
+    "short": "đe dọa TNXK",
+    "source": "BOTH",
+    "points": -30,
+    "per": "student"
+  },
+  {
+    "id": "bo-tron-tnxk",
+    "muc": 7,
+    "name": "Cố tình bỏ trốn tổ nề nếp / TNXK",
+    "short": "bỏ trốn TNXK",
     "source": "BOTH",
     "points": -30,
     "per": "student"
