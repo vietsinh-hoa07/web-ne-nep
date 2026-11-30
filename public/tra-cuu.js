@@ -33,8 +33,9 @@ async function lookup() {
   $('resultTitle').textContent = `Lớp ${r.lop} — Tuần ${data.week}`;
   $('resultSummary').innerHTML =
     `GVCN: <strong>${esc(data.gvcn || '')}</strong><br>` +
-    `Điểm TNXK: <strong>${r.tnxkPoints}</strong> · Điểm SĐB: <strong>${sdbTotal}</strong> · ` +
+    `Điểm TNXK: <strong>${r.tnxkPoints}</strong> · Điểm SĐB: <strong>${sdbTotal}</strong>${r.bonusPoints ? ` · Điểm cộng: <strong>+${r.bonusPoints}</strong>` : ''} · ` +
     `Tổng điểm: <strong>${r.total}</strong> · Vị thứ toàn trường: <strong>${r.rank}</strong>${r.danhGia ? ` · <strong>${esc(r.danhGia)}</strong>` : ''}` +
+    (data.cumulative ? `<br>Lũy kế đến tuần hiện tại (tuần ${data.cumulative.upto}): Tổng điểm trừ: <strong>${data.cumulative.total}</strong> · Vị thứ toàn trường: <strong>${data.cumulative.rank}</strong>` : '') +
     (r.warnings && r.warnings.length ? r.warnings.map((w) => `<div class="warn">⚠ ${esc(w)}</div>`).join('') : '');
   // Chỉ hiện 2 cụm: TNXK và Sổ đầu bài — mỗi cụm ghi rõ số lỗi, tổng điểm
   // trừ và học sinh vi phạm; KHÔNG hiện người nhập (anh Sinh chốt).
@@ -56,10 +57,14 @@ async function lookup() {
       <div>Không nộp sổ đầu bài (Mục 8) <span class="badge">${r.muc8Points == null ? 'chờ chốt' : r.muc8Points + ' điểm'}</span></div>
       <div class="meta">Trừ bằng tổng điểm trừ cao nhất của tuần</div>
     </div>` : '';
-  $('resultEntries').innerHTML = data.entries.length || r.hasMuc8
+  const bonusHtml = (data.bonus && data.bonus.length)
+    ? `<div class="cluster"><div class="cluster-title">Điểm cộng — +${data.bonus.reduce((s, b) => s + b.points, 0)} điểm</div>`
+      + data.bonus.map((b) => `<div class="entry-row"><div>${esc(b.reason)} <span class="badge">+${b.points} điểm</span></div></div>`).join('') + '</div>'
+    : '';
+  $('resultEntries').innerHTML = (data.entries.length || r.hasMuc8
     ? cluster('TNXK', data.entries.filter((e) => e.source === 'TNXK'), '', 0)
       + cluster('Sổ đầu bài', data.entries.filter((e) => e.source === 'SDB'), muc8Row, r.hasMuc8 ? (r.muc8Points || 0) : 0)
-    : '<p class="muted">Tuần này lớp chưa có vi phạm nào được ghi nhận.</p>';
+    : '<p class="muted">Tuần này lớp chưa có vi phạm nào được ghi nhận.</p>') + bonusHtml;
 }
 document.addEventListener('DOMContentLoaded', () => {
   $('weekSelect').addEventListener('change', fillClasses);

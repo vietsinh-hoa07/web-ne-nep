@@ -133,6 +133,36 @@
       </div>
     </div>
 
+    <!-- Tab lũy kế đến tuần hiện tại (admin) -->
+    <div class="tabpage" id="tab-cumulative" hidden>
+      <div class="card">
+        <h3>Tổng điểm trừ và vị thứ lũy kế đến tuần hiện tại</h3>
+        <p class="muted">Cộng dồn tổng điểm trừ của từng lớp từ đầu năm học đến hết tuần được chọn, xếp vị thứ lại trên tổng lũy kế.</p>
+        <div class="flex">
+          <label>Đến hết tuần <select id="cumWeekSelect" style="width:auto"></select></label>
+          <button class="btn primary" id="btnReloadCum">Xem lũy kế</button>
+        </div>
+        <p class="muted" id="cumMeta"></p>
+        <div class="tablewrap"><table id="cumTable"></table></div>
+      </div>
+    </div>
+
+    <!-- Tab điểm cộng phong trào (admin) -->
+    <div class="tabpage" id="tab-bonus" hidden>
+      <div class="card">
+        <h3>Điểm cộng phong trào — tuần đang chọn ở trên</h3>
+        <p class="muted">Cộng điểm cho lớp làm tốt các phong trào. Điểm cộng được cộng vào tổng điểm của tuần đó và lũy kế; GVCN xem được ở trang tra cứu.</p>
+        <div class="flex">
+          <select id="bonusClassSelect" style="width:auto"></select>
+          <input type="number" id="bonusPoints" min="1" step="1" placeholder="Điểm cộng (vd 5)" style="width:140px">
+          <input type="text" id="bonusReason" placeholder="Phong trào / lý do cộng điểm" style="flex:1;min-width:180px">
+          <button class="btn primary" id="btnAddBonus">+ Cộng điểm</button>
+        </div>
+        <p class="err" id="bonusErr"></p>
+        <div id="bonusList"></div>
+      </div>
+    </div>
+
     <!-- Tab tài khoản (admin) -->
     <div class="tabpage" id="tab-users" hidden>
       <div class="card">
