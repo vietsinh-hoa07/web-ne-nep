@@ -27,14 +27,23 @@ label.inline { display: inline-flex; align-items: center; gap: 8px; }
 .tabbar { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 2px; justify-content: center; }
 .tabbtn { background: #fff; color: #15803d; border: 1.5px solid #16a34a; border-radius: 8px; padding: 10px 16px; font-size: .98rem; cursor: pointer; }
 .tabbtn.active { background: #16a34a; color: #fff; font-weight: 700; }
-/* Lưới chọn lớp: 42 lớp, nút to dễ bấm ngoài sân */
-.classgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 8px; }
-.classchip { padding: 12px 4px; font-size: 1rem; font-weight: 600; border: 1.5px solid #16a34a; background: #fff; color: #15803d; border-radius: 10px; cursor: pointer; }
+/* Lưới chọn lớp: 42 lớp, nút gọn để đỡ phải cuộn (phương án A) */
+.classgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; }
+.classchip { padding: 8px 2px; font-size: .95rem; font-weight: 600; border: 1.5px solid #16a34a; background: #fff; color: #15803d; border-radius: 9px; cursor: pointer; }
 .classchip.sel { background: #16a34a; color: #fff; }
-/* Chip lỗi lớn */
-.muc-title { margin: 12px 0 6px; font-weight: 700; color: #14532d; }
-.violchips { display: flex; flex-wrap: wrap; gap: 8px; }
-.violchip { padding: 12px 14px; font-size: .98rem; border: 1.5px solid #94a3b8; background: #fff; border-radius: 999px; cursor: pointer; text-align: left; }
+/* Chip lỗi gọn hơn trước */
+.muc-title { margin: 10px 0 4px; font-weight: 700; color: #14532d; }
+.violchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.violchip { padding: 8px 11px; font-size: .93rem; border: 1.5px solid #94a3b8; background: #fff; border-radius: 999px; cursor: pointer; text-align: left; }
+/* Form nhập gộp 1 thẻ: các mục cách nhau vừa phải */
+.entrycard h3.sect { margin: 18px 0 8px; padding-top: 12px; border-top: 1px dashed #e2e8f0; }
+.entrycard h3.sect-first { margin: 0 0 8px; }
+/* Thanh Lưu phiếu ghim đáy màn hình khi ở tab Nhập phiếu */
+#tab-entry { padding-bottom: 92px; }
+.savebar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; background: #fff; border-top: 1.5px solid #16a34a; box-shadow: 0 -3px 12px rgba(0,0,0,.12); }
+.savebar-in { max-width: 920px; margin: 0 auto; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.savebar-info { font-weight: 600; font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.savebar .btn.primary { padding: 12px 22px; font-size: 1.05rem; }
 .violchip .pts { color: #dc2626; font-weight: 700; }
 .violchip.sel { background: #14532d; color: #fff; border-color: #14532d; }
 .violchip.sel .pts { color: #fca5a5; }

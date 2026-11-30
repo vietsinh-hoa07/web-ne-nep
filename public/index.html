@@ -42,20 +42,16 @@
 
     <!-- Tab nhập phiếu -->
     <div class="tabpage" id="tab-entry">
-      <div class="card">
-        <h3>1. Chọn lớp</h3>
+      <div class="card entrycard">
+        <h3 class="sect-first">1. Chọn lớp <span class="muted" id="lopChosen"></span></h3>
         <div class="classgrid" id="classGrid"></div>
-      </div>
-      <div class="card">
-        <h3>2. Chọn lỗi <span class="muted" id="sourceLabel"></span></h3>
+        <h3 class="sect" id="violSection">2. Chọn lỗi <span class="muted" id="sourceLabel"></span></h3>
         <div id="adminSourceRow" class="flex">
           <button class="btn small chip-src" data-src="TNXK">Nguồn TNXK</button>
           <button class="btn small chip-src" data-src="SDB">Nguồn SĐB (sổ đầu bài)</button>
         </div>
         <div id="violationGroups"></div>
-      </div>
-      <div class="card">
-        <h3>3. Chi tiết phiếu</h3>
+        <h3 class="sect" id="detailSection">3. Chi tiết phiếu</h3>
         <div class="flex">
           <label class="inline">Số lượng
             <span class="stepper">
@@ -78,9 +74,14 @@
         <input type="text" id="noteInput" placeholder="Ghi chú thêm (không bắt buộc, trừ lỗi phát sinh khác)">
         <p class="score-line">Điểm phiếu: <strong id="pointsPreview">0</strong></p>
         <p class="err" id="entryErr"></p>
-        <div class="flex">
-          <button class="btn primary" id="btnSaveEntry">Lưu phiếu</button>
-          <button class="btn" id="btnCancelEdit" hidden>Hủy sửa</button>
+      </div>
+      <div class="savebar" id="saveBar">
+        <div class="savebar-in">
+          <span class="savebar-info" id="saveBarInfo">Chưa chọn lớp/lỗi</span>
+          <span class="flex">
+            <button class="btn" id="btnCancelEdit" hidden>Hủy sửa</button>
+            <button class="btn primary" id="btnSaveEntry">💾 Lưu phiếu</button>
+          </span>
         </div>
       </div>
       <div class="card" id="attendanceCard">

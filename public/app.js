@@ -71,7 +71,10 @@ function buildClassGrid() {
   document.querySelectorAll('.classchip').forEach((chip) => chip.addEventListener('click', () => {
     state.lop = chip.dataset.lop;
     document.querySelectorAll('.classchip').forEach((x) => x.classList.toggle('sel', x.dataset.lop === state.lop));
-    updateAttPreview();
+    $('lopChosen').textContent = state.lop ? `— đang chọn: ${state.lop}` : '';
+    updateAttPreview(); updateSaveBar();
+    // Chọn lớp xong tự cuộn tới phần chọn lỗi, khỏi tua tay
+    $('violSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }));
 }
 function applicableViolations() {
@@ -98,6 +101,8 @@ function buildViolations() {
     state.violationId = chip.dataset.vid;
     document.querySelectorAll('.violchip').forEach((x) => x.classList.toggle('sel', x.dataset.vid === state.violationId));
     refreshDetailForm();
+    // Chọn lỗi xong tự cuộn tới phần số lượng/tên HS ngay bên dưới
+    $('detailSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }));
 }
 // Số ô tên học sinh LUÔN bằng số lượng khi lỗi tính theo học sinh; thay đổi
@@ -137,6 +142,18 @@ function updatePointsPreview() {
     else pts = String(v.points * qty);
   }
   $('pointsPreview').textContent = pts;
+  updateSaveBar();
+}
+// Thanh Lưu ghim đáy: luôn hiện lớp · lỗi · điểm của phiếu đang soạn
+function updateSaveBar() {
+  const el = $('saveBarInfo');
+  if (!el) return;
+  const v = viol();
+  if (!state.lop && !v) { el.textContent = 'Chưa chọn lớp/lỗi'; return; }
+  const parts = [];
+  if (state.lop) parts.push(`Lớp ${state.lop}`);
+  if (v) parts.push(v.name);
+  el.textContent = parts.length ? `${parts.join(' · ')} — ${$('pointsPreview').textContent} điểm` : 'Chưa chọn lớp/lỗi';
 }
 async function saveEntry() {
   $('entryErr').textContent = '';
@@ -161,6 +178,10 @@ async function saveEntry() {
     state.editingId = null;
     $('btnCancelEdit').hidden = true;
     $('noteInput').value = ''; $('qtyInput').value = 1; syncStudentInputs(); updatePointsPreview();
+    const btn = $('btnSaveEntry');
+    const oldText = btn.textContent;
+    btn.textContent = 'Đã lưu ✓';
+    setTimeout(() => { btn.textContent = oldText; }, 1400);
     loadMyEntries();
   } catch (e) { $('entryErr').textContent = e.message; }
 }
