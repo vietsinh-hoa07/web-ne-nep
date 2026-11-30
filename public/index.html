@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tổng kết nề nếp — THPT Cư M'gar</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="brand">
+  <h1>Tổng kết nề nếp</h1>
+  <p>Trường THPT Cư M'gar — Thi đua tuần theo nội quy học sinh 2026–2027</p>
+</header>
+
+<div class="wrap">
+  <!-- Đăng nhập -->
+  <section id="loginView" class="card" hidden>
+    <h2>Đăng nhập</h2>
+    <label>Tên đăng nhập (quản trị để trống)</label>
+    <input type="text" id="loginUser" autocomplete="username" placeholder="vd: nguyen.van.an">
+    <label>Mật khẩu</label>
+    <input type="password" id="loginPass" autocomplete="current-password">
+    <p class="err" id="loginErr"></p>
+    <button class="btn primary" id="btnLogin">Đăng nhập</button>
+    <p class="muted">Giáo viên chủ nhiệm tra cứu kết quả lớp mình (không cần đăng nhập): <a href="/tra-cuu">Trang tra cứu cho GVCN</a></p>
+  </section>
+
+  <!-- Ứng dụng -->
+  <section id="appView" hidden>
+    <div class="card flexbar">
+      <div>
+        <strong id="meName"></strong> <span class="badge" id="meRole"></span>
+        <span class="muted" id="meLop"></span>
+      </div>
+      <div class="flex">
+        <label class="inline">Tuần <input type="number" id="weekInput" min="1" max="60" class="weekin"></label>
+        <button class="btn small" id="btnLogout">Đăng xuất</button>
+      </div>
+    </div>
+
+    <nav class="tabbar" id="tabbar"></nav>
+
+    <!-- Tab nhập phiếu -->
+    <div class="tabpage" id="tab-entry">
+      <div class="card">
+        <h3>1. Chọn lớp</h3>
+        <div class="classgrid" id="classGrid"></div>
+      </div>
+      <div class="card">
+        <h3>2. Chọn lỗi <span class="muted" id="sourceLabel"></span></h3>
+        <div id="adminSourceRow" class="flex">
+          <button class="btn small chip-src" data-src="TNXK">Nguồn TNXK</button>
+          <button class="btn small chip-src" data-src="SDB">Nguồn SĐB (sổ đầu bài)</button>
+        </div>
+        <div id="violationGroups"></div>
+      </div>
+      <div class="card">
+        <h3>3. Chi tiết phiếu</h3>
+        <div class="flex">
+          <label class="inline">Số lượng
+            <span class="stepper">
+              <button type="button" class="btn small" id="qtyMinus">−</button>
+              <input type="number" id="qtyInput" min="1" value="1" class="qtyin">
+              <button type="button" class="btn small" id="qtyPlus">+</button>
+            </span>
+          </label>
+          <span class="muted" id="unitHint"></span>
+        </div>
+        <div id="studentNamesBox" hidden>
+          <label>Tên học sinh (mỗi em một ô — số ô tự bằng số lượng)</label>
+          <div id="studentNames"></div>
+        </div>
+        <div id="manualBox" hidden>
+          <label>Điểm trừ tự nhập (số âm, vd −7)</label>
+          <input type="number" id="manualPoints" placeholder="-7">
+        </div>
+        <label>Ghi chú</label>
+        <input type="text" id="noteInput" placeholder="Ghi chú thêm (không bắt buộc, trừ lỗi phát sinh khác)">
+        <p class="score-line">Điểm phiếu: <strong id="pointsPreview">0</strong></p>
+        <p class="err" id="entryErr"></p>
+        <div class="flex">
+          <button class="btn primary" id="btnSaveEntry">Lưu phiếu</button>
+          <button class="btn" id="btnCancelEdit" hidden>Hủy sửa</button>
+        </div>
+      </div>
+      <div class="card" id="attendanceCard">
+        <h3>Vắng chào cờ (cột D)</h3>
+        <p class="muted">Nhập cho lớp đang chọn ở trên. Sĩ số nền đã có sẵn; chỉ nhập số vắng.</p>
+        <div class="flex">
+          <label class="inline">Vắng có phép (p) <input type="number" id="attP" min="0" value="0" class="qtyin"></label>
+          <label class="inline">Vắng không phép (kp) <input type="number" id="attKp" min="0" value="0" class="qtyin"></label>
+          <button class="btn" id="btnSaveAtt">Lưu vắng chào cờ</button>
+        </div>
+        <p class="muted" id="attPreview"></p>
+      </div>
+      <div class="card">
+        <h3 id="myEntriesTitle">Phiếu đã nhập</h3>
+        <div id="myEntries"></div>
+      </div>
+    </div>
+
+    <!-- Tab tổng hợp (admin) -->
+    <div class="tabpage" id="tab-summary" hidden>
+      <div class="card">
+        <div class="flex">
+          <button class="btn primary" id="btnReloadSummary">Xem tổng hợp</button>
+          <button class="btn" id="btnExport">⬇ Xuất Excel đầy đủ</button>
+          <button class="btn" id="btnExportShort">⬇ Xuất gọn (Lớp – Tổng – Vị thứ)</button>
+          <button class="btn danger" id="btnLockWeek">Khóa tuần</button>
+          <button class="btn" id="btnUnlockWeek">Mở khóa</button>
+        </div>
+        <p class="muted" id="summaryMeta"></p>
+        <div class="tablewrap"><table id="summaryTable"></table></div>
+      </div>
+      <div class="card">
+        <h3>Chi tiết theo lớp (mở cho GVCN xem khi cần)</h3>
+        <div class="flex">
+          <select id="detailClassSelect"></select>
+          <button class="btn" id="btnClassDetail">Xem chi tiết</button>
+        </div>
+        <div id="classDetail"></div>
+      </div>
+    </div>
+
+    <!-- Tab tài khoản (admin) -->
+    <div class="tabpage" id="tab-users" hidden>
+      <div class="card">
+        <h3>Tạo tài khoản TNXK</h3>
+        <p class="muted">Anh tự tạo từng tài khoản tại đây (TNXK thay đổi theo thời gian). Đặt tên đăng nhập + mật khẩu rồi phát cho bạn đó.</p>
+        <label>Họ tên</label><input type="text" id="uName">
+        <label>Khối phụ trách</label>
+        <div class="flex">
+          <label class="inline"><input type="checkbox" class="uKhoi" value="10" style="width:auto"> Khối 10</label>
+          <label class="inline"><input type="checkbox" class="uKhoi" value="11" style="width:auto"> Khối 11</label>
+          <label class="inline"><input type="checkbox" class="uKhoi" value="12" style="width:auto"> Khối 12</label>
+        </div>
+        <label>Mật khẩu (≥ 6 ký tự)</label><input type="text" id="uPass">
+        <label>Tên đăng nhập (để trống = tự sinh từ họ tên)</label><input type="text" id="uUser">
+        <button class="btn primary" id="btnCreateUser">Tạo tài khoản</button>
+        <p class="err" id="userErr"></p>
+      </div>
+      <div class="card">
+        <h3>Tạo hàng loạt TNXK (dán danh sách, mỗi dòng 1 người)</h3>
+        <p class="muted">Dạng: <code>Họ và tên – khối 10</code> (một bạn có thể phụ trách nhiều khối: <code>khối 10, 11</code>). Dòng nào không ghi khối sẽ dùng khối mặc định tick bên dưới. Mật khẩu được sinh ngẫu nhiên và hiện 1 lần để anh chép lại phát cho các bạn.</p>
+        <div class="flex">
+          <span>Khối mặc định:</span>
+          <label class="inline"><input type="checkbox" class="bulkKhoi" value="10" style="width:auto"> 10</label>
+          <label class="inline"><input type="checkbox" class="bulkKhoi" value="11" style="width:auto"> 11</label>
+          <label class="inline"><input type="checkbox" class="bulkKhoi" value="12" style="width:auto"> 12</label>
+        </div>
+        <textarea id="bulkText" rows="7" placeholder="Nguyễn Văn An – khối 10&#10;Trần Thị Bình – khối 11"></textarea>
+        <button class="btn primary" id="btnBulk">Tạo hàng loạt</button>
+        <div id="bulkResult"></div>
+      </div>
+      <div class="card">
+        <h3>Danh sách tài khoản</h3>
+        <div id="userList"></div>
+      </div>
+    </div>
+
+    <!-- Tab danh sách lớp (admin) -->
+    <div class="tabpage" id="tab-classes" hidden>
+      <div class="card">
+        <h3>Thêm lớp mới</h3>
+        <div class="flex">
+          <label class="inline">Tên lớp <input type="text" id="cLop" class="qtyin" placeholder="10A17"></label>
+          <label class="inline">GVCN <input type="text" id="cGvcn" style="width:200px"></label>
+          <label class="inline">Sĩ số <input type="number" id="cSiSo" class="qtyin" min="0"></label>
+          <label class="inline">Năm học <input type="text" id="cNamHoc" style="width:110px"></label>
+          <button class="btn primary" id="btnAddClass">Thêm lớp</button>
+        </div>
+        <p class="err" id="classErr"></p>
+      </div>
+      <div class="card">
+        <h3>Năm học</h3>
+        <div class="flex">
+          <label class="inline">Lọc theo năm học <select id="classYearFilter" style="width:140px"></select></label>
+          <span class="muted">Năm học hiện hành (dùng cho tuần mới): <strong id="currentYearLabel"></strong></span>
+        </div>
+        <div class="flex">
+          <label class="inline">Sao chép bộ lớp từ năm <input type="text" id="copyFrom" style="width:110px"></label>
+          <label class="inline">sang năm mới <input type="text" id="copyTo" style="width:110px" placeholder="2027–2028"></label>
+          <button class="btn" id="btnCopyYear">Tạo bộ lớp năm học mới</button>
+          <button class="btn" id="btnSetCurrentYear">Đặt năm đang lọc làm năm hiện hành</button>
+        </div>
+        <p class="muted">Mỗi tuần khi được tạo sẽ lưu snapshot danh sách lớp của tuần đó — sửa lớp ở đây không làm đổi số liệu các tuần cũ.</p>
+      </div>
+      <div class="card">
+        <h3>Danh sách lớp</h3>
+        <div id="classAdmin"></div>
+      </div>
+    </div>
+
+    <!-- Tab bảng điểm trừ (admin) -->
+    <div class="tabpage" id="tab-violations" hidden>
+      <div class="card">
+        <h3>Bảng lỗi & điểm trừ</h3>
+        <p class="muted">Sửa điểm/tên rồi bấm Lưu. Đổi điểm sẽ áp cho việc tính tổng từ thời điểm lưu (kể cả phiếu đã nhập).</p>
+        <div class="tablewrap"><table id="violTable"></table></div>
+        <button class="btn primary" id="btnSaveViol">Lưu bảng điểm trừ</button>
+        <p class="err" id="violErr"></p>
+      </div>
+    </div>
+  </section>
+</div>
+<script src="/app.js"></script>
+</body>
+</html>

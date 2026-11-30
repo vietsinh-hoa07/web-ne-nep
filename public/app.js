@@ -1,0 +1,442 @@
+'use strict';
+/* Giao diện web nề nếp: đăng nhập, nhập phiếu (ô tên HS tự sinh theo số
+ * lượng với lỗi theo học sinh), tổng hợp, tài khoản, lớp, bảng điểm trừ. */
+const $ = (id) => document.getElementById(id);
+const state = {
+  me: null, classes: [], allClasses: [], violations: [], weeks: {},
+  currentNamHoc: '', week: Number(localStorage.getItem('neNepWeek')) || 12,
+  source: 'TNXK', lop: null, violationId: null, editingId: null,
+  classYearFilter: '',
+};
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    headers: { 'Content-Type': 'application/json' },
+    ...opts,
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const viol = () => state.violations.find((v) => v.id === state.violationId);
+const week = () => state.week;
+
+// ---------- Đăng nhập ----------
+async function doLogin() {
+  $('loginErr').textContent = '';
+  try {
+    const data = await api('/api/login', { method: 'POST', body: { username: $('loginUser').value, password: $('loginPass').value } });
+    state.me = data.user;
+    await boot();
+  } catch (e) { $('loginErr').textContent = e.message; }
+}
+async function boot() {
+  const b = await api('/api/bootstrap');
+  state.me = b.user; state.classes = b.classes; state.allClasses = b.allClasses || [];
+  state.violations = b.violations; state.weeks = b.weeks || {};
+  state.currentNamHoc = b.currentNamHoc || '';
+  $('loginView').hidden = true;
+  $('appView').hidden = false;
+  $('meName').textContent = state.me.displayName || state.me.username;
+  $('meRole').textContent = { admin: 'Quản trị', tnxk: 'TNXK' }[state.me.role] || state.me.role;
+  $('meLop').textContent = state.me.role === 'tnxk' ? `· phụ trách khối: ${(state.me.khoi || []).join(', ') || 'chưa được gán'}` : '';
+  $('weekInput').value = state.week;
+  buildTabs(); buildClassGrid(); buildViolations(); buildDetailClassSelect();
+  if (state.me.role === 'admin') { buildUsersTab(); buildClassesTab(); buildViolationsTab(); }
+  loadMyEntries(); updateAttPreview();
+  showTab(state.me.role === 'admin' ? 'summary' : 'entry');
+  if (state.me.role === 'admin') loadSummary();
+}
+function buildTabs() {
+  const tabs = [];
+  if (['tnxk', 'admin'].includes(state.me.role)) tabs.push(['entry', 'Nhập phiếu']);
+  if (state.me.role === 'admin') {
+    tabs.push(['summary', 'Tổng hợp tuần'], ['users', 'Tài khoản'], ['classes', 'Danh sách lớp'], ['violations', 'Bảng điểm trừ']);
+  }
+  $('tabbar').innerHTML = tabs.map(([id, label]) => `<button class="tabbtn" data-tab="${id}">${label}</button>`).join('');
+  document.querySelectorAll('.tabbtn').forEach((btn) => btn.addEventListener('click', () => showTab(btn.dataset.tab)));
+}
+function showTab(id) {
+  document.querySelectorAll('.tabbtn').forEach((b) => b.classList.toggle('active', b.dataset.tab === id));
+  document.querySelectorAll('.tabpage').forEach((pg) => { pg.hidden = pg.id !== `tab-${id}`; });
+  if (id === 'summary') loadSummary();
+}
+
+// ---------- Form nhập phiếu ----------
+function buildClassGrid() {
+  $('classGrid').innerHTML = state.classes.map((c) =>
+    `<button class="classchip ${state.lop === c.lop ? 'sel' : ''}" data-lop="${esc(c.lop)}">${esc(c.lop)}</button>`).join('');
+  document.querySelectorAll('.classchip').forEach((chip) => chip.addEventListener('click', () => {
+    state.lop = chip.dataset.lop;
+    document.querySelectorAll('.classchip').forEach((x) => x.classList.toggle('sel', x.dataset.lop === state.lop));
+    updateAttPreview();
+  }));
+}
+function applicableViolations() {
+  return state.violations.filter((v) => v.source === 'BOTH' || v.source === state.source);
+}
+function buildViolations() {
+  $('sourceLabel').textContent = `(đang nhập nguồn ${state.source === 'SDB' ? 'SĐB' : 'TNXK'})`;
+  $('adminSourceRow').hidden = false;
+  document.querySelectorAll('.chip-src').forEach((b) => {
+    b.classList.toggle('primary', b.dataset.src === state.source);
+    b.onclick = () => { state.source = b.dataset.src; state.violationId = null; buildViolations(); refreshDetailForm(); };
+  });
+  const groups = new Map();
+  for (const v of applicableViolations()) {
+    if (!groups.has(v.muc)) groups.set(v.muc, []);
+    groups.get(v.muc).push(v);
+  }
+  $('violationGroups').innerHTML = [...groups.entries()].map(([muc, list]) => `
+    <div class="muc-title">Mục ${muc}</div>
+    <div class="violchips">${list.map((v) => `
+      <button class="violchip ${state.violationId === v.id ? 'sel' : ''}" data-vid="${v.id}">${esc(v.name)} <span class="pts">${v.points == null ? 'đặc biệt' : (v.manual ? 'tự nhập' : v.points)}</span></button>`).join('')}
+    </div>`).join('');
+  document.querySelectorAll('.violchip').forEach((chip) => chip.addEventListener('click', () => {
+    state.violationId = chip.dataset.vid;
+    document.querySelectorAll('.violchip').forEach((x) => x.classList.toggle('sel', x.dataset.vid === state.violationId));
+    refreshDetailForm();
+  }));
+}
+// Số ô tên học sinh LUÔN bằng số lượng khi lỗi tính theo học sinh; thay đổi
+// số lượng thì thêm/bớt ô, giữ lại tên đã gõ ở các ô còn tồn tại.
+function syncStudentInputs() {
+  const v = viol();
+  const box = $('studentNamesBox');
+  if (!v || v.per !== 'student') { box.hidden = true; $('studentNames').innerHTML = ''; return; }
+  box.hidden = false;
+  const qty = Math.max(1, Number($('qtyInput').value) || 1);
+  const current = [...document.querySelectorAll('#studentNames input')].map((i) => i.value);
+  $('studentNames').innerHTML = Array.from({ length: qty }, (_, i) =>
+    `<input type="text" placeholder="Tên học sinh ${i + 1}" value="${esc(current[i] || '')}">`).join('');
+  document.querySelectorAll('#studentNames input').forEach((i) => i.addEventListener('input', updatePointsPreview));
+}
+function refreshDetailForm() {
+  const v = viol();
+  $('unitHint').textContent = !v ? 'Chọn 1 lỗi ở bước 2' :
+    v.per === 'student' ? `Tính theo học sinh (${v.points} điểm/HS) — nhập đủ tên từng em` :
+    v.special === 'muc8' ? 'Mục 8: điểm tự tính bằng điểm trừ lớn nhất của một lớp trong tuần, chốt khi khóa tuần' :
+    v.manual ? 'Lỗi khác: tự nhập điểm trừ + ghi mô tả ở ghi chú' :
+    `Tính theo ${ { lan: 'lần/lớp', tiet: 'tiết', gio: 'giờ', count: 'số đếm' }[v.per] || 'lần' } (${v.points} điểm/đơn vị) — không nhập tên`;
+  $('manualBox').hidden = !(v && v.manual);
+  syncStudentInputs();
+  updatePointsPreview();
+}
+function currentStudents() {
+  return [...document.querySelectorAll('#studentNames input')].map((i) => i.value.trim()).filter(Boolean);
+}
+function updatePointsPreview() {
+  const v = viol();
+  const qty = Math.max(0, Number($('qtyInput').value) || 0);
+  let pts = '—';
+  if (v) {
+    if (v.special === 'muc8') pts = 'chờ chốt (Mục 8)';
+    else if (v.manual) pts = String((Number($('manualPoints').value) || 0) * qty);
+    else pts = String(v.points * qty);
+  }
+  $('pointsPreview').textContent = pts;
+}
+async function saveEntry() {
+  $('entryErr').textContent = '';
+  const v = viol();
+  if (!state.lop) { $('entryErr').textContent = 'Chưa chọn lớp'; return; }
+  if (!v) { $('entryErr').textContent = 'Chưa chọn lỗi'; return; }
+  const qty = Number($('qtyInput').value);
+  const students = v.per === 'student' ? currentStudents() : [];
+  // Chặn ngay tại form: số tên khác số lượng thì không cho lưu (server cũng chặn lại)
+  if (v.per === 'student' && students.length !== qty) {
+    $('entryErr').textContent = `Số lượng là ${qty} nhưng mới nhập ${students.length} tên — phải nhập đủ ${qty} tên học sinh`;
+    return;
+  }
+  const payload = {
+    week: week(), source: state.source, lop: state.lop, violationId: v.id,
+    qty, students, note: $('noteInput').value,
+    manualPoints: v.manual ? Number($('manualPoints').value) : undefined,
+  };
+  try {
+    if (state.editingId) await api(`/api/entries/${state.editingId}`, { method: 'PATCH', body: payload });
+    else await api('/api/entries', { method: 'POST', body: payload });
+    state.editingId = null;
+    $('btnCancelEdit').hidden = true;
+    $('noteInput').value = ''; $('qtyInput').value = 1; syncStudentInputs(); updatePointsPreview();
+    loadMyEntries();
+  } catch (e) { $('entryErr').textContent = e.message; }
+}
+function entryRowHtml(e, mine) {
+  const names = (e.students || []).length ? ` — ${esc(e.students.join(', '))}` : '';
+  const when = e.createdAt ? new Date(e.createdAt).toLocaleString('vi-VN') : '';
+  return `<div class="entry-row">
+    <div><strong>${esc(e.lop)}</strong> · ${esc(e.violationName)}${names}
+      <span class="badge">${e.points == null ? 'chờ chốt' : e.points + ' điểm'}</span></div>
+    <div class="meta">${e.source} · SL ${e.qty}${e.note ? ` · ${esc(e.note)}` : ''} · ${esc(e.createdByName || '')} · ${when}</div>
+    ${mine ? `<div class="flex"><button class="btn small" data-edit="${e.id}">Sửa</button><button class="btn small danger" data-del="${e.id}">Xóa</button></div>` : ''}
+  </div>`;
+}
+async function loadMyEntries() {
+  try {
+    const data = await api(`/api/entries?week=${week()}`);
+    $('myEntriesTitle').textContent = state.me.role === 'admin' ? `Tất cả phiếu tuần ${week()}` : `Phiếu của tôi — tuần ${week()}`;
+    $('myEntries').innerHTML = data.entries.length
+      ? data.entries.map((e) => entryRowHtml(e, state.me.role === 'admin' || e.createdBy === state.me.id)).join('')
+      : '<p class="muted">Chưa có phiếu nào.</p>';
+    document.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
+      if (!confirm('Xóa phiếu này?')) return;
+      await api(`/api/entries/${b.dataset.del}`, { method: 'DELETE' });
+      loadMyEntries();
+    }));
+    document.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => {
+      const e = data.entries.find((x) => x.id === b.dataset.edit);
+      if (!e) return;
+      state.editingId = e.id; state.lop = e.lop; state.source = e.source; state.violationId = e.violationId;
+      buildClassGrid(); buildViolations();
+      $('qtyInput').value = e.qty; $('noteInput').value = e.note || '';
+      if (e.manualPoints != null) $('manualPoints').value = e.manualPoints;
+      refreshDetailForm();
+      (e.students || []).forEach((name, i) => {
+        const input = document.querySelectorAll('#studentNames input')[i];
+        if (input) input.value = name;
+      });
+      $('btnCancelEdit').hidden = false;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }));
+  } catch (e) { $('myEntries').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+
+// ---------- Vắng chào cờ ----------
+function updateAttPreview() {
+  const cls = state.classes.find((c) => c.lop === state.lop);
+  const p = Number($('attP').value) || 0, kp = Number($('attKp').value) || 0;
+  $('attPreview').textContent = !cls ? 'Chọn lớp ở bước 1 để nhập vắng chào cờ' :
+    cls.siSo == null ? `Lớp ${cls.lop} chưa có sĩ số nền — chữ cột D sẽ chỉ hiện "(${p}p${kp ? `, ${kp}kp` : ''})"` :
+    `Cột D sẽ hiện: ${cls.siSo - p - kp}/${cls.siSo}${p || kp ? ` (${[p ? p + 'p' : '', kp ? kp + 'kp' : ''].filter(Boolean).join(', ')})` : ''}`;
+}
+async function saveAttendance() {
+  if (!state.lop) { alert('Chưa chọn lớp'); return; }
+  await api('/api/attendance', { method: 'PUT', body: { week: week(), lop: state.lop, p: Number($('attP').value) || 0, kp: Number($('attKp').value) || 0 } });
+  alert('Đã lưu vắng chào cờ');
+}
+
+// ---------- Tổng hợp (admin) ----------
+function buildDetailClassSelect() {
+  $('detailClassSelect').innerHTML = state.classes.map((c) => `<option value="${esc(c.lop)}">${esc(c.lop)}</option>`).join('');
+}
+async function loadSummary() {
+  if (state.me.role !== 'admin') return;
+  try {
+    const data = await api(`/api/summary?week=${week()}`);
+    $('summaryMeta').textContent = `Tuần ${data.week} — ${data.locked ? 'ĐÃ KHÓA' : 'chưa khóa'}${data.muc8Points != null ? ` · điểm Mục 8 tuần này: ${data.muc8Points}` : ''}`;
+    $('summaryTable').innerHTML = `<tr><th>Lớp</th><th>GVCN</th><th>Vắng CC</th><th>TNXK</th><th>Điểm</th><th>SĐB</th><th>Điểm</th><th>Tổng</th><th>Vị thứ</th><th>Đánh giá</th></tr>` +
+      data.rows.map((r) => `<tr class="${r.rank <= 3 ? 'top3' : ''}">
+        <td><strong>${esc(r.lop)}</strong>${r.warnings.map((w) => `<div class="warn">⚠ ${esc(w)}</div>`).join('')}</td>
+        <td>${esc(r.gvcn || '')}</td><td>${esc(r.vangChaoCo || '')}</td>
+        <td>${esc(r.tnxkText || '')}</td><td>${r.tnxkPoints}</td>
+        <td>${esc(r.sdbText || '')}</td><td>${r.sdbPoints + (r.hasMuc8 ? (r.muc8Points ?? 0) : 0)}</td>
+        <td><strong>${r.total}</strong></td><td>${r.rank}</td><td>${esc(r.danhGia || '')}</td></tr>`).join('');
+    const sel = $('detailClassSelect');
+    const current = sel.value;
+    sel.innerHTML = data.rows.map((r) => `<option value="${esc(r.lop)}">${esc(r.lop)}</option>`).join('');
+    if (current) sel.value = current;
+  } catch (e) { $('summaryMeta').textContent = e.message; }
+}
+async function loadClassDetail() {
+  const lop = $('detailClassSelect').value;
+  const data = await api(`/api/class-detail?week=${week()}&lop=${encodeURIComponent(lop)}`);
+  $('classDetail').innerHTML = `
+    <p><strong>${esc(data.row.lop)}</strong> — GVCN: ${esc(data.row.gvcn || '')} · TNXK ${data.row.tnxkPoints} · SĐB ${data.row.sdbPoints + (data.row.hasMuc8 ? (data.row.muc8Points ?? 0) : 0)} · Tổng <strong>${data.row.total}</strong> · Vị thứ ${data.row.rank}</p>
+    ${data.entries.length ? data.entries.map((e) => entryRowHtml(e, false)).join('') : '<p class="muted">Chưa có phiếu nào.</p>'}`;
+}
+
+// ---------- Tài khoản (admin) ----------
+function buildUsersTab() { loadUsers(); }
+async function loadUsers() {
+  const data = await api('/api/admin/users');
+  $('userList').innerHTML = data.users.length ? data.users.map((u) => `
+    <div class="entry-row"><strong>${esc(u.displayName)}</strong> · ${esc(u.username)} · TNXK · khối: <strong>${(u.khoi || []).join(', ') || 'chưa gán'}</strong> ${u.active ? '' : '· <span class="err">ĐÃ KHÓA</span>'}
+      <div class="flex">
+        <button class="btn small" data-toggle="${u.id}">${u.active ? 'Khóa' : 'Mở khóa'}</button>
+        <button class="btn small" data-khoi="${u.id}">Sửa khối</button>
+        <button class="btn small" data-reset="${u.id}">Đặt lại mật khẩu</button>
+        <button class="btn small danger" data-deluser="${u.id}">Xóa</button>
+      </div></div>`).join('') : '<p class="muted">Chưa có tài khoản nào.</p>';
+  document.querySelectorAll('[data-khoi]').forEach((b) => b.addEventListener('click', async () => {
+    const val = prompt('Khối phụ trách, cách nhau bằng dấu phẩy (vd: 10,11). Để trống = chưa gán khối nào:');
+    if (val === null) return;
+    await api(`/api/admin/users/${b.dataset.khoi}`, { method: 'PATCH', body: { khoi: val.split(',').map((s) => s.trim()).filter(Boolean) } });
+    loadUsers();
+  }));
+  document.querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', async () => {
+    const u = data.users.find((x) => x.id === b.dataset.toggle);
+    await api(`/api/admin/users/${u.id}`, { method: 'PATCH', body: { active: !u.active } });
+    loadUsers();
+  }));
+  document.querySelectorAll('[data-reset]').forEach((b) => b.addEventListener('click', async () => {
+    const pw = prompt('Mật khẩu mới (≥ 6 ký tự):');
+    if (!pw) return;
+    await api(`/api/admin/users/${b.dataset.reset}`, { method: 'PATCH', body: { password: pw } });
+    alert('Đã đặt lại mật khẩu');
+  }));
+  document.querySelectorAll('[data-deluser]').forEach((b) => b.addEventListener('click', async () => {
+    if (!confirm('Xóa tài khoản này?')) return;
+    await api(`/api/admin/users/${b.dataset.deluser}`, { method: 'DELETE' });
+    loadUsers();
+  }));
+}
+async function createUser() {
+  $('userErr').textContent = '';
+  try {
+    const khoi = [...document.querySelectorAll('.uKhoi:checked')].map((i) => i.value);
+    const data = await api('/api/admin/users', {
+      method: 'POST',
+      body: { displayName: $('uName').value, password: $('uPass').value, username: $('uUser').value, khoi },
+    });
+    alert(`Đã tạo: ${data.user.username}`);
+    loadUsers();
+  } catch (e) { $('userErr').textContent = e.message; }
+}
+async function bulkUsers() {
+  const khoi = [...document.querySelectorAll('.bulkKhoi:checked')].map((i) => i.value);
+  const data = await api('/api/admin/users/bulk', { method: 'POST', body: { text: $('bulkText').value, khoi } });
+  $('bulkResult').innerHTML = `
+    <p class="ok">Đã tạo ${data.created.length} tài khoản. Chép lại danh sách này để phát cho các bạn (mật khẩu chỉ hiện lần này):</p>
+    <pre class="detail">${data.created.map((c) => `${c.displayName} (khối ${(c.khoi || []).join(', ') || 'chưa gán'}) — đăng nhập: ${c.username} / mật khẩu: ${c.password}`).join('\n')}</pre>
+    ${data.skipped.length ? `<p class="err">Bỏ qua ${data.skipped.length} dòng không hợp lệ: ${esc(data.skipped.join('; '))}</p>` : ''}`;
+  loadUsers();
+}
+
+// ---------- Danh sách lớp (admin) ----------
+function buildClassesTab() {
+  const years = [...new Set(state.allClasses.map((c) => c.namHoc))];
+  if (!years.includes(state.currentNamHoc)) years.push(state.currentNamHoc);
+  state.classYearFilter = state.classYearFilter || state.currentNamHoc;
+  $('classYearFilter').innerHTML = years.map((y) => `<option ${y === state.classYearFilter ? 'selected' : ''}>${esc(y)}</option>`).join('');
+  $('currentYearLabel').textContent = state.currentNamHoc;
+  $('cNamHoc').value = state.classYearFilter;
+  $('copyFrom').value = state.currentNamHoc;
+  renderClassAdmin();
+}
+function renderClassAdmin() {
+  const list = state.allClasses.filter((c) => c.namHoc === state.classYearFilter);
+  $('classAdmin').innerHTML = list.length ? `<div class="tablewrap"><table>
+    <tr><th>Lớp</th><th>GVCN</th><th>Sĩ số</th><th>Trạng thái</th><th></th></tr>
+    ${list.map((c) => `<tr>
+      <td><strong>${esc(c.lop)}</strong></td>
+      <td><input type="text" data-gvcn="${esc(c.lop)}" value="${esc(c.gvcn || '')}" style="margin:0"></td>
+      <td><input type="number" data-siso="${esc(c.lop)}" value="${c.siSo ?? ''}" style="margin:0;width:80px"></td>
+      <td>${c.active ? 'Đang dùng' : '<span class="err">Ngừng dùng</span>'}</td>
+      <td><div class="flex">
+        <button class="btn small" data-saveclass="${esc(c.lop)}">Lưu</button>
+        <button class="btn small" data-renameclass="${esc(c.lop)}">Đổi tên</button>
+        <button class="btn small ${c.active ? 'danger' : ''}" data-activeclass="${esc(c.lop)}" data-active="${c.active ? '0' : '1'}">${c.active ? 'Ngừng dùng' : 'Dùng lại'}</button>
+      </div></td></tr>`).join('')}
+    </table></div>` : '<p class="muted">Năm học này chưa có lớp nào.</p>';
+  document.querySelectorAll('[data-saveclass]').forEach((b) => b.addEventListener('click', async () => {
+    const lop = b.dataset.saveclass;
+    await api(`/api/admin/classes/${encodeURIComponent(lop)}?namHoc=${encodeURIComponent(state.classYearFilter)}`, {
+      method: 'PATCH',
+      body: { gvcn: document.querySelector(`[data-gvcn="${lop}"]`).value, siSo: document.querySelector(`[data-siso="${lop}"]`).value },
+    });
+    await refreshClasses();
+  }));
+  document.querySelectorAll('[data-renameclass]').forEach((b) => b.addEventListener('click', async () => {
+    const lop = b.dataset.renameclass;
+    const newLop = prompt(`Tên mới cho lớp ${lop} (chỉ đổi ở danh sách gốc, snapshot tuần cũ giữ nguyên):`);
+    if (!newLop) return;
+    await api(`/api/admin/classes/${encodeURIComponent(lop)}?namHoc=${encodeURIComponent(state.classYearFilter)}`, { method: 'PATCH', body: { newLop } });
+    await refreshClasses();
+  }));
+  document.querySelectorAll('[data-activeclass]').forEach((b) => b.addEventListener('click', async () => {
+    await api(`/api/admin/classes/${encodeURIComponent(b.dataset.activeclass)}?namHoc=${encodeURIComponent(state.classYearFilter)}`, {
+      method: 'PATCH', body: { active: b.dataset.active === '1' },
+    });
+    await refreshClasses();
+  }));
+}
+async function refreshClasses() {
+  const b = await api('/api/bootstrap');
+  state.allClasses = b.allClasses || []; state.classes = b.classes; state.currentNamHoc = b.currentNamHoc;
+  buildClassGrid(); buildClassesTab();
+}
+async function addClass() {
+  $('classErr').textContent = '';
+  try {
+    await api('/api/admin/classes', {
+      method: 'POST',
+      body: { lop: $('cLop').value, gvcn: $('cGvcn').value, siSo: $('cSiSo').value, namHoc: $('cNamHoc').value },
+    });
+    await refreshClasses();
+  } catch (e) { $('classErr').textContent = e.message; }
+}
+
+// ---------- Bảng điểm trừ (admin) ----------
+function buildViolationsTab() {
+  $('violTable').innerHTML = `<tr><th>Mục</th><th>Tên lỗi</th><th>Tên ngắn (xuất Excel)</th><th>Nguồn</th><th>Theo</th><th>Điểm</th></tr>` +
+    state.violations.map((v, i) => `<tr>
+      <td>${v.muc}</td>
+      <td><input type="text" data-vi="${i}" data-f="name" value="${esc(v.name)}" style="margin:0"></td>
+      <td><input type="text" data-vi="${i}" data-f="short" value="${esc(v.short || '')}" style="margin:0"></td>
+      <td>${v.source}</td><td>${v.per}</td>
+      <td><input type="number" data-vi="${i}" data-f="points" value="${v.points ?? ''}" ${v.points == null ? 'disabled' : ''} style="margin:0;width:80px"></td></tr>`).join('');
+}
+async function saveViolations() {
+  $('violErr').textContent = '';
+  const list = state.violations.map((v, i) => {
+    const get = (f) => document.querySelector(`[data-vi="${i}"][data-f="${f}"]`);
+    return { ...v, name: get('name').value, short: get('short').value, points: v.points == null ? null : Number(get('points').value) };
+  });
+  try {
+    await api('/api/admin/violations', { method: 'PUT', body: { violations: list } });
+    state.violations = list;
+    buildViolations(); refreshDetailForm();
+    alert('Đã lưu bảng điểm trừ');
+  } catch (e) { $('violErr').textContent = e.message; }
+}
+
+// ---------- Gắn sự kiện ----------
+document.addEventListener('DOMContentLoaded', async () => {
+  $('btnLogin').addEventListener('click', doLogin);
+  $('loginPass').addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin(); });
+  $('btnLogout').addEventListener('click', async () => { await api('/api/logout', { method: 'POST' }); location.reload(); });
+  $('weekInput').addEventListener('change', () => {
+    state.week = Number($('weekInput').value) || state.week;
+    localStorage.setItem('neNepWeek', state.week);
+    loadMyEntries();
+    if (state.me && state.me.role === 'admin') loadSummary();
+  });
+  $('qtyMinus').addEventListener('click', () => { $('qtyInput').value = Math.max(1, (Number($('qtyInput').value) || 1) - 1); syncStudentInputs(); updatePointsPreview(); });
+  $('qtyPlus').addEventListener('click', () => { $('qtyInput').value = (Number($('qtyInput').value) || 1) + 1; syncStudentInputs(); updatePointsPreview(); });
+  $('qtyInput').addEventListener('input', () => { syncStudentInputs(); updatePointsPreview(); });
+  $('manualPoints').addEventListener('input', updatePointsPreview);
+  $('btnSaveEntry').addEventListener('click', saveEntry);
+  $('btnCancelEdit').addEventListener('click', () => { state.editingId = null; $('btnCancelEdit').hidden = true; });
+  $('attP').addEventListener('input', updateAttPreview);
+  $('attKp').addEventListener('input', updateAttPreview);
+  $('btnSaveAtt').addEventListener('click', saveAttendance);
+  $('btnReloadSummary').addEventListener('click', loadSummary);
+  $('btnClassDetail').addEventListener('click', loadClassDetail);
+  $('btnExport').addEventListener('click', () => { location.href = `/api/export?week=${week()}`; });
+  $('btnExportShort').addEventListener('click', () => { location.href = `/api/export-short?week=${week()}`; });
+  $('btnLockWeek').addEventListener('click', async () => { await api(`/api/admin/weeks/${week()}/lock`, { method: 'POST' }); loadSummary(); });
+  $('btnUnlockWeek').addEventListener('click', async () => { await api(`/api/admin/weeks/${week()}/unlock`, { method: 'POST' }); loadSummary(); });
+  $('btnCreateUser').addEventListener('click', createUser);
+  $('btnBulk').addEventListener('click', bulkUsers);
+  $('btnSaveViol').addEventListener('click', saveViolations);
+  $('btnAddClass').addEventListener('click', addClass);
+  $('classYearFilter').addEventListener('change', () => { state.classYearFilter = $('classYearFilter').value; $('cNamHoc').value = state.classYearFilter; renderClassAdmin(); });
+  $('btnCopyYear').addEventListener('click', async () => {
+    await api('/api/admin/nam-hoc/copy', { method: 'POST', body: { from: $('copyFrom').value, to: $('copyTo').value } });
+    state.classYearFilter = $('copyTo').value;
+    await refreshClasses();
+  });
+  $('btnSetCurrentYear').addEventListener('click', async () => {
+    await api('/api/admin/nam-hoc/current', { method: 'POST', body: { namHoc: state.classYearFilter } });
+    await refreshClasses();
+  });
+  // Đã có phiên đăng nhập còn hạn thì vào thẳng
+  try {
+    const me = await api('/api/me');
+    state.me = me.user;
+    await boot();
+  } catch { $('loginView').hidden = false; }
+});
