@@ -252,16 +252,6 @@
     "per": "student"
   },
   {
-    "id": "loi-khac",
-    "muc": 3,
-    "name": "Lỗi phát sinh khác (tự nhập điểm + mô tả)",
-    "short": "",
-    "source": "BOTH",
-    "points": 0,
-    "per": "lan",
-    "manual": true
-  },
-  {
     "id": "gio-b",
     "muc": 4,
     "name": "SĐB có giờ B",
@@ -632,5 +622,15 @@
     "points": -5,
     "per": "count",
     "prefix": "kp"
+  },
+  {
+    "id": "loi-khac",
+    "muc": 3,
+    "name": "Lỗi phát sinh khác (tự nhập điểm + mô tả)",
+    "short": "",
+    "source": "BOTH",
+    "points": 0,
+    "per": "lan",
+    "manual": true
   }
 ]
