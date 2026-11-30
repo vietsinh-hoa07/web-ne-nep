@@ -114,6 +114,16 @@
         <div class="tablewrap"><table id="summaryTable"></table></div>
       </div>
       <div class="card">
+        <h3>Nhập dữ liệu tuần từ file Excel tổng hợp</h3>
+        <p class="muted">Dùng cho tuần đã tổng hợp bằng file Excel cũ (mỗi lớp 1 dòng, có cột mô tả + điểm TNXK/SĐB). Hệ thống tự tách thành phiếu, tổng điểm từng lớp lấy đúng theo file. Tuần đã có phiếu trên web sẽ không nhập được (tránh trùng).</p>
+        <div class="flex">
+          <input type="file" id="importFile" accept=".xlsx" style="width:auto">
+          <button class="btn primary" id="btnImport">Nhập file cho tuần đang chọn</button>
+        </div>
+        <p class="err" id="importErr"></p>
+        <div id="importResult"></div>
+      </div>
+      <div class="card">
         <h3>Chi tiết theo lớp (mở cho GVCN xem khi cần)</h3>
         <div class="flex">
           <select id="detailClassSelect"></select>

@@ -269,6 +269,32 @@ async function loadClassDetail() {
     ${data.entries.length ? data.entries.map((e) => entryRowHtml(e, false)).join('') : '<p class="muted">Chưa có phiếu nào.</p>'}`;
 }
 
+// ---------- Nhập tuần từ file Excel tổng hợp (admin) ----------
+async function importExcel() {
+  $('importErr').textContent = '';
+  $('importResult').innerHTML = '';
+  const file = $('importFile').files[0];
+  if (!file) { $('importErr').textContent = 'Chưa chọn file Excel'; return; }
+  const btn = $('btnImport');
+  btn.disabled = true; btn.textContent = 'Đang nhập...';
+  try {
+    const buf = await file.arrayBuffer();
+    let binary = '';
+    const bytes = new Uint8Array(buf);
+    for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+    const data = await api('/api/admin/import-excel', { method: 'POST', body: { week: week(), fileBase64: btoa(binary) } });
+    $('importResult').innerHTML = `
+      <p class="ok">Đã nhập <strong>${data.created} phiếu</strong> cho tuần ${week()}.</p>
+      ${data.warnings.length ? `<div class="warn">Lưu ý:<br>${data.warnings.map((w) => `• ${esc(w)}`).join('<br>')}</div>` : ''}
+      <div class="tablewrap"><table>
+        <tr><th>Lớp</th><th>TNXK</th><th>SĐB</th><th>Tổng</th><th>Vị thứ</th></tr>
+        ${data.rows.map((r) => `<tr><td><strong>${esc(r.lop)}</strong></td><td>${r.tnxkPoints}</td><td>${r.sdbPoints}</td><td><strong>${r.total}</strong></td><td>${r.rank}</td></tr>`).join('')}
+      </table></div>`;
+    loadMyEntries(); loadSummary();
+  } catch (e) { $('importErr').textContent = e.message; }
+  btn.disabled = false; btn.textContent = 'Nhập file cho tuần đang chọn';
+}
+
 // ---------- Tài khoản (admin) ----------
 function buildUsersTab() { loadUsers(); }
 async function loadUsers() {
@@ -444,6 +470,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('attKp').addEventListener('input', updateAttPreview);
   $('btnSaveAtt').addEventListener('click', saveAttendance);
   $('btnReloadSummary').addEventListener('click', loadSummary);
+  $('btnImport').addEventListener('click', importExcel);
   $('btnClassDetail').addEventListener('click', loadClassDetail);
   $('btnExport').addEventListener('click', () => { location.href = `/api/export?week=${week()}`; });
   $('btnExportShort').addEventListener('click', () => { location.href = `/api/export-short?week=${week()}`; });
