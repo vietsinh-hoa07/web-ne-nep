@@ -35,7 +35,7 @@ async function lookup() {
     `GVCN: <strong>${esc(data.gvcn || '')}</strong><br>` +
     `Điểm TNXK: <strong>${r.tnxkPoints}</strong> · Điểm SĐB: <strong>${sdbTotal}</strong>${r.bonusPoints ? ` · Điểm cộng: <strong>+${r.bonusPoints}</strong>` : ''} · ` +
     `Tổng điểm: <strong>${r.total}</strong> · Vị thứ toàn trường tuần hiện tại: <strong>${r.rank}</strong>${r.danhGia ? ` · <strong>${esc(r.danhGia)}</strong>` : ''}` +
-    (data.cumulative ? `<br>Tổng điểm đến hết tuần ${data.cumulative.upto}: <strong>${data.cumulative.total}</strong> · Vị thứ toàn trường: <strong>${data.cumulative.rank}</strong>` : '') +
+    (data.cumulative ? `<br><span style="color:#dc2626">Tổng điểm đến hết tuần ${data.cumulative.upto}: <strong>${data.cumulative.total}</strong> · Vị thứ toàn trường: <strong>${data.cumulative.rank}</strong></span>` : '') +
     (r.warnings && r.warnings.length ? r.warnings.map((w) => `<div class="warn">⚠ ${esc(w)}</div>`).join('') : '');
   // Chỉ hiện 2 cụm: TNXK và Sổ đầu bài — mỗi cụm ghi rõ số lỗi, tổng điểm
   // trừ và học sinh vi phạm; KHÔNG hiện người nhập (anh Sinh chốt).
