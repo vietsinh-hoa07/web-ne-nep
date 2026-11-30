@@ -724,16 +724,16 @@ const handler = async (req, res) => {
         return send(res, 200, { upto, weeks: all, rows });
       }
 
-      // ----- Điểm cộng phong trào (chỉ admin) -----
+      // ----- Điểm cộng phong trào: nhập ngay trong form Nhập lỗi, TNXK
+      // nhập cho lớp thuộc khối mình (tuần chưa khóa), admin nhập tự do. -----
       if (p === '/api/bonus' && req.method === 'GET') {
-        if (!isAdmin) return send(res, 403, { error: 'Chỉ quản trị xem được điểm cộng' });
         const week = Number(url.searchParams.get('week')) || 0;
         const items = (db.bonus || []).filter((b) => Number(b.week) === week)
+          .filter((b) => isAdmin || canAccessClass(me, b.lop))
           .slice().sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
         return send(res, 200, { week, items });
       }
       if (p === '/api/bonus' && req.method === 'POST') {
-        if (!isAdmin) return send(res, 403, { error: 'Chỉ quản trị cộng được điểm' });
         const body = await readBody(req);
         const week = Number(body.week) || 0;
         const lop = String(body.lop || '').trim();
@@ -743,6 +743,8 @@ const handler = async (req, res) => {
         if (!(db.classes || []).some((c) => c.lop === lop)) return send(res, 400, { error: 'Lớp không hợp lệ' });
         if (!Number.isInteger(points) || points <= 0 || points > 1000) return send(res, 400, { error: 'Điểm cộng phải là số nguyên dương (tối đa 1000)' });
         if (!reason || reason.length > 200) return send(res, 400, { error: 'Cần ghi phong trào / lý do cộng điểm' });
+        if (!isAdmin && !canAccessClass(me, lop)) return send(res, 403, { error: 'Lớp không thuộc khối bạn phụ trách' });
+        if (!isAdmin && weekLocked(db, week)) return send(res, 403, { error: `Tuần ${week} đã khóa, không cộng điểm thêm được` });
         const item = {
           id: 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
           week, lop, points, reason,
@@ -753,11 +755,12 @@ const handler = async (req, res) => {
         return send(res, 201, { ok: true, item });
       }
       if (p.startsWith('/api/bonus/') && req.method === 'DELETE') {
-        if (!isAdmin) return send(res, 403, { error: 'Chỉ quản trị xóa được điểm cộng' });
         const id = decodeURIComponent(p.slice('/api/bonus/'.length));
-        const before = db.bonus.length;
+        const item = (db.bonus || []).find((b) => b.id === id);
+        if (!item) return send(res, 404, { error: 'Không thấy mục điểm cộng này' });
+        if (!isAdmin && item.createdBy !== me.id) return send(res, 403, { error: 'Bạn chỉ xóa được điểm cộng của chính mình' });
+        if (!isAdmin && weekLocked(db, item.week)) return send(res, 403, { error: `Tuần ${item.week} đã khóa` });
         db.bonus = db.bonus.filter((b) => b.id !== id);
-        if (db.bonus.length === before) return send(res, 404, { error: 'Không thấy mục điểm cộng này' });
         await saveDB(db);
         return send(res, 200, { ok: true });
       }
