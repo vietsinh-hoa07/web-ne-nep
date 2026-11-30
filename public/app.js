@@ -57,7 +57,7 @@ function buildTabs() {
   const tabs = [];
   if (['tnxk', 'admin'].includes(state.me.role)) tabs.push(['entry', 'Nhập lỗi']);
   if (state.me.role === 'admin') {
-    tabs.push(['summary', 'Tổng hợp tuần'], ['cumulative', 'Lũy kế'], ['users', 'Tài khoản'], ['classes', 'Danh sách lớp'], ['violations', 'Bảng điểm trừ']);
+    tabs.push(['summary', 'Tổng hợp tuần'], ['cumulative', 'Tổng điểm'], ['users', 'Tài khoản'], ['classes', 'Danh sách lớp'], ['violations', 'Bảng điểm trừ']);
   }
   $('tabbar').innerHTML = tabs.map(([id, label]) => `<button class="tabbtn" data-tab="${id}">${label}</button>`).join('');
   document.querySelectorAll('.tabbtn').forEach((btn) => btn.addEventListener('click', () => showTab(btn.dataset.tab)));
@@ -321,7 +321,7 @@ async function loadCumulative() {
     const current = sel.value;
     sel.innerHTML = (data.weeks || []).map((w) => `<option value="${w}">Tuần ${w}</option>`).join('');
     sel.value = current && (data.weeks || []).includes(Number(current)) ? current : data.upto;
-    $('cumMeta').textContent = `Lũy kế từ đầu năm học đến hết tuần ${data.upto} · ${data.rows.length} lớp`;
+    $('cumMeta').textContent = `Tổng điểm từ đầu năm học đến hết tuần ${data.upto} · ${data.rows.length} lớp`;
     $('cumTable').innerHTML = `<tr><th>Lớp</th><th>GVCN</th><th>TNXK</th><th>SĐB</th><th>Điểm cộng</th><th>Tổng điểm trừ</th><th>Vị thứ</th></tr>` +
       data.rows.map((r) => `<tr class="${r.rank <= 3 ? 'top3' : ''}">
         <td><strong>${esc(r.lop)}</strong></td><td>${esc(r.gvcn || '')}</td>
