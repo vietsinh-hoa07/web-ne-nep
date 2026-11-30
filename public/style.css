@@ -1,15 +1,15 @@
 * { box-sizing: border-box; }
 body { font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; margin: 0; background: #f2f5f9; color: #1a2332; }
 .wrap { max-width: 920px; margin: 0 auto; padding: 14px; }
-header.brand { background: linear-gradient(rgba(9,58,30,.55), rgba(9,58,30,.68)), #14532d; color: #fff; padding: 18px 16px; text-align: center; }
+header.brand { background: linear-gradient(rgba(3,74,122,.42), rgba(3,74,122,.52)), #38bdf8; color: #fff; padding: 18px 16px; text-align: center; }
 header.brand h1 { margin: 0 0 4px; font-size: 1.4rem; }
 header.brand p { margin: 2px 0; opacity: .92; font-size: .93rem; }
 .card { background: #fff; border-radius: 12px; padding: 16px; margin: 14px 0; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
 .card h3 { margin-top: 0; }
-.btn { display: inline-block; background: #fff; color: #15803d; border: 1.5px solid #16a34a; border-radius: 8px; padding: 11px 18px; font-size: 1rem; cursor: pointer; text-decoration: none; }
-.btn:hover { background: #f0fdf4; }
-.btn.primary { background: #16a34a; color: #fff; font-weight: 700; }
-.btn.primary:hover { background: #15803d; }
+.btn { display: inline-block; background: #fff; color: #0284c7; border: 1.5px solid #0ea5e9; border-radius: 8px; padding: 11px 18px; font-size: 1rem; cursor: pointer; text-decoration: none; }
+.btn:hover { background: #f0f9ff; }
+.btn.primary { background: #0ea5e9; color: #fff; font-weight: 700; }
+.btn.primary:hover { background: #0284c7; }
 .btn.danger { background: #dc2626; color: #fff; border-color: #dc2626; }
 .btn.danger:hover { background: #b91c1c; }
 .btn.small { padding: 6px 12px; font-size: .9rem; }
@@ -23,20 +23,20 @@ label.inline { display: inline-flex; align-items: center; gap: 8px; }
 .flexbar { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: center; }
 .muted { color: #64748b; font-size: .9rem; }
 .err { color: #dc2626; min-height: 1em; }
-.ok { color: #15803d; font-weight: 600; }
-.badge { background: #dcfce7; color: #15803d; border-radius: 999px; padding: 2px 10px; font-size: .82rem; font-weight: 700; }
+.ok { color: #0284c7; font-weight: 600; }
+.badge { background: #e0f2fe; color: #0284c7; border-radius: 999px; padding: 2px 10px; font-size: .82rem; font-weight: 700; }
 .tabbar { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 2px; justify-content: center; }
-.tabbtn { background: #fff; color: #15803d; border: 1.5px solid #16a34a; border-radius: 8px; padding: 10px 16px; font-size: .98rem; cursor: pointer; }
-.tabbtn.active { background: #16a34a; color: #fff; font-weight: 700; }
+.tabbtn { background: #fff; color: #0284c7; border: 1.5px solid #0ea5e9; border-radius: 8px; padding: 10px 16px; font-size: .98rem; cursor: pointer; }
+.tabbtn.active { background: #0ea5e9; color: #fff; font-weight: 700; }
 /* Lưới chọn lớp: 42 lớp, nút gọn để đỡ phải cuộn (phương án A) */
 .classgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; }
 /* Viền nút lớp theo KHỐI (anh Sinh chốt): 10 hồng nhạt, 11 vàng, 12 xanh nhạt */
-.classchip { padding: 8px 2px; font-size: .95rem; font-weight: 600; border: 1.5px solid #ead1dc; background: #fff; color: #15803d; border-radius: 9px; cursor: pointer; }
+.classchip { padding: 8px 2px; font-size: .95rem; font-weight: 600; border: 1.5px solid #ead1dc; background: #fff; color: #0284c7; border-radius: 9px; cursor: pointer; }
 .classchip.k11 { border-color: #facc15; }
 .classchip.k12 { border-color: #93c5fd; }
-.classchip.sel { background: #16a34a; color: #fff; }
+.classchip.sel { background: #0ea5e9; color: #fff; }
 /* Chip lỗi gọn hơn trước */
-.muc-title { margin: 10px 0 4px; font-weight: 700; color: #14532d; }
+.muc-title { margin: 10px 0 4px; font-weight: 700; color: #0369a1; }
 .violchips { display: flex; flex-wrap: wrap; gap: 6px; }
 .violchip { padding: 8px 11px; font-size: .93rem; border: 1.5px solid #94a3b8; background: #fff; border-radius: 999px; cursor: pointer; text-align: left; }
 /* Form nhập gộp 1 thẻ: các mục cách nhau vừa phải */
@@ -44,12 +44,12 @@ label.inline { display: inline-flex; align-items: center; gap: 8px; }
 .entrycard h3.sect-first { margin: 0 0 8px; }
 /* Thanh Lưu phiếu ghim đáy màn hình khi ở tab Nhập phiếu */
 #tab-entry { padding-bottom: 92px; }
-.savebar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; background: #fff; border-top: 1.5px solid #16a34a; box-shadow: 0 -3px 12px rgba(0,0,0,.12); }
+.savebar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; background: #fff; border-top: 1.5px solid #0ea5e9; box-shadow: 0 -3px 12px rgba(0,0,0,.12); }
 .savebar-in { max-width: 920px; margin: 0 auto; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .savebar-info { font-weight: 600; font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .savebar .btn.primary { padding: 12px 22px; font-size: 1.05rem; }
 .violchip .pts { color: #dc2626; font-weight: 700; }
-.violchip.sel { background: #14532d; color: #fff; border-color: #14532d; }
+.violchip.sel { background: #0369a1; color: #fff; border-color: #0369a1; }
 .violchip.sel .pts { color: #fca5a5; }
 .stepper { display: inline-flex; align-items: center; gap: 6px; }
 .stepper input { margin: 0; text-align: center; }
@@ -61,11 +61,11 @@ th, td { border-bottom: 1px solid #e2e8f0; padding: 7px; text-align: left; verti
 .tablewrap { overflow-x: auto; }
 [hidden] { display: none !important; }
 .cluster { margin-top: 14px; }
-.cluster-title { font-weight: 700; font-size: 1.02rem; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 8px 10px; }
+.cluster-title { font-weight: 700; font-size: 1.02rem; background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 8px; padding: 8px 10px; }
 .entry-row { border-bottom: 1px dashed #e2e8f0; padding: 9px 0; }
 .entry-row .meta { color: #64748b; font-size: .85rem; }
 .warn { background: #fef9c3; border: 1px solid #fde047; border-radius: 8px; padding: 8px 10px; margin: 6px 0; font-size: .9rem; }
-tr.top3 td { background: #f0fdf4; }
+tr.top3 td { background: #f0f9ff; }
 /* Bảng điểm trừ dạng thẻ từng lỗi — đọc/sửa được trên điện thoại */
 .viol-item { border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; margin: 10px 0; }
 .viol-item label { margin-top: 6px; font-size: .92rem; }
