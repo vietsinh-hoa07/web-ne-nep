@@ -717,7 +717,7 @@ const handler = async (req, res) => {
         return send(res, 200, { week, locked: weekLocked(db, week), muc8Points, rows });
       }
       if (p === '/api/cumulative' && req.method === 'GET') {
-        if (!isAdmin) return send(res, 403, { error: 'Chỉ quản trị xem được bảng lũy kế toàn trường' });
+        if (!isAdmin) return send(res, 403, { error: 'Chỉ quản trị xem được bảng tổng điểm toàn trường' });
         const all = weeksWithData(db);
         const upto = Number(url.searchParams.get('upto')) || all.at(-1) || 0;
         const { weeks, rows } = cumulativeFor(db, upto);
