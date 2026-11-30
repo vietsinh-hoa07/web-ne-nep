@@ -278,6 +278,11 @@ function syncDefaultViolations(db) {
     if (!cur) { db.violations.push({ ...def }); byId.set(def.id, def); continue; }
     if (SPLIT_PARENT_IDS.has(def.id)) { cur.name = def.name; cur.short = def.short; }
   }
+  // "Lỗi khác" (tự nhập) luôn nằm cuối danh sách (anh Sinh chốt 30/11/2026)
+  const li = db.violations.findIndex((v) => v.id === 'loi-khac');
+  if (li >= 0 && li !== db.violations.length - 1) {
+    db.violations.push(db.violations.splice(li, 1)[0]);
+  }
 }
 function finishLoadDB(db) {
   syncDefaultViolations(db);
@@ -565,7 +570,12 @@ const handler = async (req, res) => {
         const row = rows.find((r) => r.lop === lop);
         const entries = db.entries.filter((e) => e.week === week && e.lop === lop)
           .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
-          .map((e) => entryView(db, e));
+          .map((e) => {
+            // Trang GVCN KHÔNG hiện người nhập (anh Sinh chốt 30/11/2026)
+            const v = entryView(db, e);
+            delete v.createdByName; delete v.createdBy;
+            return v;
+          });
         return send(res, 200, { week, gvcn: cls.gvcn, row, entries });
       }
 
