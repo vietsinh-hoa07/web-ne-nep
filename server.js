@@ -30,6 +30,7 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 const core = require('./lib/core');
+const weekImport = require('./lib/import');
 
 const PORT = process.env.PORT || 3000;
 const ADMIN_PASSWORD = process.env['ADMIN_PASSWORD'] || 'admin-ne-nep';
@@ -778,6 +779,55 @@ const handler = async (req, res) => {
           db.violations = body.violations;
           await saveDB(db);
           return send(res, 200, { ok: true });
+        }
+        // ----- Nhập dữ liệu tuần từ file Excel tổng hợp (định dạng cũ) -----
+        // File được tách thành phiếu bằng lib/import.js; tổng điểm từng lớp
+        // lấy theo file. Tuần đã có phiếu thì từ chối để tránh nhập trùng.
+        if (p === '/api/admin/import-excel' && req.method === 'POST') {
+          const body = await readBody(req);
+          const week = Number(body.week);
+          if (!Number.isInteger(week) || week < 1 || week > 60) return send(res, 400, { error: 'Số tuần không hợp lệ' });
+          if (!body.fileBase64) return send(res, 400, { error: 'Chưa chọn file Excel' });
+          if (db.entries.some((e) => e.week === week)) {
+            return send(res, 400, { error: `Tuần ${week} đã có phiếu trên web — muốn nhập lại phải xóa hết phiếu của tuần trước` });
+          }
+          const ExcelJS = require('exceljs');
+          const wb = new ExcelJS.Workbook();
+          try {
+            await wb.xlsx.load(Buffer.from(String(body.fileBase64), 'base64'));
+          } catch { return send(res, 400, { error: 'Không đọc được file Excel này' }); }
+          const { rows, warnings } = await weekImport.parseWeekWorkbook(wb, { week, violations: db.violations });
+          const validLops = new Set(weekClasses(db, week).map((c) => c.lop));
+          ensureWeekSnapshot(db, week);
+          let created = 0;
+          const now = new Date().toISOString();
+          for (const row of rows) {
+            if (!validLops.has(row.lop)) { warnings.push(`${row.lop}: lớp không có trong danh sách tuần ${week} — bỏ qua`); continue; }
+            for (const src of ['TNXK', 'SDB']) {
+              for (const input of row.sources[src].entries) {
+                const check = core.validateEntryInput(input, db.violations);
+                if (!check.ok) { warnings.push(`${row.lop} (${src}): bỏ 1 phiếu không hợp lệ — ${check.errors.join('; ')}`); continue; }
+                const entry = {
+                  ...check.entry, id: newId(),
+                  createdBy: me.id, createdByName: `${me.displayName || me.username} (nhập từ Excel)`,
+                  createdAt: now, updatedAt: now,
+                };
+                db.entries.push(entry);
+                await addEntry(entry);
+                created++;
+              }
+            }
+            if (row.attendance) {
+              db.attendance = db.attendance || {};
+              db.attendance[`${week}|${row.lop}`] = { p: row.attendance.p, kp: row.attendance.kp, by: me.id, at: now };
+            }
+          }
+          await saveDB(db);
+          const { rows: sumRows } = summaryFor(db, week);
+          return send(res, 200, {
+            ok: true, created, warnings,
+            rows: sumRows.map((r) => ({ lop: r.lop, tnxkPoints: r.tnxkPoints, sdbPoints: r.sdbPoints, total: r.total, rank: r.rank })),
+          });
         }
         // ----- Quản lý danh sách lớp (CHỈ admin — khối /api/admin/* đã
         // chặn role ở trên; tnxk/sdb gọi vào đây đều nhận 403) -----
