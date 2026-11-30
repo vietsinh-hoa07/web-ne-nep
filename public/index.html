@@ -52,7 +52,7 @@
         </div>
         <div id="violationGroups"></div>
         <h3 class="sect" id="detailSection">3. Chi tiết phiếu</h3>
-        <div class="flex">
+        <div class="flex" id="qtyRow">
           <label class="inline">Số lượng
             <span class="stepper">
               <button type="button" class="btn small" id="qtyMinus">−</button>
@@ -69,6 +69,10 @@
         <div id="manualBox" hidden>
           <label>Điểm trừ tự nhập (số âm, vd −7)</label>
           <input type="number" id="manualPoints" placeholder="-7">
+        </div>
+        <div id="bonusBox" hidden>
+          <label>Số điểm cộng (số dương, vd 5)</label>
+          <input type="number" id="bonusPoints" min="1" step="1" placeholder="5">
         </div>
         <label>Ghi chú</label>
         <input type="text" id="noteInput" placeholder="Ghi chú thêm (không bắt buộc, trừ lỗi phát sinh khác)">
@@ -144,22 +148,6 @@
         </div>
         <p class="muted" id="cumMeta"></p>
         <div class="tablewrap"><table id="cumTable"></table></div>
-      </div>
-    </div>
-
-    <!-- Tab điểm cộng phong trào (admin) -->
-    <div class="tabpage" id="tab-bonus" hidden>
-      <div class="card">
-        <h3>Điểm cộng phong trào — tuần đang chọn ở trên</h3>
-        <p class="muted">Cộng điểm cho lớp làm tốt các phong trào. Điểm cộng được cộng vào tổng điểm của tuần đó và lũy kế; GVCN xem được ở trang tra cứu.</p>
-        <div class="flex">
-          <select id="bonusClassSelect" style="width:auto"></select>
-          <input type="number" id="bonusPoints" min="1" step="1" placeholder="Điểm cộng (vd 5)" style="width:140px">
-          <input type="text" id="bonusReason" placeholder="Phong trào / lý do cộng điểm" style="flex:1;min-width:180px">
-          <button class="btn primary" id="btnAddBonus">+ Cộng điểm</button>
-        </div>
-        <p class="err" id="bonusErr"></p>
-        <div id="bonusList"></div>
       </div>
     </div>
 

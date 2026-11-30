@@ -20,7 +20,11 @@ async function api(path, opts = {}) {
   return data;
 }
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const viol = () => state.violations.find((v) => v.id === state.violationId);
+// Mục "Điểm cộng phong trào" nằm cuối form Nhập lỗi (sau Lỗi khác), không
+// phải lỗi trong bảng điểm trừ — dùng id giả '__bonus__' để chạy chung luồng form.
+const viol = () => state.violationId === '__bonus__'
+  ? { id: '__bonus__', name: 'Điểm cộng phong trào', bonus: true, per: 'lan', points: 0 }
+  : state.violations.find((v) => v.id === state.violationId);
 const week = () => state.week;
 
 // ---------- Đăng nhập ----------
@@ -53,7 +57,7 @@ function buildTabs() {
   const tabs = [];
   if (['tnxk', 'admin'].includes(state.me.role)) tabs.push(['entry', 'Nhập lỗi']);
   if (state.me.role === 'admin') {
-    tabs.push(['summary', 'Tổng hợp tuần'], ['cumulative', 'Lũy kế'], ['bonus', 'Điểm cộng'], ['users', 'Tài khoản'], ['classes', 'Danh sách lớp'], ['violations', 'Bảng điểm trừ']);
+    tabs.push(['summary', 'Tổng hợp tuần'], ['cumulative', 'Lũy kế'], ['users', 'Tài khoản'], ['classes', 'Danh sách lớp'], ['violations', 'Bảng điểm trừ']);
   }
   $('tabbar').innerHTML = tabs.map(([id, label]) => `<button class="tabbtn" data-tab="${id}">${label}</button>`).join('');
   document.querySelectorAll('.tabbtn').forEach((btn) => btn.addEventListener('click', () => showTab(btn.dataset.tab)));
@@ -63,7 +67,6 @@ function showTab(id) {
   document.querySelectorAll('.tabpage').forEach((pg) => { pg.hidden = pg.id !== `tab-${id}`; });
   if (id === 'summary') loadSummary();
   if (id === 'cumulative') loadCumulative();
-  if (id === 'bonus') loadBonus();
 }
 
 // ---------- Form nhập phiếu ----------
@@ -104,7 +107,9 @@ function buildViolations() {
     </div>`).join('') + (others.length ? `
     <div class="muc-title">Lỗi khác</div>
     <div class="violchips">${others.map(chipHtml).join('')}
-    </div>` : '');
+    </div>` : '') + `
+    <div class="muc-title">Điểm cộng</div>
+    <div class="violchips"><button class="violchip ${state.violationId === '__bonus__' ? 'sel' : ''}" data-vid="__bonus__">Điểm cộng phong trào <span class="pts">cộng điểm</span></button></div>`;
   document.querySelectorAll('.violchip').forEach((chip) => chip.addEventListener('click', () => {
     state.violationId = chip.dataset.vid;
     document.querySelectorAll('.violchip').forEach((x) => x.classList.toggle('sel', x.dataset.vid === state.violationId));
@@ -129,11 +134,14 @@ function syncStudentInputs() {
 function refreshDetailForm() {
   const v = viol();
   $('unitHint').textContent = !v ? 'Chọn 1 lỗi ở bước 2' :
+    v.bonus ? 'Điểm cộng: nhập số điểm cộng + ghi phong trào / lý do ở ô Ghi chú' :
     v.per === 'student' ? `Tính theo học sinh (${v.points} điểm/HS) — nhập đủ tên từng em` :
     v.special === 'muc8' ? 'Mục 8: điểm tự tính bằng điểm trừ lớn nhất của một lớp trong tuần, chốt khi khóa tuần' :
     v.manual ? 'Lỗi khác: tự nhập điểm trừ + ghi mô tả ở ghi chú' :
     `Tính theo ${ { lan: 'lần/lớp', tiet: 'tiết', gio: 'giờ', count: 'số đếm' }[v.per] || 'lần' } (${v.points} điểm/đơn vị) — không nhập tên`;
   $('manualBox').hidden = !(v && v.manual);
+  $('bonusBox').hidden = !(v && v.bonus);
+  $('qtyRow').hidden = !!(v && v.bonus);
   syncStudentInputs();
   updatePointsPreview();
 }
@@ -145,7 +153,8 @@ function updatePointsPreview() {
   const qty = Math.max(0, Number($('qtyInput').value) || 0);
   let pts = '—';
   if (v) {
-    if (v.special === 'muc8') pts = 'chờ chốt (Mục 8)';
+    if (v.bonus) pts = '+' + (Number($('bonusPoints').value) || 0);
+    else if (v.special === 'muc8') pts = 'chờ chốt (Mục 8)';
     else if (v.manual) pts = String((Number($('manualPoints').value) || 0) * qty);
     else pts = String(v.points * qty);
   }
@@ -168,6 +177,24 @@ async function saveEntry() {
   const v = viol();
   if (!state.lop) { $('entryErr').textContent = 'Chưa chọn lớp'; return; }
   if (!v) { $('entryErr').textContent = 'Chưa chọn lỗi'; return; }
+  if (v.bonus) {
+    // Điểm cộng phong trào: lưu qua /api/bonus, lý do lấy từ ô Ghi chú
+    const points = Number($('bonusPoints').value);
+    const reason = $('noteInput').value.trim();
+    if (!Number.isInteger(points) || points <= 0) { $('entryErr').textContent = 'Số điểm cộng phải là số nguyên dương'; return; }
+    if (!reason) { $('entryErr').textContent = 'Cần ghi phong trào / lý do cộng điểm ở ô Ghi chú'; return; }
+    try {
+      await api('/api/bonus', { method: 'POST', body: { week: week(), lop: state.lop, points, reason } });
+      $('bonusPoints').value = ''; $('noteInput').value = '';
+      updatePointsPreview();
+      const btn = $('btnSaveEntry');
+      const oldText = btn.textContent;
+      btn.textContent = 'Đã lưu ✓';
+      setTimeout(() => { btn.textContent = oldText; }, 1400);
+      loadMyEntries();
+    } catch (e) { $('entryErr').textContent = e.message; }
+    return;
+  }
   const qty = Number($('qtyInput').value);
   const students = v.per === 'student' ? currentStudents() : [];
   // Chặn ngay tại form: số tên khác số lượng thì không cho lưu (server cũng chặn lại)
@@ -206,10 +233,25 @@ function entryRowHtml(e, mine) {
 async function loadMyEntries() {
   try {
     const data = await api(`/api/entries?week=${week()}`);
+    const bdata = await api(`/api/bonus?week=${week()}`).catch(() => ({ items: [] }));
     $('myEntriesTitle').textContent = state.me.role === 'admin' ? `Tất cả phiếu tuần ${week()}` : `Phiếu của tôi — tuần ${week()}`;
-    $('myEntries').innerHTML = data.entries.length
-      ? data.entries.map((e) => entryRowHtml(e, state.me.role === 'admin' || e.createdBy === state.me.id)).join('')
+    const bonusHtml = (bdata.items || []).map((b) => {
+      const mine = state.me.role === 'admin' || b.createdBy === state.me.id;
+      const when = b.createdAt ? new Date(b.createdAt).toLocaleString('vi-VN') : '';
+      return `<div class="entry-row">
+        <div><strong>${esc(b.lop)}</strong> · Điểm cộng — ${esc(b.reason)} <span class="badge">+${b.points} điểm</span></div>
+        <div class="meta">Điểm cộng phong trào · ${esc(b.createdByName || '')} · ${when}</div>
+        ${mine ? `<div class="flex"><button class="btn small danger" data-del-bonus="${esc(b.id)}">Xóa</button></div>` : ''}
+      </div>`;
+    }).join('');
+    $('myEntries').innerHTML = (data.entries.length || bonusHtml)
+      ? data.entries.map((e) => entryRowHtml(e, state.me.role === 'admin' || e.createdBy === state.me.id)).join('') + bonusHtml
       : '<p class="muted">Chưa có phiếu nào.</p>';
+    document.querySelectorAll('[data-del-bonus]').forEach((b) => b.addEventListener('click', async () => {
+      if (!confirm('Xóa điểm cộng này?')) return;
+      try { await api(`/api/bonus/${encodeURIComponent(b.dataset.delBonus)}`, { method: 'DELETE' }); loadMyEntries(); }
+      catch (e) { alert(e.message); }
+    }));
     document.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
       if (!confirm('Xóa phiếu này?')) return;
       await api(`/api/entries/${b.dataset.del}`, { method: 'DELETE' });
@@ -286,41 +328,6 @@ async function loadCumulative() {
         <td>${r.tnxkPoints}</td><td>${r.sdbPoints}</td><td>${r.bonusPoints || 0}</td>
         <td><strong>${r.total}</strong></td><td>${r.rank}</td></tr>`).join('');
   } catch (e) { $('cumMeta').textContent = e.message; }
-}
-// ---------- Điểm cộng phong trào ----------
-async function loadBonus() {
-  if (state.me.role !== 'admin') return;
-  const sel = $('bonusClassSelect');
-  if (!sel.options.length) {
-    sel.innerHTML = state.classes.map((c) => `<option value="${esc(c.lop)}">${esc(c.lop)}</option>`).join('');
-  }
-  try {
-    const data = await api(`/api/bonus?week=${week()}`);
-    $('bonusList').innerHTML = data.items.length ? data.items.map((b) => `
-      <div class="entry-row">
-        <div><strong>${esc(b.lop)}</strong> — ${esc(b.reason)} <span class="badge">+${b.points} điểm</span></div>
-        <div class="meta">Người cộng: ${esc(b.createdByName || '')} · <button class="btn small danger" data-del-bonus="${esc(b.id)}">Xóa</button></div>
-      </div>`).join('') : '<p class="muted">Tuần này chưa có điểm cộng nào.</p>';
-    document.querySelectorAll('[data-del-bonus]').forEach((btn) => btn.addEventListener('click', async () => {
-      if (!confirm('Xóa điểm cộng này?')) return;
-      try { await api(`/api/bonus/${encodeURIComponent(btn.dataset.delBonus)}`, { method: 'DELETE' }); loadBonus(); loadSummary(); }
-      catch (e) { $('bonusErr').textContent = e.message; }
-    }));
-  } catch (e) { $('bonusErr').textContent = e.message; }
-}
-async function addBonus() {
-  $('bonusErr').textContent = '';
-  try {
-    await api('/api/bonus', {
-      method: 'POST',
-      body: {
-        week: week(), lop: $('bonusClassSelect').value,
-        points: Number($('bonusPoints').value), reason: $('bonusReason').value,
-      },
-    });
-    $('bonusPoints').value = ''; $('bonusReason').value = '';
-    loadBonus(); loadSummary();
-  } catch (e) { $('bonusErr').textContent = e.message; }
 }
 async function loadClassDetail() {
   const lop = $('detailClassSelect').value;
@@ -533,7 +540,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('btnReloadSummary').addEventListener('click', loadSummary);
   $('btnReloadCum').addEventListener('click', loadCumulative);
   $('cumWeekSelect').addEventListener('change', loadCumulative);
-  $('btnAddBonus').addEventListener('click', addBonus);
+  $('bonusPoints').addEventListener('input', updatePointsPreview);
   $('btnImport').addEventListener('click', importExcel);
   $('btnClassDetail').addEventListener('click', loadClassDetail);
   $('btnExport').addEventListener('click', () => { location.href = `/api/export?week=${week()}`; });
