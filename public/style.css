@@ -59,5 +59,13 @@ th, td { border-bottom: 1px solid #e2e8f0; padding: 7px; text-align: left; verti
 .entry-row .meta { color: #64748b; font-size: .85rem; }
 .warn { background: #fef9c3; border: 1px solid #fde047; border-radius: 8px; padding: 8px 10px; margin: 6px 0; font-size: .9rem; }
 tr.top3 td { background: #f0fdf4; }
+/* Bảng điểm trừ dạng thẻ từng lỗi — đọc/sửa được trên điện thoại */
+.viol-item { border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; margin: 10px 0; }
+.viol-item label { margin-top: 6px; font-size: .92rem; }
+.viol-item input { margin-bottom: 4px; }
+.viol-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+.viol-points { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
+.viol-points label { margin: 0; }
+.viol-points input { width: 84px; margin: 0; text-align: center; }
 textarea { font-family: inherit; }
 code { background: #f1f5f9; padding: 1px 5px; border-radius: 5px; }

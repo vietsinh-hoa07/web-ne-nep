@@ -392,13 +392,22 @@ async function addClass() {
 
 // ---------- Bảng điểm trừ (admin) ----------
 function buildViolationsTab() {
-  $('violTable').innerHTML = `<tr><th>Mục</th><th>Tên lỗi</th><th>Tên ngắn (xuất Excel)</th><th>Nguồn</th><th>Theo</th><th>Điểm</th></tr>` +
-    state.violations.map((v, i) => `<tr>
-      <td>${v.muc}</td>
-      <td><input type="text" data-vi="${i}" data-f="name" value="${esc(v.name)}" style="margin:0"></td>
-      <td><input type="text" data-vi="${i}" data-f="short" value="${esc(v.short || '')}" style="margin:0"></td>
-      <td>${v.source}</td><td>${v.per}</td>
-      <td><input type="number" data-vi="${i}" data-f="points" value="${v.points ?? ''}" ${v.points == null ? 'disabled' : ''} style="margin:0;width:80px"></td></tr>`).join('');
+  const srcLabel = { BOTH: 'TNXK + SĐB', TNXK: 'TNXK', SDB: 'SĐB' };
+  const perLabel = { student: 'theo học sinh', lan: 'theo lần/lớp', tiet: 'theo tiết', gio: 'theo giờ', count: 'theo số đếm' };
+  $('violTable').innerHTML = state.violations.map((v, i) => `
+    <div class="viol-item">
+      <div class="viol-head">
+        <span class="badge">Mục ${v.muc}</span>
+        <span class="muted">${srcLabel[v.source] || v.source} · ${perLabel[v.per] || v.per}</span>
+        <span class="viol-points"><label>Điểm</label>
+          <input type="number" data-vi="${i}" data-f="points" value="${v.points ?? ''}" ${v.points == null ? 'disabled' : ''}>
+        </span>
+      </div>
+      <label>Tên lỗi</label>
+      <input type="text" data-vi="${i}" data-f="name" value="${esc(v.name)}">
+      <label>Tên ngắn (xuất Excel)</label>
+      <input type="text" data-vi="${i}" data-f="short" value="${esc(v.short || '')}">
+    </div>`).join('');
 }
 async function saveViolations() {
   $('violErr').textContent = '';
