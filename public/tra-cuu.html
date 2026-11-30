@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tra cứu nề nếp theo lớp — THPT Cư M'gar</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="brand">
+  <h1>Tra cứu kết quả nề nếp</h1>
+  <p>Trường THPT Cư M'gar — dành cho giáo viên chủ nhiệm xem chi tiết lớp mình</p>
+</header>
+<div class="wrap">
+  <div class="card">
+    <label>Chọn tuần</label>
+    <select id="weekSelect"></select>
+    <label>Chọn lớp</label>
+    <select id="classSelect"></select>
+    <button class="btn primary" id="btnLookup">Xem kết quả lớp</button>
+    <p class="err" id="lookupErr"></p>
+  </div>
+  <div class="card" id="resultCard" hidden>
+    <h3 id="resultTitle"></h3>
+    <p id="resultSummary"></p>
+    <h4>Chi tiết từng vi phạm</h4>
+    <div id="resultEntries"></div>
+  </div>
+  <p class="muted">Trang này chỉ hiện chi tiết của đúng lớp được chọn. Ban nề nếp / TNXK đăng nhập tại <a href="/">trang chính</a>.</p>
+</div>
+<script src="/tra-cuu.js"></script>
+</body>
+</html>
