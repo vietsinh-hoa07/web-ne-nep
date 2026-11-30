@@ -254,7 +254,33 @@ async function loadDB() {
   }
   return finishLoadDB(db);
 }
+// Các lỗi từng bị GỘP nay đã tách riêng (anh Sinh chốt 30/11/2026: bảng lỗi
+// không gộp, mỗi lỗi cụ thể một mục riêng). Mã lỗi gốc được giữ để phiếu cũ
+// vẫn tính đúng điểm; tên/tên ngắn của mã gốc được thu hẹp theo lỗi đầu tiên.
+const SPLIT_PARENT_IDS = new Set([
+  'sdb-thieu-ky-ghi', 'gvcn-khong-tong-ket', 'vang-khong-phep', 'dep-le',
+  'son-mong-moi', 'bang-ten-logo-dan', 'khong-ghe-chao-co', 'khong-chu-y',
+  'xa-rac-an-trong-gio', 'nhan-do-an-cong', 'dung-bang-ten-khac',
+  'khong-mu-bao-hiem', 'bao-sai-ten-lop', 'hut-thuoc', 'uong-ruou-danh-bai',
+  'gay-go-danh-nhau', 'khuyen-tai-toc', 've-sinh-khong-dat', 'de-doa-tnxk',
+]);
+// Đồng bộ bảng lỗi đã lưu với bảng mặc định trong code: lỗi mặc định nào
+// chưa có thì thêm vào; lỗi thuộc nhóm vừa tách thì cập nhật tên cho hẹp
+// nghĩa (điểm/nguồn/cách tính giữ nguyên như đã lưu để không đổi điểm cũ).
+function syncDefaultViolations(db) {
+  if (!Array.isArray(db.violations) || !db.violations.length) {
+    db.violations = core.DEFAULT_VIOLATIONS.map((v) => ({ ...v }));
+    return;
+  }
+  const byId = new Map(db.violations.map((v) => [v.id, v]));
+  for (const def of core.DEFAULT_VIOLATIONS) {
+    const cur = byId.get(def.id);
+    if (!cur) { db.violations.push({ ...def }); byId.set(def.id, def); continue; }
+    if (SPLIT_PARENT_IDS.has(def.id)) { cur.name = def.name; cur.short = def.short; }
+  }
+}
 function finishLoadDB(db) {
+  syncDefaultViolations(db);
   // Di trú nhẹ cho dữ liệu cũ: lớp nào chưa có năm học / trạng thái thì bổ sung
   for (const c of db.classes || []) {
     if (!c.namHoc) c.namHoc = db.currentNamHoc || DEFAULT_NAM_HOC;
