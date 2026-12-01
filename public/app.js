@@ -81,7 +81,7 @@ function buildClassGrid() {
     state.lop = deselect ? null : chip.dataset.lop;
     document.querySelectorAll('.classchip').forEach((x) => x.classList.toggle('sel', x.dataset.lop === state.lop));
     $('lopChosen').textContent = state.lop ? `— đang chọn: ${state.lop}` : '';
-    updateAttPreview(); updateSaveBar();
+    loadAttendanceForClass(); updateSaveBar();
     // Chọn lớp xong tự cuộn tới phần chọn lỗi, khỏi tua tay (bỏ chọn thì đứng yên)
     if (!deselect) $('violSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }));
@@ -298,10 +298,35 @@ function updateAttPreview() {
     cls.siSo == null ? `Lớp ${cls.lop} chưa có sĩ số nền — chữ cột D sẽ chỉ hiện "(${p}p${kp ? `, ${kp}kp` : ''})"` :
     `Cột D sẽ hiện: ${cls.siSo - p - kp}/${cls.siSo}${p || kp ? ` (${[p ? p + 'p' : '', kp ? kp + 'kp' : ''].filter(Boolean).join(', ')})` : ''}`;
 }
-async function saveAttendance() {
-  if (!state.lop) { alert('Chưa chọn lớp'); return; }
-  await api('/api/attendance', { method: 'PUT', body: { week: week(), lop: state.lop, p: Number($('attP').value) || 0, kp: Number($('attKp').value) || 0 } });
-  alert('Đã lưu vắng chào cờ');
+// Vắng chào cờ: gõ tới đâu TỰ LƯU tới đó, không còn nút Lưu (anh Sinh,
+// 01/12/2026). Lưu lặng, chỉ hiện trạng thái nhỏ ngay cạnh ô nhập.
+let attSaveTimer = null;
+async function autoSaveAttendance() {
+  if (!state.lop) return;
+  const status = $('attStatus');
+  status.textContent = 'Đang lưu…';
+  try {
+    await api('/api/attendance', { method: 'PUT', body: { week: week(), lop: state.lop, p: Number($('attP').value) || 0, kp: Number($('attKp').value) || 0 } });
+    status.textContent = 'Đã lưu ✓';
+    setTimeout(() => { if (status.textContent === 'Đã lưu ✓') status.textContent = ''; }, 1600);
+  } catch (e) { status.textContent = e.message; }
+}
+function queueAutoSaveAttendance() {
+  updateAttPreview();
+  clearTimeout(attSaveTimer);
+  attSaveTimer = setTimeout(autoSaveAttendance, 700);
+}
+// Nạp số vắng chào cờ ĐÃ LƯU của lớp đang chọn trong tuần hiện tại vào ô
+// P/KP (đổi lớp hay đổi tuần là nạp lại, tránh ghi đè nhầm số của lớp khác)
+async function loadAttendanceForClass() {
+  if (!state.lop) { $('attP').value = 0; $('attKp').value = 0; updateAttPreview(); return; }
+  try {
+    const data = await api(`/api/attendance?week=${week()}`);
+    const saved = (data.attendance || {})[state.lop];
+    $('attP').value = saved ? (saved.p || 0) : 0;
+    $('attKp').value = saved ? (saved.kp || 0) : 0;
+  } catch { /* không nạp được thì giữ nguyên số đang hiện */ }
+  updateAttPreview();
 }
 
 // ---------- Tổng hợp (admin) ----------
@@ -590,7 +615,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('weekInput').addEventListener('change', () => {
     state.week = Number($('weekInput').value) || state.week;
     localStorage.setItem('neNepWeek', state.week);
-    loadMyEntries();
+    loadMyEntries(); loadAttendanceForClass();
     if (state.me && state.me.role === 'admin') loadSummary();
   });
   $('qtyMinus').addEventListener('click', () => { $('qtyInput').value = Math.max(1, (Number($('qtyInput').value) || 1) - 1); syncStudentInputs(); updatePointsPreview(); });
@@ -599,9 +624,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('manualPoints').addEventListener('input', updatePointsPreview);
   $('btnSaveEntry').addEventListener('click', saveEntry);
   $('btnCancelEdit').addEventListener('click', () => { state.editingId = null; $('btnCancelEdit').hidden = true; });
-  $('attP').addEventListener('input', updateAttPreview);
-  $('attKp').addEventListener('input', updateAttPreview);
-  $('btnSaveAtt').addEventListener('click', saveAttendance);
+  $('attP').addEventListener('input', queueAutoSaveAttendance);
+  $('attKp').addEventListener('input', queueAutoSaveAttendance);
   $('btnReloadSummary').addEventListener('click', loadSummary);
   $('btnReloadCum').addEventListener('click', loadCumulative);
   $('btnExportCum').addEventListener('click', () => {
