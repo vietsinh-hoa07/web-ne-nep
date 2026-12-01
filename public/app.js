@@ -85,10 +85,19 @@ function buildClassGrid() {
 function applicableViolations() {
   return state.violations.filter((v) => v.source === 'BOTH' || v.source === state.source);
 }
+// Nguồn tài khoản hiện tại được phép nhập (admin: cả hai). Bạn nào chỉ được
+// giao một nguồn thì form chỉ hiện đúng nguồn đó, không thấy nhóm lỗi còn lại.
+function allowedSources() {
+  if (!state.me || state.me.role === 'admin') return ['TNXK', 'SDB'];
+  return Array.isArray(state.me.nguon) && state.me.nguon.length ? state.me.nguon : ['TNXK', 'SDB'];
+}
 function buildViolations() {
+  const allowed = allowedSources();
+  if (!allowed.includes(state.source)) { state.source = allowed[0]; state.violationId = null; }
   $('sourceLabel').textContent = `(đang nhập nguồn ${state.source === 'SDB' ? 'SĐB' : 'TNXK'})`;
-  $('adminSourceRow').hidden = false;
+  $('adminSourceRow').hidden = allowed.length < 2;
   document.querySelectorAll('.chip-src').forEach((b) => {
+    b.hidden = !allowed.includes(b.dataset.src);
     b.classList.toggle('primary', b.dataset.src === state.source);
     b.onclick = () => { state.source = b.dataset.src; state.violationId = null; buildViolations(); refreshDetailForm(); };
   });
@@ -367,10 +376,11 @@ function buildUsersTab() { loadUsers(); }
 async function loadUsers() {
   const data = await api('/api/admin/users');
   $('userList').innerHTML = data.users.length ? data.users.map((u) => `
-    <div class="entry-row"><strong>${esc(u.displayName)}</strong> · ${esc(u.username)} · TNXK · khối: <strong>${(u.khoi || []).join(', ') || 'chưa gán'}</strong> ${u.active ? '' : '· <span class="err">ĐÃ KHÓA</span>'}
+    <div class="entry-row"><strong>${esc(u.displayName)}</strong> · ${esc(u.username)} · TNXK · khối: <strong>${(u.khoi || []).join(', ') || 'chưa gán'}</strong> · nguồn: <strong>${(u.nguon && u.nguon.length ? u.nguon : ['TNXK', 'SDB']).join(', ')}</strong> ${u.active ? '' : '· <span class="err">ĐÃ KHÓA</span>'}
       <div class="flex">
         <button class="btn small" data-toggle="${u.id}">${u.active ? 'Khóa' : 'Mở khóa'}</button>
         <button class="btn small" data-khoi="${u.id}">Sửa khối</button>
+        <button class="btn small" data-nguon="${u.id}">Sửa nguồn</button>
         <button class="btn small" data-reset="${u.id}">Đặt lại mật khẩu</button>
         <button class="btn small danger" data-deluser="${u.id}">Xóa</button>
       </div></div>`).join('') : '<p class="muted">Chưa có tài khoản nào.</p>';
@@ -378,6 +388,16 @@ async function loadUsers() {
     const val = prompt('Khối phụ trách, cách nhau bằng dấu phẩy (vd: 10,11). Để trống = chưa gán khối nào:');
     if (val === null) return;
     await api(`/api/admin/users/${b.dataset.khoi}`, { method: 'PATCH', body: { khoi: val.split(',').map((s) => s.trim()).filter(Boolean) } });
+    loadUsers();
+  }));
+  document.querySelectorAll('[data-nguon]').forEach((b) => b.addEventListener('click', async () => {
+    const u = data.users.find((x) => x.id === b.dataset.nguon);
+    const cur = (u.nguon && u.nguon.length ? u.nguon : ['TNXK', 'SDB']).join(', ');
+    const val = prompt(`Nguồn được nhập của ${u.displayName}, cách nhau bằng dấu phẩy (TNXK, SDB). Phải có ít nhất 1 nguồn:`, cur);
+    if (val === null) return;
+    try {
+      await api(`/api/admin/users/${u.id}`, { method: 'PATCH', body: { nguon: val.split(',').map((s) => s.trim()).filter(Boolean) } });
+    } catch (e) { alert(e.message); }
     loadUsers();
   }));
   document.querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', async () => {
@@ -401,9 +421,10 @@ async function createUser() {
   $('userErr').textContent = '';
   try {
     const khoi = [...document.querySelectorAll('.uKhoi:checked')].map((i) => i.value);
+    const nguon = [...document.querySelectorAll('.uNguon:checked')].map((i) => i.value);
     const data = await api('/api/admin/users', {
       method: 'POST',
-      body: { displayName: $('uName').value, password: $('uPass').value, username: $('uUser').value, khoi },
+      body: { displayName: $('uName').value, password: $('uPass').value, username: $('uUser').value, khoi, nguon },
     });
     alert(`Đã tạo: ${data.user.username}`);
     loadUsers();
@@ -411,10 +432,11 @@ async function createUser() {
 }
 async function bulkUsers() {
   const khoi = [...document.querySelectorAll('.bulkKhoi:checked')].map((i) => i.value);
-  const data = await api('/api/admin/users/bulk', { method: 'POST', body: { text: $('bulkText').value, khoi } });
+  const nguon = [...document.querySelectorAll('.bulkNguon:checked')].map((i) => i.value);
+  const data = await api('/api/admin/users/bulk', { method: 'POST', body: { text: $('bulkText').value, khoi, nguon } });
   $('bulkResult').innerHTML = `
     <p class="ok">Đã tạo ${data.created.length} tài khoản. Chép lại danh sách này để phát cho các bạn (mật khẩu chỉ hiện lần này):</p>
-    <pre class="detail">${data.created.map((c) => `${c.displayName} (khối ${(c.khoi || []).join(', ') || 'chưa gán'}) — đăng nhập: ${c.username} / mật khẩu: ${c.password}`).join('\n')}</pre>
+    <pre class="detail">${data.created.map((c) => `${c.displayName} (khối ${(c.khoi || []).join(', ') || 'chưa gán'}; nguồn ${(c.nguon || []).join(', ')}) — đăng nhập: ${c.username} / mật khẩu: ${c.password}`).join('\n')}</pre>
     ${data.skipped.length ? `<p class="err">Bỏ qua ${data.skipped.length} dòng không hợp lệ: ${esc(data.skipped.join('; '))}</p>` : ''}`;
   loadUsers();
 }
