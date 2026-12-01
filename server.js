@@ -311,6 +311,86 @@ async function saveDB(db) {
   else writeJSONFile(DB_FILE, meta);
 }
 
+// ---------- Sao lưu & khôi phục ----------
+// Dữ liệu phải giữ CẢ NĂM HỌC mới tổng kết hạnh kiểm (anh Sinh, 01/12/2026)
+// nên hệ thống tự chụp bản sao (snapshot = kho chính + toàn bộ phiếu) vào
+// các thời điểm: khi KHOÁ tuần, mỗi ngày một lần qua Vercel Cron, và khi
+// quản trị bấm chụp tay. Giữ tối đa 10 bản mới nhất. Quản trị cũng tải
+// được file sao lưu về máy và khôi phục từ file/bản chụp khi có sự cố.
+// Lượt gọi cron mỗi ngày còn giữ kho Upstash luôn "có hoạt động" để bản
+// Free không bị lưu trữ (archive) sau 30 ngày không dùng (nghỉ hè).
+const REDIS_SNAPSHOTS_KEY = 'web-ne-nep:snapshots';
+const SNAPSHOTS_FILE = path.join(DATA_DIR, 'snapshots.json');
+const MAX_SNAPSHOTS = 10;
+
+function backupPayload(db, label) {
+  return { app: 'web-ne-nep', version: 1, at: new Date().toISOString(), label: label || '', meta: metaOf(db), entries: db.entries || [] };
+}
+async function readSnapshots() {
+  if (USE_REDIS) {
+    const res = await redisCmd('HGETALL', REDIS_SNAPSHOTS_KEY);
+    const out = [];
+    if (Array.isArray(res)) {
+      for (let i = 0; i + 1 < res.length; i += 2) {
+        try { const v = JSON.parse(res[i + 1]); if (v && v.at) out.push(v); } catch { /* bỏ qua bản chụp hỏng */ }
+      }
+    }
+    return out.sort((a, b) => (a.at < b.at ? 1 : -1));
+  }
+  const arr = readJSONFile(SNAPSHOTS_FILE, []);
+  return (Array.isArray(arr) ? arr : []).sort((a, b) => (a.at < b.at ? 1 : -1));
+}
+async function createSnapshot(db, label) {
+  const payload = backupPayload(db, label);
+  if (USE_REDIS) {
+    await redisCmd('HSET', REDIS_SNAPSHOTS_KEY, payload.at, JSON.stringify(payload));
+    const snaps = await readSnapshots();
+    const drop = snaps.slice(MAX_SNAPSHOTS);
+    if (drop.length) await redisHDel(REDIS_SNAPSHOTS_KEY, drop.map((s) => s.at));
+  } else {
+    const snaps = await readSnapshots();
+    snaps.unshift(payload);
+    writeJSONFile(SNAPSHOTS_FILE, snaps.slice(0, MAX_SNAPSHOTS));
+  }
+  return payload;
+}
+function snapshotInfo(s) {
+  return {
+    at: s.at, label: s.label || '',
+    entries: Array.isArray(s.entries) ? s.entries.length : 0,
+    users: s.meta && Array.isArray(s.meta.users) ? s.meta.users.length : 0,
+  };
+}
+function validateBackup(p) {
+  if (!p || p.app !== 'web-ne-nep' || !p.meta || typeof p.meta !== 'object' || Array.isArray(p.meta) || !Array.isArray(p.entries)) {
+    throw new Error('File sao lưu không đúng định dạng của web nề nếp');
+  }
+  return p;
+}
+// Ghi đè toàn bộ dữ liệu bằng một bản sao lưu. LUÔN tự chụp lại trạng thái
+// hiện tại trước khi ghi đè để khôi phục nhầm vẫn quay lại được.
+async function applyBackup(payload) {
+  validateBackup(payload);
+  const current = await loadDB();
+  await createSnapshot(current, 'Trước khi khôi phục');
+  const meta = metaOf({ ...defaultDB(), ...payload.meta });
+  const entries = payload.entries.filter((e) => e && e.id);
+  if (USE_REDIS) {
+    await redisCmd('SET', REDIS_DB_KEY, JSON.stringify(meta));
+    await redisCmd('DEL', REDIS_ENTRIES_HASH_KEY);
+    for (let i = 0; i < entries.length; i += 100) {
+      const args = [];
+      for (const e of entries.slice(i, i + 100)) args.push(e.id, JSON.stringify(e));
+      if (args.length) await redisCmd('HSET', REDIS_ENTRIES_HASH_KEY, ...args);
+    }
+    await redisCmd('SET', REDIS_ENTRIES_MIGRATED_KEY, '1');
+  } else {
+    writeJSONFile(DB_FILE, meta);
+    writeJSONFile(ENTRIES_FILE, entries);
+  }
+  return { entries: entries.length };
+}
+
 // ---------- Mật khẩu (scrypt) + phiên đăng nhập (cookie ký HMAC) ----------
 function hashPassword(pw) {
   const salt = crypto.randomBytes(16);
@@ -661,6 +741,17 @@ const handler = async (req, res) => {
       if (p === '/api/logout' && req.method === 'POST') {
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Set-Cookie': 'ne_nep_token=; HttpOnly; Path=/; Max-Age=0' });
         return res.end(JSON.stringify({ ok: true }));
+      }
+      // Vercel Cron gọi mỗi ngày: chụp bản sao lưu nếu bản gần nhất đã cũ
+      // hơn 20 giờ. Lượt gọi này chỉ THÊM bản chụp (giữ tối đa 10) và giữ
+      // cho kho Upstash luôn có hoạt động, không đọc/ghi dữ liệu nghiệp vụ.
+      if (p === '/api/cron-snapshot' && req.method === 'GET') {
+        const snaps = await readSnapshots();
+        const last = snaps[0];
+        if (!last || Date.now() - Date.parse(last.at) > 20 * 3600 * 1000) {
+          await createSnapshot(db, 'Tự động hằng ngày');
+        }
+        return send(res, 200, { ok: true });
       }
 
       // ----- Tra cứu CÔNG KHAI cho GVCN (không cần đăng nhập) -----
@@ -1036,7 +1127,48 @@ const handler = async (req, res) => {
           db.weeks = db.weeks || {};
           db.weeks[weekMatch[1]] = { ...(db.weeks[weekMatch[1]] || {}), locked: weekMatch[2] === 'lock' };
           await saveDB(db);
+          // Khoá tuần = số liệu thành chính thức: tự chụp một bản sao lưu.
+          // Chụp hỏng cũng không được làm hỏng thao tác khoá.
+          if (weekMatch[2] === 'lock') { try { await createSnapshot(db, `Khoá tuần ${weekMatch[1]}`); } catch { /* bỏ qua */ } }
           return send(res, 200, { ok: true, locked: weekMatch[2] === 'lock' });
+        }
+        if (p === '/api/admin/backup' && req.method === 'GET') {
+          const txt = JSON.stringify(backupPayload(db, 'Tải về thủ công'), null, 2);
+          const d = new Date();
+          const pad = (n) => String(n).padStart(2, '0');
+          res.writeHead(200, {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Content-Disposition': `attachment; filename="SAO_LUU_NE_NEP_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}.json"`,
+            'Content-Length': Buffer.byteLength(txt),
+          });
+          return res.end(txt);
+        }
+        if (p === '/api/admin/restore' && req.method === 'POST') {
+          const body = await readBody(req, 25 * 1024 * 1024);
+          let payload;
+          try { payload = JSON.parse(Buffer.from(String(body.fileBase64 || ''), 'base64').toString('utf8')); }
+          catch { return send(res, 400, { error: 'File sao lưu không đọc được (không phải JSON hợp lệ)' }); }
+          try {
+            const r = await applyBackup(payload);
+            return send(res, 200, { ok: true, ...r });
+          } catch (e) { return send(res, 400, { error: e.message }); }
+        }
+        if (p === '/api/admin/snapshots' && req.method === 'GET') {
+          return send(res, 200, { snapshots: (await readSnapshots()).map(snapshotInfo) });
+        }
+        if (p === '/api/admin/snapshots' && req.method === 'POST') {
+          const snap = await createSnapshot(db, 'Chụp thủ công');
+          return send(res, 200, { ok: true, snapshot: snapshotInfo(snap), snapshots: (await readSnapshots()).map(snapshotInfo) });
+        }
+        const snapRestoreMatch = p.match(/^\/api\/admin\/snapshots\/(.+)\/restore$/);
+        if (snapRestoreMatch && req.method === 'POST') {
+          const at = decodeURIComponent(snapRestoreMatch[1]);
+          const snap = (await readSnapshots()).find((s) => s.at === at);
+          if (!snap) return send(res, 404, { error: 'Không tìm thấy bản chụp này' });
+          try {
+            const r = await applyBackup(snap);
+            return send(res, 200, { ok: true, ...r });
+          } catch (e) { return send(res, 400, { error: e.message }); }
         }
         if (p === '/api/admin/violations' && req.method === 'PUT') {
           const body = await readBody(req);
