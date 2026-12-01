@@ -75,12 +75,15 @@ function buildClassGrid() {
   $('classGrid').innerHTML = state.classes.map((c) =>
     `<button class="classchip k${esc(String(c.lop).slice(0, 2))} ${state.lop === c.lop ? 'sel' : ''}" data-lop="${esc(c.lop)}">${esc(c.lop)}</button>`).join('');
   document.querySelectorAll('.classchip').forEach((chip) => chip.addEventListener('click', () => {
-    state.lop = chip.dataset.lop;
+    // Ấn lại đúng lớp đang chọn = bỏ chọn (ấn nhầm thì ấn lại để huỷ,
+    // khỏi phải chọn sang lớp khác — anh Sinh, 01/12/2026)
+    const deselect = state.lop === chip.dataset.lop;
+    state.lop = deselect ? null : chip.dataset.lop;
     document.querySelectorAll('.classchip').forEach((x) => x.classList.toggle('sel', x.dataset.lop === state.lop));
     $('lopChosen').textContent = state.lop ? `— đang chọn: ${state.lop}` : '';
     updateAttPreview(); updateSaveBar();
-    // Chọn lớp xong tự cuộn tới phần chọn lỗi, khỏi tua tay
-    $('violSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // Chọn lớp xong tự cuộn tới phần chọn lỗi, khỏi tua tay (bỏ chọn thì đứng yên)
+    if (!deselect) $('violSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }));
 }
 function applicableViolations() {
@@ -121,11 +124,13 @@ function buildViolations() {
     <div class="muc-title">Điểm cộng</div>
     <div class="violchips"><button class="violchip ${state.violationId === '__bonus__' ? 'sel' : ''}" data-vid="__bonus__">Điểm cộng phong trào <span class="pts">cộng điểm</span></button></div>`;
   document.querySelectorAll('.violchip').forEach((chip) => chip.addEventListener('click', () => {
-    state.violationId = chip.dataset.vid;
+    // Ấn lại đúng lỗi đang chọn = bỏ chọn (giống chip lớp)
+    const deselect = state.violationId === chip.dataset.vid;
+    state.violationId = deselect ? null : chip.dataset.vid;
     document.querySelectorAll('.violchip').forEach((x) => x.classList.toggle('sel', x.dataset.vid === state.violationId));
     refreshDetailForm();
-    // Chọn lỗi xong tự cuộn tới phần số lượng/tên HS ngay bên dưới
-    $('detailSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // Chọn lỗi xong tự cuộn tới phần số lượng/tên HS ngay bên dưới (bỏ chọn thì đứng yên)
+    if (!deselect) $('detailSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }));
 }
 // Số ô tên học sinh LUÔN bằng số lượng khi lỗi tính theo học sinh; thay đổi
