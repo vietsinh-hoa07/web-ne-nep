@@ -544,6 +544,24 @@ async function exportShort(db, week) {
   return wb.xlsx.writeBuffer();
 }
 
+async function exportCumulative(db, upto) {
+  const ExcelJS = require('exceljs');
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet(`ĐẾN TUẦN ${upto}`);
+  ws.columns = [{ width: 12 }, { width: 32 }, { width: 16 }, { width: 20 }];
+  const title = ws.addRow([`TỔNG ĐIỂM TRỪ VÀ VỊ THỨ TOÀN TRƯỜNG ĐẾN HẾT TUẦN ${upto}`]);
+  title.font = { name: 'Times New Roman', size: 13, bold: true };
+  ws.mergeCells('A1:D1');
+  const head = ws.addRow(['Lớp', 'GVCN', 'Tổng điểm trừ', 'Vị thứ toàn trường']);
+  head.eachCell((c) => { c.font = { name: 'Times New Roman', bold: true }; });
+  const { rows } = cumulativeFor(db, upto);
+  for (const r of rows) {
+    const row = ws.addRow([r.lop, r.gvcn, r.total, r.rank]);
+    row.eachCell((c) => { c.font = { name: 'Times New Roman', size: 12 }; });
+  }
+  return wb.xlsx.writeBuffer();
+}
+
 // ---------- Handler ----------
 const handler = async (req, res) => {
   try {
@@ -787,6 +805,17 @@ const handler = async (req, res) => {
         res.writeHead(200, {
           'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
           'Content-Disposition': `attachment; filename="TONG_HOP_THI_DUA_TUAN_${week}.xlsx"`,
+          'Content-Length': buf.length,
+        });
+        return res.end(buf);
+      }
+      if (p === '/api/export-cumulative' && req.method === 'GET') {
+        if (!isAdmin) return send(res, 403, { error: 'Chỉ quản trị xuất được Excel' });
+        const week = Number(url.searchParams.get('week')) || 0;
+        const buf = await exportCumulative(db, week);
+        res.writeHead(200, {
+          'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          'Content-Disposition': `attachment; filename="TONG_DIEM_DEN_TUAN_${week}.xlsx"`,
           'Content-Length': buf.length,
         });
         return res.end(buf);
