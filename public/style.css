@@ -48,6 +48,9 @@ label.inline { display: inline-flex; align-items: center; gap: 8px; }
 .savebar-in { max-width: 920px; margin: 0 auto; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .savebar-info { font-weight: 600; font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .savebar .btn.primary { padding: 12px 22px; font-size: 1.05rem; }
+/* Nút nổi lên đầu trang: chỉ hiện khi đã lướt sâu, nằm trên thanh Lưu phiếu */
+.btn-top { position: fixed; right: 14px; bottom: 84px; z-index: 61; width: 46px; height: 46px; border-radius: 50%; border: none; background: #0369a1; color: #fff; font-size: 1.25rem; line-height: 1; cursor: pointer; box-shadow: 0 4px 14px rgba(3,105,161,.45); }
+.btn-top:active { background: #075985; }
 .violchip .pts { color: #dc2626; font-weight: 700; }
 .violchip.sel { background: #0369a1; color: #fff; border-color: #0369a1; }
 .violchip.sel .pts { color: #fca5a5; }
