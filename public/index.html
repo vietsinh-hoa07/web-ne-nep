@@ -190,7 +190,7 @@
       <div class="card">
         <h3>Tạo tài khoản TNXK</h3>
         <p class="muted">Anh tự tạo từng tài khoản tại đây (TNXK thay đổi theo thời gian). Đặt tên đăng nhập + mật khẩu rồi phát cho bạn đó.</p>
-        <label>Họ tên</label><input type="text" id="uName">
+        <label>Họ tên</label><input type="text" id="uName" autocomplete="off">
         <label>Khối phụ trách</label>
         <div class="flex">
           <label class="inline"><input type="checkbox" class="uKhoi" value="10" style="width:auto"> Khối 10</label>
@@ -202,10 +202,11 @@
           <label class="inline"><input type="checkbox" class="uNguon" value="TNXK" checked style="width:auto"> Lỗi TNXK</label>
           <label class="inline"><input type="checkbox" class="uNguon" value="SDB" checked style="width:auto"> Lỗi Sổ đầu bài</label>
         </div>
-        <label>Mật khẩu (≥ 6 ký tự)</label><input type="text" id="uPass">
-        <label>Tên đăng nhập (để trống = tự sinh từ họ tên)</label><input type="text" id="uUser">
+        <label>Mật khẩu (≥ 6 ký tự)</label><input type="password" id="uPass" autocomplete="new-password">
+        <label>Tên đăng nhập (để trống = tự sinh từ họ tên)</label><input type="text" id="uUser" autocomplete="off" autocapitalize="none" spellcheck="false">
         <button class="btn primary" id="btnCreateUser">Tạo tài khoản</button>
         <p class="err" id="userErr"></p>
+        <p class="ok" id="userOk"></p>
       </div>
       <div class="card">
         <h3>Tạo hàng loạt TNXK (dán danh sách, mỗi dòng 1 người)</h3>
