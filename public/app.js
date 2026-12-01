@@ -157,6 +157,10 @@ function refreshDetailForm() {
   $('manualBox').hidden = !(v && v.manual);
   $('bonusBox').hidden = !(v && v.bonus);
   $('qtyRow').hidden = !!(v && v.bonus);
+  // Ô Ghi chú chỉ hiện cho: vệ sinh không đạt, vi phạm giao thông, Lỗi khác, Điểm cộng — còn lại ẩn cho gọn
+  const showNote = !!(v && (v.bonus || v.manual || v.id === 'vi-pham-giao-thong' || v.id === 've-sinh-khong-dat'));
+  $('noteRow').hidden = !showNote;
+  if (!showNote && !state.editingId) $('noteInput').value = '';
   syncStudentInputs();
   updatePointsPreview();
 }
