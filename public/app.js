@@ -342,6 +342,21 @@ async function loadCumulative() {
         ${wks.map((w) => `<td>${r.weekly && r.weekly[w] !== undefined ? r.weekly[w] : '–'}</td>`).join('')}
         <td><strong>${r.total}</strong></td><td>${r.rank}</td></tr>`).join('');
   } catch (e) { $('cumMeta').textContent = e.message; }
+  loadViolators();
+}
+// Danh sách học sinh vi phạm từ X lần trở lên, tính đến hết tuần đang chọn
+// ở bảng tổng điểm — anh Sinh dùng để nhắc GVCN khi xếp hạnh kiểm.
+async function loadViolators() {
+  if (state.me.role !== 'admin') return;
+  try {
+    const upto = $('cumWeekSelect').value ? Number($('cumWeekSelect').value) : 0;
+    const min = Math.max(1, Number($('violMin').value) || 3);
+    const data = await api(`/api/frequent-violators?upto=${upto}&min=${min}`);
+    $('violMeta').textContent = `Có ${data.rows.length} học sinh vi phạm từ ${data.min} lần trở lên, tính đến hết tuần ${data.upto}`;
+    $('violTable').innerHTML = '<tr><th>Lớp</th><th>GVCN</th><th>Học sinh</th><th>Số lần</th><th>Tổng điểm trừ</th><th>Các tuần</th></tr>' +
+      (data.rows.length ? data.rows.map((r) => `<tr><td><strong>${esc(r.lop)}</strong></td><td>${esc(r.gvcn || '')}</td><td>${esc(r.name)}</td><td>${r.count}</td><td>${r.points}</td><td>${r.weeks.join(', ')}</td></tr>`).join('')
+        : '<tr><td colspan="6" class="muted">Chưa có học sinh nào đạt mức này.</td></tr>');
+  } catch (e) { $('violMeta').textContent = e.message; }
 }
 async function loadClassDetail() {
   const lop = $('detailClassSelect').value;
@@ -569,6 +584,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.location.href = `/api/export-cumulative?week=${encodeURIComponent(upto)}`;
   });
   $('cumWeekSelect').addEventListener('change', loadCumulative);
+  $('btnViolators').addEventListener('click', loadViolators);
+  $('btnExportViolators').addEventListener('click', () => {
+    const upto = $('cumWeekSelect').value || '';
+    const min = Math.max(1, Number($('violMin').value) || 3);
+    window.location.href = `/api/export-violators?week=${encodeURIComponent(upto)}&min=${min}`;
+  });
   $('bonusPoints').addEventListener('input', updatePointsPreview);
   $('btnImport').addEventListener('click', importExcel);
   $('btnClassDetail').addEventListener('click', loadClassDetail);
