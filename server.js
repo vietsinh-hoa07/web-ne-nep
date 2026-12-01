@@ -493,12 +493,13 @@ function cumulativeFor(db, uptoWeek) {
   for (const w of weeks) {
     const { rows } = summaryFor(db, w);
     for (const r of rows) {
-      const cur = byLop.get(r.lop) || { lop: r.lop, gvcn: r.gvcn, tnxkPoints: 0, sdbPoints: 0, bonusPoints: 0, total: 0 };
+      const cur = byLop.get(r.lop) || { lop: r.lop, gvcn: r.gvcn, tnxkPoints: 0, sdbPoints: 0, bonusPoints: 0, total: 0, weekly: {} };
       cur.gvcn = r.gvcn;
       cur.tnxkPoints += r.tnxkPoints;
       cur.sdbPoints += r.sdbPoints + (r.hasMuc8 ? (r.muc8Points || 0) : 0);
       cur.bonusPoints += r.bonusPoints || 0;
       cur.total += r.total;
+      cur.weekly[w] = r.total; // tổng của riêng tuần này — tab Tổng điểm hiện thêm cột từng tuần (anh Sinh chốt 01/12/2026)
       byLop.set(r.lop, cur);
     }
   }
@@ -566,15 +567,20 @@ async function exportCumulative(db, upto) {
   const ExcelJS = require('exceljs');
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet(`ĐẾN TUẦN ${upto}`);
-  ws.columns = [{ width: 12 }, { width: 32 }, { width: 16 }, { width: 20 }];
+  const { weeks, rows } = cumulativeFor(db, upto);
+  // Cột từng tuần: liên tục từ tuần có dữ liệu đầu tiên đến tuần đang chọn
+  const start = weeks.length ? weeks[0] : Number(upto);
+  const wks = [];
+  for (let w = start; w <= Number(upto); w++) wks.push(w);
+  ws.columns = [{ width: 12 }, { width: 32 }, ...wks.map(() => ({ width: 10 })), { width: 16 }, { width: 20 }];
+  const lastCol = String.fromCharCode(64 + ws.columns.length);
   const title = ws.addRow([`TỔNG ĐIỂM TRỪ VÀ VỊ THỨ TOÀN TRƯỜNG ĐẾN HẾT TUẦN ${upto}`]);
   title.font = { name: 'Times New Roman', size: 13, bold: true };
-  ws.mergeCells('A1:D1');
-  const head = ws.addRow(['Lớp', 'GVCN', 'Tổng điểm trừ', 'Vị thứ toàn trường']);
+  ws.mergeCells(`A1:${lastCol}1`);
+  const head = ws.addRow(['Lớp', 'GVCN', ...wks.map((w) => `Tuần ${w}`), 'Tổng điểm trừ', 'Vị thứ toàn trường']);
   head.eachCell((c) => { c.font = { name: 'Times New Roman', bold: true }; });
-  const { rows } = cumulativeFor(db, upto);
   for (const r of rows) {
-    const row = ws.addRow([r.lop, r.gvcn, r.total, r.rank]);
+    const row = ws.addRow([r.lop, r.gvcn, ...wks.map((w) => (r.weekly && r.weekly[w] !== undefined ? r.weekly[w] : null)), r.total, r.rank]);
     row.eachCell((c) => { c.font = { name: 'Times New Roman', size: 12 }; });
   }
   return wb.xlsx.writeBuffer();
