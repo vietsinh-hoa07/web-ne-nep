@@ -67,6 +67,7 @@ function showTab(id) {
   document.querySelectorAll('.tabpage').forEach((pg) => { pg.hidden = pg.id !== `tab-${id}`; });
   if (id === 'summary') loadSummary();
   if (id === 'cumulative') loadCumulative();
+  if (id === 'users') loadSnapshots();
 }
 
 // ---------- Form nhập phiếu ----------
@@ -358,6 +359,25 @@ async function loadViolators() {
         : '<tr><td colspan="6" class="muted">Chưa có học sinh nào đạt mức này.</td></tr>');
   } catch (e) { $('violMeta').textContent = e.message; }
 }
+// ---------- Sao lưu & khôi phục (tab Tài khoản, chỉ quản trị) ----------
+async function loadSnapshots() {
+  if (!state.me || state.me.role !== 'admin') return;
+  try {
+    const data = await api('/api/admin/snapshots');
+    const fmt = (iso) => new Date(iso).toLocaleString('vi-VN');
+    $('snapshotList').innerHTML = data.snapshots.length
+      ? data.snapshots.map((s) => `<div class="entry-row"><strong>${fmt(s.at)}</strong> · ${esc(s.label || 'Bản chụp')} · ${s.entries} phiếu <button class="btn small" data-restore-snap="${esc(s.at)}">Khôi phục bản này</button></div>`).join('')
+      : '<p class="muted">Chưa có bản chụp nào. Hệ thống sẽ tự chụp khi khoá tuần, hoặc anh bấm "Chụp bản sao ngay".</p>';
+    document.querySelectorAll('[data-restore-snap]').forEach((b) => b.addEventListener('click', async () => {
+      if (!confirm(`Khôi phục dữ liệu về bản chụp ${fmt(b.dataset.restoreSnap)}? Dữ liệu hiện tại sẽ được tự chụp lại một bản trước khi khôi phục.`)) return;
+      try {
+        const r = await api(`/api/admin/snapshots/${encodeURIComponent(b.dataset.restoreSnap)}/restore`, { method: 'POST', body: {} });
+        alert(`Đã khôi phục xong (${r.entries} phiếu). Trang sẽ tải lại.`);
+        location.reload();
+      } catch (e) { $('backupErr').textContent = e.message; }
+    }));
+  } catch (e) { $('backupErr').textContent = e.message; }
+}
 async function loadClassDetail() {
   const lop = $('detailClassSelect').value;
   const data = await api(`/api/class-detail?week=${week()}&lop=${encodeURIComponent(lop)}`);
@@ -589,6 +609,28 @@ document.addEventListener('DOMContentLoaded', async () => {
     const upto = $('cumWeekSelect').value || '';
     const min = Math.max(1, Number($('violMin').value) || 3);
     window.location.href = `/api/export-violators?week=${encodeURIComponent(upto)}&min=${min}`;
+  });
+  $('btnSnapshotNow').addEventListener('click', async () => {
+    $('backupErr').textContent = '';
+    try { await api('/api/admin/snapshots', { method: 'POST', body: {} }); loadSnapshots(); }
+    catch (e) { $('backupErr').textContent = e.message; }
+  });
+  $('btnDownloadBackup').addEventListener('click', () => { window.location.href = '/api/admin/backup'; });
+  $('restoreFile').addEventListener('change', async (ev) => {
+    const file = ev.target.files[0];
+    ev.target.value = '';
+    if (!file) return;
+    if (!confirm(`Khôi phục TOÀN BỘ dữ liệu từ file "${file.name}"? Dữ liệu hiện tại sẽ được tự chụp lại một bản trước khi khôi phục.`)) return;
+    $('backupErr').textContent = '';
+    try {
+      const buf = await file.arrayBuffer();
+      let bin = '';
+      const bytes = new Uint8Array(buf);
+      for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode(...bytes.subarray(i, i + 32768));
+      const r = await api('/api/admin/restore', { method: 'POST', body: { fileBase64: btoa(bin) } });
+      alert(`Đã khôi phục xong (${r.entries} phiếu). Trang sẽ tải lại.`);
+      location.reload();
+    } catch (e) { $('backupErr').textContent = e.message; }
   });
   $('bonusPoints').addEventListener('input', updatePointsPreview);
   $('btnImport').addEventListener('click', importExcel);
