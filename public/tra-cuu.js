@@ -66,8 +66,32 @@ async function lookup() {
       + cluster('Sổ đầu bài', data.entries.filter((e) => e.source === 'SDB'), muc8Row, r.hasMuc8 ? (r.muc8Points || 0) : 0)
     : '<p class="muted">Tuần này lớp chưa có vi phạm nào được ghi nhận.</p>') + bonusHtml;
 }
+// ----- Tab Kết quả toàn trường: bảng điểm trừ + vị thứ của tuần mới nhất -----
+async function loadSchool() {
+  $('schoolErr').textContent = '';
+  try {
+    const res = await fetch('/api/public/school-week');
+    const data = await res.json();
+    if (!data.week || !data.rows.length) {
+      $('schoolTitle').textContent = 'Kết quả toàn trường';
+      $('schoolTable').innerHTML = '';
+      $('schoolErr').textContent = 'Chưa có dữ liệu tuần nào.';
+      return;
+    }
+    $('schoolTitle').textContent = `Kết quả toàn trường — Tuần ${data.week}${data.locked ? ' (đã chốt)' : ''}`;
+    $('schoolTable').innerHTML = '<tr><th>Lớp</th><th>Điểm trừ</th><th>Vị thứ</th></tr>' +
+      data.rows.map((r) => `<tr class="${r.rank <= 3 ? 'top3' : ''}"><td><strong>${esc(r.lop)}</strong></td><td>${r.total}</td><td>${r.rank}</td></tr>`).join('');
+  } catch { $('schoolErr').textContent = 'Không tải được kết quả toàn trường.'; }
+}
+function showTcTab(id) {
+  document.querySelectorAll('[data-tctab]').forEach((b) => b.classList.toggle('active', b.dataset.tctab === id));
+  $('tabLookup').hidden = id !== 'lookup';
+  $('tabSchool').hidden = id !== 'school';
+  if (id === 'school') loadSchool();
+}
 document.addEventListener('DOMContentLoaded', () => {
   $('weekSelect').addEventListener('change', fillClasses);
   $('btnLookup').addEventListener('click', lookup);
+  document.querySelectorAll('[data-tctab]').forEach((b) => b.addEventListener('click', () => showTcTab(b.dataset.tctab)));
   loadWeeks().catch(() => { $('lookupErr').textContent = 'Không tải được danh sách tuần.'; });
 });
