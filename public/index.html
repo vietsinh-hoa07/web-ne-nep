@@ -164,6 +164,11 @@
           <label class="inline"><input type="checkbox" class="uKhoi" value="11" style="width:auto"> Khối 11</label>
           <label class="inline"><input type="checkbox" class="uKhoi" value="12" style="width:auto"> Khối 12</label>
         </div>
+        <label>Được nhập nguồn (chọn ít nhất 1 — bạn chỉ nhập Sổ đầu bài thì bỏ tick TNXK)</label>
+        <div class="flex">
+          <label class="inline"><input type="checkbox" class="uNguon" value="TNXK" checked style="width:auto"> Lỗi TNXK</label>
+          <label class="inline"><input type="checkbox" class="uNguon" value="SDB" checked style="width:auto"> Lỗi Sổ đầu bài</label>
+        </div>
         <label>Mật khẩu (≥ 6 ký tự)</label><input type="text" id="uPass">
         <label>Tên đăng nhập (để trống = tự sinh từ họ tên)</label><input type="text" id="uUser">
         <button class="btn primary" id="btnCreateUser">Tạo tài khoản</button>
@@ -177,6 +182,11 @@
           <label class="inline"><input type="checkbox" class="bulkKhoi" value="10" style="width:auto"> 10</label>
           <label class="inline"><input type="checkbox" class="bulkKhoi" value="11" style="width:auto"> 11</label>
           <label class="inline"><input type="checkbox" class="bulkKhoi" value="12" style="width:auto"> 12</label>
+        </div>
+        <div class="flex">
+          <span>Nguồn được nhập (áp cho cả danh sách):</span>
+          <label class="inline"><input type="checkbox" class="bulkNguon" value="TNXK" checked style="width:auto"> TNXK</label>
+          <label class="inline"><input type="checkbox" class="bulkNguon" value="SDB" checked style="width:auto"> Sổ đầu bài</label>
         </div>
         <textarea id="bulkText" rows="7" placeholder="Nguyễn Văn An – khối 10&#10;Trần Thị Bình – khối 11"></textarea>
         <button class="btn primary" id="btnBulk">Tạo hàng loạt</button>
