@@ -647,6 +647,16 @@ function draftView(db, d) {
     pointsView: v ? core.entryPoints({ violationId: d.violationId, qty: d.qty, manualPoints: d.manualPoints }, db.violations) : null,
   };
 }
+// Chuẩn hoá mã lớp AI trả về: TNXK viết nhiều kiểu ("12a4", "12 A 4",
+// "lớp 12a04") nhưng đều là MỘT lớp — luôn quy về đúng dạng trong danh
+// sách (khối + "A" + số thứ tự 2 chữ số, vd "12A04"). Không đọc được thì
+// giữ nguyên để bước kiểm tra danh sách xử lý như cũ.
+function normalizeLop(raw) {
+  const m = String(raw || '').toUpperCase().match(/(\d{2})\s*A\s*(\d{1,2})/);
+  if (!m) return String(raw || '').trim().toUpperCase();
+  return `${m[1]}A${m[2].padStart(2, '0')}`;
+}
+
 // Chuẩn hoá kết quả AI trả về thành dòng chờ: không tin AI ở các mã định
 // danh — lớp phải có trong danh sách của tuần, lỗi phải có trong bảng lỗi;
 // chỗ nào lệch thì gắn cờ "cần xem lại" (unsure) thay vì bỏ hoặc tin bừa.
@@ -658,7 +668,7 @@ function sanitizeAiItems(db, me, week, items) {
   const now = new Date().toISOString();
   for (const it of items || []) {
     if (!it || typeof it !== 'object') continue;
-    const lop = String(it.lop || '').trim().toUpperCase();
+    const lop = normalizeLop(it.lop);
     if (!classSet.has(lop)) { skipped.push({ lop: String(it.lop || '?'), reason: 'lớp không có trong danh sách của tuần này' }); continue; }
     if (!canAccessClass(me, lop)) { skipped.push({ lop, reason: 'lớp không thuộc khối bạn phụ trách' }); continue; }
     const base = {
