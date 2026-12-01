@@ -610,6 +610,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     const min = Math.max(1, Number($('violMin').value) || 3);
     window.location.href = `/api/export-violators?week=${encodeURIComponent(upto)}&min=${min}`;
   });
+  // Nút nổi ⬆: hiện khi lướt sâu quá 400px, bấm là trượt mượt về đầu trang
+  window.addEventListener('scroll', () => { $('btnTop').hidden = window.scrollY < 400; }, { passive: true });
+  $('btnTop').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
   $('btnSnapshotNow').addEventListener('click', async () => {
     $('backupErr').textContent = '';
     try { await api('/api/admin/snapshots', { method: 'POST', body: {} }); loadSnapshots(); }
