@@ -331,9 +331,15 @@ async function loadCumulative() {
     sel.innerHTML = (data.weeks || []).map((w) => `<option value="${w}">Tuần ${w}</option>`).join('');
     sel.value = current && (data.weeks || []).includes(Number(current)) ? current : data.upto;
     $('cumMeta').textContent = `Tổng điểm từ đầu năm học đến hết tuần ${data.upto} · ${data.rows.length} lớp`;
-    $('cumTable').innerHTML = `<tr><th>Lớp</th><th>GVCN</th><th>Tổng điểm trừ</th><th>Vị thứ toàn trường</th></tr>` +
+    // Cột từng tuần liên tục từ tuần có dữ liệu đầu tiên đến tuần đang chọn;
+    // cột Lớp + GVCN ghim bên trái để xem trên điện thoại không bị khuất.
+    const startW = (data.weeks && data.weeks.length) ? Math.min(...data.weeks.filter((w) => w <= data.upto)) : data.upto;
+    const wks = [];
+    for (let w = startW; w <= data.upto; w++) wks.push(w);
+    $('cumTable').innerHTML = `<tr><th class="sticky1">Lớp</th><th class="sticky2">GVCN</th>${wks.map((w) => `<th>T${w}</th>`).join('')}<th>Tổng điểm trừ</th><th>Vị thứ toàn trường</th></tr>` +
       data.rows.map((r) => `<tr class="${r.rank <= 3 ? 'top3' : ''}">
-        <td><strong>${esc(r.lop)}</strong></td><td>${esc(r.gvcn || '')}</td>
+        <td class="sticky1"><strong>${esc(r.lop)}</strong></td><td class="sticky2">${esc(r.gvcn || '')}</td>
+        ${wks.map((w) => `<td>${r.weekly && r.weekly[w] !== undefined ? r.weekly[w] : '–'}</td>`).join('')}
         <td><strong>${r.total}</strong></td><td>${r.rank}</td></tr>`).join('');
   } catch (e) { $('cumMeta').textContent = e.message; }
 }
