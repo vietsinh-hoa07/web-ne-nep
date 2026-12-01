@@ -375,6 +375,18 @@ function renderDrafts() {
         ${actions}
       </div>`;
     }
+    if (d.kind === 'attendance') {
+      return `<div class="entry-row" data-did="${d.id}">
+        <div><strong>Vắng chào cờ</strong> <span class="badge">chỉ ghi sĩ số — không tính điểm</span> ${by}</div>
+        ${warn}
+        <div class="flex">
+          <label>Lớp <select data-f="lop">${classOpts(d.lop)}</select></label>
+          <label>Vắng có phép (P) <input type="number" data-f="p" value="${d.p ?? 0}" min="0" style="width:80px"></label>
+          <label>Vắng không phép (KP) <input type="number" data-f="kp" value="${d.kp ?? 0}" min="0" style="width:80px"></label>
+        </div>
+        ${actions}
+      </div>`;
+    }
     const srcSel = v && v.source === 'BOTH'
       ? `<label>Nguồn <select data-f="source"><option value="TNXK" ${d.source !== 'SDB' ? 'selected' : ''}>TNXK</option><option value="SDB" ${d.source === 'SDB' ? 'selected' : ''}>SĐB</option></select></label>` : '';
     return `<div class="entry-row" data-did="${d.id}">
@@ -413,7 +425,7 @@ async function parseZalo() {
   try {
     const data = await api('/api/ai/parse', { method: 'POST', body: { week: week(), text: $('zaloText').value, images: state.zaloImages } });
     $('zaloText').value = ''; state.zaloImages = []; $('zaloImages').value = ''; $('zaloImgInfo').textContent = '';
-    const ignTxt = data.ignored ? ` Bỏ qua ${data.ignored} dòng không phải lỗi (trò chuyện / vắng chào cờ).` : '';
+    const ignTxt = data.ignored ? ` Bỏ qua ${data.ignored} dòng không phải lỗi (trò chuyện, nhắc lịch).` : '';
     const skipTxt = (data.skipped && data.skipped.length)
       ? ` Không đưa vào hàng chờ ${data.skipped.length} dòng (${data.skipped.map((s) => `${s.lop}: ${s.reason}`).join('; ')}).` : '';
     $('zaloOk').textContent = `Đã tách ${data.created.length} dòng vào hàng chờ duyệt bên dưới.${ignTxt}${skipTxt}`;
@@ -426,6 +438,7 @@ function collectDraftPatch(id) {
   const get = (f) => row.querySelector(`[data-f="${f}"]`);
   const d = state.drafts.find((x) => x.id === id);
   if (d.kind === 'bonus') return { lop: get('lop').value, points: Number(get('points').value), note: get('note').value, unsure: false };
+  if (d.kind === 'attendance') return { lop: get('lop').value, p: Number(get('p').value), kp: Number(get('kp').value), unsure: false };
   const patch = { lop: get('lop').value, violationId: get('violationId').value, note: get('note').value, unsure: false };
   const src = get('source'); if (src) patch.source = src.value;
   const st = get('students'); if (st) patch.students = st.value.split(',').map((s) => s.trim()).filter(Boolean);
