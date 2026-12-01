@@ -13,7 +13,7 @@ async function loadWeeks() {
     $('weekSelect').value = weeksData[weeksData.length - 1].week;
     fillClasses();
   } else {
-    $('lookupErr').textContent = 'Chưa có tuần nào có dữ liệu.';
+    $('lookupErr').textContent = 'Chưa có tuần nào đã khoá để xem.';
   }
 }
 function fillClasses() {
@@ -75,7 +75,7 @@ async function loadSchool() {
     if (!data.week || !data.rows.length) {
       $('schoolTitle').textContent = 'Kết quả toàn trường';
       $('schoolTable').innerHTML = '';
-      $('schoolErr').textContent = 'Chưa có dữ liệu tuần nào.';
+      $('schoolErr').textContent = 'Chưa có tuần nào đã khoá.';
       return;
     }
     $('schoolTitle').textContent = `Kết quả toàn trường — Tuần ${data.week}${data.locked ? ' (đã khoá)' : ''}`;
