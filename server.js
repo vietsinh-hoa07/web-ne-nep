@@ -629,7 +629,10 @@ const handler = async (req, res) => {
           .map((week) => ({
             week, locked: weekLocked(db, week),
             classes: weekClasses(db, week).map((c) => c.lop),
-          }));
+          }))
+          // Trang GVCN chỉ hiện tuần ĐÃ KHOÁ (anh Sinh chốt 01/12/2026):
+          // số liệu chưa khoá còn thay đổi, GVCN chưa xem được.
+          .filter((x) => x.locked);
         return send(res, 200, { weeks });
       }
       if (p === '/api/public/class-detail' && req.method === 'GET') {
@@ -638,6 +641,7 @@ const handler = async (req, res) => {
         const classes = weekClasses(db, week);
         const cls = classes.find((c) => c.lop === lop);
         if (!week || !cls) return send(res, 404, { error: 'Không thấy tuần/lớp này' });
+        if (!weekLocked(db, week)) return send(res, 403, { error: 'Tuần này chưa khoá nên chưa xem được' });
         const { rows } = summaryFor(db, week);
         const row = rows.find((r) => r.lop === lop);
         const entries = db.entries.filter((e) => e.week === week && e.lop === lop)
@@ -648,8 +652,8 @@ const handler = async (req, res) => {
             delete v.createdByName; delete v.createdBy;
             return v;
           });
-        // Lũy kế đến tuần hiện tại (tuần mới nhất có dữ liệu) cho GVCN xem
-        const latestWeek = weeksWithData(db).at(-1) || week;
+        // Lũy kế cho GVCN xem: chỉ tính đến tuần ĐÃ KHOÁ mới nhất
+        const latestWeek = weeksWithData(db).filter((w) => weekLocked(db, w)).at(-1) || week;
         const cumRow = cumulativeFor(db, latestWeek).rows.find((r) => r.lop === lop);
         const cumulative = cumRow ? { upto: latestWeek, total: cumRow.total, rank: cumRow.rank } : null;
         const bonus = (db.bonus || [])
@@ -662,7 +666,7 @@ const handler = async (req, res) => {
         // giữa các lớp (anh Sinh chốt 01/12/2026). Chỉ trả lớp + tổng điểm
         // trừ + vị thứ, không kèm chi tiết phiếu hay người nhập.
         const weeksWithEntries = [...new Set(db.entries.map((e) => Number(e.week)))]
-          .filter((w) => Number.isInteger(w) && w > 0).sort((a, b) => a - b);
+          .filter((w) => Number.isInteger(w) && w > 0 && weekLocked(db, w)).sort((a, b) => a - b);
         const week = weeksWithEntries.at(-1) || 0;
         if (!week) return send(res, 200, { week: 0, locked: false, rows: [] });
         const { rows } = summaryFor(db, week);
