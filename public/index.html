@@ -207,6 +207,18 @@
         <h3>Danh sách tài khoản</h3>
         <div id="userList"></div>
       </div>
+      <div class="card">
+        <h3>Sao lưu &amp; khôi phục dữ liệu</h3>
+        <p class="muted">Dữ liệu phải giữ cả năm học mới tổng kết được. Hệ thống tự chụp một bản sao mỗi khi khoá tuần và mỗi ngày một bản (giữ 10 bản gần nhất ở danh sách dưới). Anh cũng nên thỉnh thoảng bấm "Tải file sao lưu" để giữ một bản ở máy mình, và gửi một bản qua cho em giữ hộ — có sự cố thì khôi phục lại từ các bản này.</p>
+        <div class="flex">
+          <button class="btn primary" id="btnSnapshotNow">📸 Chụp bản sao ngay</button>
+          <button class="btn" id="btnDownloadBackup">⬇ Tải file sao lưu</button>
+          <label class="btn" for="restoreFile" style="cursor:pointer;">♻️ Khôi phục từ file…</label>
+          <input type="file" id="restoreFile" accept=".json,application/json" hidden>
+        </div>
+        <p class="err" id="backupErr"></p>
+        <div id="snapshotList"></div>
+      </div>
     </div>
 
     <!-- Tab danh sách lớp (admin) -->
