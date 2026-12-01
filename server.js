@@ -31,6 +31,7 @@ const os = require('os');
 const crypto = require('crypto');
 const core = require('./lib/core');
 const weekImport = require('./lib/import');
+const aiParse = require('./lib/ai');
 
 const PORT = process.env.PORT || 3000;
 const ADMIN_PASSWORD = process.env['ADMIN_PASSWORD'] || 'admin-ne-nep';
@@ -114,7 +115,7 @@ async function redisHGetAllJSON(key) {
 const DEFAULT_NAM_HOC = '2026–2027';
 function defaultDB() {
   return {
-    users: [], entries: [], attendance: {}, bonus: [],
+    users: [], entries: [], attendance: {}, bonus: [], drafts: [],
     classes: SEED_CLASSES.map((c) => ({ ...c, namHoc: DEFAULT_NAM_HOC, active: true })),
     violations: core.DEFAULT_VIOLATIONS.map((v) => ({ ...v })),
     weeks: {},
@@ -287,6 +288,7 @@ function syncDefaultViolations(db) {
 function finishLoadDB(db) {
   syncDefaultViolations(db);
   if (!Array.isArray(db.bonus)) db.bonus = [];
+  if (!Array.isArray(db.drafts)) db.drafts = [];
   // Di trú nhẹ cho dữ liệu cũ: lớp nào chưa có năm học / trạng thái thì bổ sung
   for (const c of db.classes || []) {
     if (!c.namHoc) c.namHoc = db.currentNamHoc || DEFAULT_NAM_HOC;
@@ -626,6 +628,116 @@ function entryView(db, e) {
     points: core.entryPoints(e, db.violations),
     segment: core.segmentFor(e, v),
   };
+}
+
+// ---------- Hàng chờ duyệt (AI tách từ Zalo, người duyệt mới tính điểm) ----------
+// AI chỉ tách tin nhắn/ảnh thành các DÒNG CHỜ (draft) trong db.drafts; dòng
+// chờ KHÔNG tham gia tính điểm ở bất cứ bảng nào. Khi người dùng bấm Duyệt,
+// dòng chờ mới chuyển thành phiếu/điểm cộng chính thức bằng đúng các kiểm
+// tra như nhập tay (khối phụ trách, quyền theo nguồn, tuần đã khóa).
+function draftView(db, d) {
+  if (d.kind === 'bonus') return { ...d, violationName: 'Điểm cộng phong trào', per: null, pointsView: d.points };
+  const v = db.violations.find((x) => x.id === d.violationId);
+  return {
+    ...d,
+    violationName: v ? v.name : '(AI chưa khớp được lỗi)',
+    muc: v ? v.muc : null,
+    per: v ? v.per : null,
+    manual: Boolean(v && v.manual),
+    pointsView: v ? core.entryPoints({ violationId: d.violationId, qty: d.qty, manualPoints: d.manualPoints }, db.violations) : null,
+  };
+}
+// Chuẩn hoá kết quả AI trả về thành dòng chờ: không tin AI ở các mã định
+// danh — lớp phải có trong danh sách của tuần, lỗi phải có trong bảng lỗi;
+// chỗ nào lệch thì gắn cờ "cần xem lại" (unsure) thay vì bỏ hoặc tin bừa.
+function sanitizeAiItems(db, me, week, items) {
+  const classSet = new Set(weekClasses(db, week).map((c) => c.lop));
+  const vmap = core.violationsMap(db.violations);
+  const drafts = [];
+  const skipped = [];
+  const now = new Date().toISOString();
+  for (const it of items || []) {
+    if (!it || typeof it !== 'object') continue;
+    const lop = String(it.lop || '').trim().toUpperCase();
+    if (!classSet.has(lop)) { skipped.push({ lop: String(it.lop || '?'), reason: 'lớp không có trong danh sách của tuần này' }); continue; }
+    if (!canAccessClass(me, lop)) { skipped.push({ lop, reason: 'lớp không thuộc khối bạn phụ trách' }); continue; }
+    const base = {
+      id: newId(), week: Number(week), lop,
+      createdBy: me.id, createdByName: me.displayName || me.username, createdAt: now,
+    };
+    if (it.bonus) {
+      const points = Math.round(Number(it.points));
+      if (!Number.isFinite(points) || points <= 0) { skipped.push({ lop, reason: 'dòng cộng điểm nhưng AI không đọc được số điểm' }); continue; }
+      const note = String(it.note || '').trim().slice(0, 300);
+      drafts.push({
+        ...base, kind: 'bonus', points,
+        violationId: null, source: null, students: [], qty: 1, manualPoints: null,
+        note, unsure: Boolean(it.unsure) || !note,
+        aiReason: String(it.reason || '').slice(0, 200) || (!note ? 'Thiếu lý do cộng điểm' : ''),
+      });
+      continue;
+    }
+    const v = vmap.get(String(it.violationId || ''));
+    let unsure = Boolean(it.unsure);
+    let aiReason = String(it.reason || '').slice(0, 200);
+    let students = [];
+    let qty = Math.max(1, Math.round(Number(it.qty)) || 1);
+    let manualPoints = null;
+    if (!v) {
+      unsure = true;
+      if (!aiReason) aiReason = `AI chưa khớp được lỗi (nó đoán: ${String(it.violationId || 'không rõ')}) — chọn lại lỗi trước khi duyệt`;
+    } else if (v.per === 'student') {
+      students = (Array.isArray(it.students) ? it.students : []).map((s) => String(s || '').trim()).filter(Boolean);
+      if (students.length) qty = students.length;
+      else { unsure = true; if (!aiReason) aiReason = 'Lỗi tính theo học sinh nhưng chưa có tên học sinh'; }
+    }
+    if (v && v.manual) {
+      manualPoints = Number(it.manualPoints);
+      if (!Number.isFinite(manualPoints) || manualPoints >= 0) { manualPoints = null; unsure = true; if (!aiReason) aiReason = 'Lỗi khác: cần tự nhập điểm trừ'; }
+    }
+    drafts.push({
+      ...base, kind: 'entry',
+      violationId: v ? v.id : null,
+      source: v ? (v.source === 'BOTH' ? (['TNXK', 'SDB'].includes(it.source) ? it.source : 'TNXK') : v.source) : 'TNXK',
+      students, qty, manualPoints,
+      note: String(it.note || '').trim().slice(0, 300),
+      points: null, unsure, aiReason,
+    });
+  }
+  return { drafts, skipped };
+}
+// Kiểm tra một dòng chờ trước khi chuyển thành dữ liệu chính thức. Trả
+// {entry} hoặc {bonus} nếu đạt, {error} nếu chưa — dùng chung cho duyệt lẻ
+// và duyệt hàng loạt. KHÔNG tự thay đổi dữ liệu ở đây.
+function draftToOfficial(db, me, d) {
+  const isAdmin = me.role === 'admin';
+  if (!isAdmin && weekLocked(db, d.week)) return { error: `Tuần ${d.week} đã khóa` };
+  if (!isAdmin && !canAccessClass(me, d.lop)) return { error: `Lớp ${d.lop} không thuộc khối bạn phụ trách` };
+  if (d.kind === 'bonus') {
+    const points = Number(d.points);
+    const reason = String(d.note || '').trim();
+    if (!Number.isInteger(points) || points <= 0 || points > 1000) return { error: 'Điểm cộng phải là số nguyên dương (tối đa 1000)' };
+    if (!reason) return { error: 'Thiếu lý do cộng điểm' };
+    return {
+      bonus: {
+        id: 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+        week: d.week, lop: d.lop, points, reason,
+        createdBy: me.id, createdByName: me.displayName || me.username, createdAt: new Date().toISOString(),
+      },
+    };
+  }
+  const v = db.violations.find((x) => x.id === d.violationId);
+  if (!v) return { error: 'Chưa chọn lỗi hợp lệ cho dòng này' };
+  const source = v.source === 'BOTH' ? (d.source === 'SDB' ? 'SDB' : 'TNXK') : v.source;
+  const check = core.validateEntryInput({
+    week: d.week, source, lop: d.lop, violationId: d.violationId,
+    qty: d.qty, students: d.students, note: d.note, manualPoints: d.manualPoints,
+  }, db.violations);
+  if (!check.ok) return { error: check.errors.join('; ') };
+  if (!isAdmin && !canUseSource(me, check.entry.source)) {
+    return { error: `Bạn không được cấp quyền nhập nguồn ${check.entry.source === 'SDB' ? 'SĐB' : 'TNXK'}` };
+  }
+  return { entryInput: check.entry };
 }
 
 // ---------- Xuất Excel ----------
@@ -970,6 +1082,133 @@ const handler = async (req, res) => {
         await saveDB(db);
         return send(res, 200, { ok: true });
       }
+      // ----- Nhập từ Zalo: AI tách tin nhắn/ảnh vào HÀNG CHỜ DUYỆT -----
+      // Dán lúc nào cũng được; duyệt ngay hoặc để cuối tuần duyệt một lượt.
+      // Dòng chờ chưa tính điểm — chỉ khi bấm Duyệt mới thành phiếu chính thức.
+      if (p === '/api/ai/parse' && req.method === 'POST') {
+        if (!['tnxk', 'admin'].includes(me.role)) return send(res, 403, { error: 'Vai trò của bạn không được nhập lỗi' });
+        const body = await readBody(req, 15 * 1024 * 1024);
+        const week = Number(body.week) || 0;
+        if (!week) return send(res, 400, { error: 'Chưa chọn tuần' });
+        if (!isAdmin && weekLocked(db, week)) return send(res, 403, { error: `Tuần ${week} đã khóa, không nhập thêm được` });
+        const text = String(body.text || '');
+        const images = [];
+        for (const s of (Array.isArray(body.images) ? body.images.slice(0, 6) : [])) {
+          const m = String(s).match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/s);
+          if (m) images.push({ mime: m[1], data: m[2] });
+        }
+        if (!text.trim() && !images.length) return send(res, 400, { error: 'Chưa dán tin nhắn và chưa chọn ảnh nào' });
+        if (!aiParse.configured) {
+          return send(res, 501, { error: 'Tính năng AI chưa được bật: cần thêm khóa GEMINI_API_KEY vào biến môi trường của web nề nếp trên Vercel (dùng chung khóa với web thi thử).', code: 'AI_NOT_CONFIGURED' });
+        }
+        let result;
+        try {
+          result = await aiParse.callGeminiParse({ classes: weekClasses(db, week), violations: db.violations, week, text, images });
+        } catch (e) { return send(res, 502, { error: e.message }); }
+        const { drafts, skipped } = sanitizeAiItems(db, me, week, result.items);
+        if (drafts.length) { db.drafts.push(...drafts); await saveDB(db); }
+        return send(res, 200, { ok: true, created: drafts.map((d) => draftView(db, d)), skipped, ignored: result.ignored });
+      }
+      if (p === '/api/drafts' && req.method === 'GET') {
+        const week = Number(url.searchParams.get('week')) || 0;
+        let list = (db.drafts || []).filter((d) => !week || d.week === week);
+        if (!isAdmin) list = list.filter((d) => canAccessClass(me, d.lop));
+        list = list.slice().sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+        return send(res, 200, { drafts: list.map((d) => draftView(db, d)) });
+      }
+      if (p === '/api/drafts/approve-bulk' && req.method === 'POST') {
+        const body = await readBody(req);
+        const ids = Array.isArray(body.ids) ? body.ids.map(String) : [];
+        const approved = [];
+        const failed = [];
+        const newEntries = [];
+        for (const id of ids) {
+          const d = (db.drafts || []).find((x) => x.id === id);
+          if (!d) { failed.push({ id, error: 'Dòng chờ không còn tồn tại' }); continue; }
+          const conv = draftToOfficial(db, me, d);
+          if (conv.error) { failed.push({ id, error: conv.error }); continue; }
+          if (conv.bonus) db.bonus.push(conv.bonus);
+          if (conv.entryInput) {
+            ensureWeekSnapshot(db, d.week);
+            newEntries.push({
+              ...conv.entryInput, id: newId(),
+              createdBy: me.id, createdByName: me.displayName || me.username,
+              createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+            });
+          }
+          db.drafts = db.drafts.filter((x) => x.id !== id);
+          approved.push(id);
+        }
+        if (approved.length) {
+          for (const e of newEntries) db.entries.push(e);
+          await saveDB(db);
+          for (const e of newEntries) await addEntry(e);
+        }
+        return send(res, 200, { ok: true, approved, failed });
+      }
+      const draftMatch = p.match(/^\/api\/drafts\/([0-9a-f-]+)(\/approve)?$/i);
+      if (draftMatch && (req.method === 'PATCH' || req.method === 'DELETE' || (req.method === 'POST' && draftMatch[2]))) {
+        const d = (db.drafts || []).find((x) => x.id === draftMatch[1]);
+        if (!d) return send(res, 404, { error: 'Không tìm thấy dòng chờ này' });
+        if (!isAdmin && !canAccessClass(me, d.lop)) return send(res, 403, { error: 'Lớp này không thuộc khối bạn phụ trách' });
+        if (req.method === 'DELETE') {
+          db.drafts = db.drafts.filter((x) => x.id !== d.id);
+          await saveDB(db);
+          return send(res, 200, { ok: true });
+        }
+        if (req.method === 'POST') { // duyệt 1 dòng -> chuyển thành chính thức
+          const conv = draftToOfficial(db, me, d);
+          if (conv.error) return send(res, 400, { error: conv.error });
+          db.drafts = db.drafts.filter((x) => x.id !== d.id);
+          if (conv.bonus) {
+            db.bonus.push(conv.bonus);
+            await saveDB(db);
+            return send(res, 200, { ok: true, bonus: conv.bonus });
+          }
+          ensureWeekSnapshot(db, d.week);
+          const entry = {
+            ...conv.entryInput, id: newId(),
+            createdBy: me.id, createdByName: me.displayName || me.username,
+            createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+          };
+          db.entries.push(entry);
+          await saveDB(db);
+          await addEntry(entry);
+          return send(res, 200, { ok: true, entry: entryView(db, entry) });
+        }
+        // PATCH: sửa dòng chờ trước khi duyệt
+        const body = await readBody(req);
+        if (body.lop !== undefined) {
+          const lop = String(body.lop || '').trim();
+          if (!weekClasses(db, d.week).some((c) => c.lop === lop)) return send(res, 400, { error: 'Lớp không có trong danh sách của tuần này' });
+          if (!isAdmin && !canAccessClass(me, lop)) return send(res, 403, { error: 'Không được chuyển sang lớp ngoài khối phụ trách' });
+          d.lop = lop;
+        }
+        if (d.kind === 'bonus') {
+          if (body.points !== undefined) d.points = Math.round(Number(body.points)) || d.points;
+          if (body.note !== undefined) d.note = String(body.note || '').trim().slice(0, 300);
+        } else {
+          if (body.violationId !== undefined) {
+            const v = db.violations.find((x) => x.id === body.violationId);
+            if (!v) return send(res, 400, { error: 'Lỗi không hợp lệ' });
+            d.violationId = v.id;
+            if (v.source !== 'BOTH') d.source = v.source;
+          }
+          if (body.source !== undefined && ['TNXK', 'SDB'].includes(body.source)) d.source = body.source;
+          if (body.students !== undefined) {
+            d.students = (Array.isArray(body.students) ? body.students : []).map((s) => String(s || '').trim()).filter(Boolean);
+          }
+          if (body.qty !== undefined) d.qty = Math.max(1, Math.round(Number(body.qty)) || 1);
+          if (body.manualPoints !== undefined) d.manualPoints = body.manualPoints === '' || body.manualPoints == null ? null : Number(body.manualPoints);
+          if (body.note !== undefined) d.note = String(body.note || '').trim().slice(0, 300);
+          const v = db.violations.find((x) => x.id === d.violationId);
+          if (v && v.per === 'student' && d.students.length) d.qty = d.students.length;
+        }
+        if (body.unsure !== undefined) d.unsure = Boolean(body.unsure);
+        await saveDB(db);
+        return send(res, 200, { ok: true, draft: draftView(db, d) });
+      }
+
       if (p === '/api/class-detail' && req.method === 'GET') {
         // Chi tiết theo lớp trong trang quản trị: chỉ admin. GVCN dùng
         // trang tra cứu công khai /tra-cuu.
