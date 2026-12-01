@@ -508,6 +508,35 @@ function cumulativeFor(db, uptoWeek) {
   rows.sort((a, b) => a.rank - b.rank || a.lop.localeCompare(b.lop));
   return { weeks, rows };
 }
+// Học sinh vi phạm nhiều lần, tính đến hết tuần uptoWeek: gộp theo lớp +
+// tên như TNXK đã nhập trong các phiếu tính theo học sinh. Anh Sinh dùng
+// danh sách này để nhắc GVCN khi xếp hạnh kiểm (01/12/2026). Điểm của mỗi
+// em = điểm của phiếu chia cho số học sinh trong phiếu đó.
+function frequentViolators(db, uptoWeek, minCount) {
+  const upto = Number(uptoWeek) || 0;
+  const min = Math.max(1, Number(minCount) || 1);
+  const gvcnOf = new Map(weekClasses(db, upto).map((c) => [c.lop, c.gvcn]));
+  const byKey = new Map();
+  for (const e of db.entries) {
+    if (Number(e.week) > upto) continue;
+    const students = (Array.isArray(e.students) ? e.students : []).map((s) => String(s || '').trim()).filter(Boolean);
+    if (!students.length) continue;
+    const pts = core.entryPoints(e, db.violations);
+    const perStudent = pts == null ? 0 : pts / students.length;
+    for (const name of students) {
+      const key = `${e.lop}|${name.toLowerCase().replace(/\s+/g, ' ')}`;
+      const cur = byKey.get(key) || { lop: e.lop, gvcn: gvcnOf.get(e.lop) || '', name, count: 0, points: 0, weeks: new Set() };
+      cur.count += 1;
+      cur.points += perStudent;
+      cur.weeks.add(Number(e.week));
+      byKey.set(key, cur);
+    }
+  }
+  return [...byKey.values()]
+    .filter((r) => r.count >= min)
+    .map((r) => ({ lop: r.lop, gvcn: r.gvcn, name: r.name, count: r.count, points: Math.round(r.points * 10) / 10, weeks: [...r.weeks].sort((a, b) => a - b) }))
+    .sort((a, b) => b.count - a.count || a.points - b.points || a.lop.localeCompare(b.lop) || a.name.localeCompare(b.name, 'vi'));
+}
 function entryView(db, e) {
   const v = db.violations.find((x) => x.id === e.violationId);
   return {
@@ -581,6 +610,23 @@ async function exportCumulative(db, upto) {
   head.eachCell((c) => { c.font = { name: 'Times New Roman', bold: true }; });
   for (const r of rows) {
     const row = ws.addRow([r.lop, r.gvcn, ...wks.map((w) => (r.weekly && r.weekly[w] !== undefined ? r.weekly[w] : null)), r.total, r.rank]);
+    row.eachCell((c) => { c.font = { name: 'Times New Roman', size: 12 }; });
+  }
+  return wb.xlsx.writeBuffer();
+}
+
+async function exportViolators(db, upto, min) {
+  const ExcelJS = require('exceljs');
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('HS VI PHAM NHIEU LAN');
+  ws.columns = [{ width: 10 }, { width: 30 }, { width: 26 }, { width: 15 }, { width: 15 }, { width: 24 }];
+  const title = ws.addRow([`HỌC SINH VI PHẠM TỪ ${min} LẦN TRỞ LÊN — ĐẾN HẾT TUẦN ${upto}`]);
+  title.font = { name: 'Times New Roman', size: 13, bold: true };
+  ws.mergeCells('A1:F1');
+  const head = ws.addRow(['Lớp', 'GVCN', 'Học sinh', 'Số lần vi phạm', 'Tổng điểm trừ', 'Các tuần vi phạm']);
+  head.eachCell((c) => { c.font = { name: 'Times New Roman', bold: true }; });
+  for (const r of frequentViolators(db, upto, min)) {
+    const row = ws.addRow([r.lop, r.gvcn, r.name, r.count, r.points, r.weeks.join(', ')]);
     row.eachCell((c) => { c.font = { name: 'Times New Roman', size: 12 }; });
   }
   return wb.xlsx.writeBuffer();
@@ -786,6 +832,12 @@ const handler = async (req, res) => {
         const { weeks, rows } = cumulativeFor(db, upto);
         return send(res, 200, { upto, weeks: all, rows });
       }
+      if (p === '/api/frequent-violators' && req.method === 'GET') {
+        if (!isAdmin) return send(res, 403, { error: 'Chỉ quản trị xem được danh sách học sinh vi phạm thường xuyên' });
+        const upto = Number(url.searchParams.get('upto')) || weeksWithData(db).at(-1) || 0;
+        const min = Math.max(1, Number(url.searchParams.get('min')) || 3);
+        return send(res, 200, { upto, min, rows: frequentViolators(db, upto, min) });
+      }
 
       // ----- Điểm cộng phong trào: nhập ngay trong form Nhập lỗi, TNXK
       // nhập cho lớp thuộc khối mình (tuần chưa khóa), admin nhập tự do. -----
@@ -861,6 +913,18 @@ const handler = async (req, res) => {
         res.writeHead(200, {
           'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
           'Content-Disposition': `attachment; filename="TONG_DIEM_DEN_TUAN_${week}.xlsx"`,
+          'Content-Length': buf.length,
+        });
+        return res.end(buf);
+      }
+      if (p === '/api/export-violators' && req.method === 'GET') {
+        if (!isAdmin) return send(res, 403, { error: 'Chỉ quản trị xuất được Excel' });
+        const week = Number(url.searchParams.get('week')) || weeksWithData(db).at(-1) || 0;
+        const min = Math.max(1, Number(url.searchParams.get('min')) || 3);
+        const buf = await exportViolators(db, week, min);
+        res.writeHead(200, {
+          'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          'Content-Disposition': `attachment; filename="HS_VI_PHAM_NHIEU_LAN_DEN_TUAN_${week}.xlsx"`,
           'Content-Length': buf.length,
         });
         return res.end(buf);
