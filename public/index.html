@@ -89,8 +89,10 @@
           <label>Số điểm cộng (số dương, vd 5)</label>
           <input type="number" id="bonusPoints" min="1" step="1" placeholder="5">
         </div>
-        <label>Ghi chú</label>
-        <input type="text" id="noteInput" placeholder="Ghi chú thêm (không bắt buộc, trừ lỗi phát sinh khác)">
+        <div id="noteRow" hidden>
+          <label>Ghi chú</label>
+          <input type="text" id="noteInput" placeholder="Ghi chú thêm (không bắt buộc, trừ lỗi phát sinh khác)">
+        </div>
         <p class="score-line">Điểm lỗi: <strong id="pointsPreview">0</strong></p>
         <p class="err" id="entryErr"></p>
       </div>
