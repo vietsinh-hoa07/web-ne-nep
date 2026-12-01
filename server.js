@@ -637,6 +637,7 @@ function entryView(db, e) {
 // tra như nhập tay (khối phụ trách, quyền theo nguồn, tuần đã khóa).
 function draftView(db, d) {
   if (d.kind === 'bonus') return { ...d, violationName: 'Điểm cộng phong trào', per: null, pointsView: d.points };
+  if (d.kind === 'attendance') return { ...d, violationName: 'Vắng chào cờ', per: null, pointsView: null };
   const v = db.violations.find((x) => x.id === d.violationId);
   return {
     ...d,
@@ -675,6 +676,18 @@ function sanitizeAiItems(db, me, week, items) {
       id: newId(), week: Number(week), lop,
       createdBy: me.id, createdByName: me.displayName || me.username, createdAt: now,
     };
+    if (it.attendance) {
+      const p = Math.round(Number(it.p));
+      const kp = Math.round(Number(it.kp));
+      if (!Number.isFinite(p) || !Number.isFinite(kp) || p < 0 || kp < 0 || p > 70 || kp > 70) { skipped.push({ lop, reason: 'dòng vắng chào cờ nhưng AI không đọc được số vắng' }); continue; }
+      drafts.push({
+        ...base, kind: 'attendance', p, kp,
+        violationId: null, source: null, students: [], qty: 1, manualPoints: null, points: null,
+        note: String(it.note || '').trim().slice(0, 300),
+        unsure: Boolean(it.unsure), aiReason: String(it.reason || '').slice(0, 200),
+      });
+      continue;
+    }
     if (it.bonus) {
       const points = Math.round(Number(it.points));
       if (!Number.isFinite(points) || points <= 0) { skipped.push({ lop, reason: 'dòng cộng điểm nhưng AI không đọc được số điểm' }); continue; }
@@ -723,6 +736,12 @@ function draftToOfficial(db, me, d) {
   const isAdmin = me.role === 'admin';
   if (!isAdmin && weekLocked(db, d.week)) return { error: `Tuần ${d.week} đã khóa` };
   if (!isAdmin && !canAccessClass(me, d.lop)) return { error: `Lớp ${d.lop} không thuộc khối bạn phụ trách` };
+  if (d.kind === 'attendance') {
+    const p = Number(d.p);
+    const kp = Number(d.kp);
+    if (!Number.isInteger(p) || !Number.isInteger(kp) || p < 0 || kp < 0 || p > 70 || kp > 70) return { error: 'Số vắng chào cờ không hợp lệ' };
+    return { attendance: { week: d.week, lop: d.lop, p, kp } };
+  }
   if (d.kind === 'bonus') {
     const points = Number(d.points);
     const reason = String(d.note || '').trim();
@@ -1138,6 +1157,10 @@ const handler = async (req, res) => {
           const conv = draftToOfficial(db, me, d);
           if (conv.error) { failed.push({ id, error: conv.error }); continue; }
           if (conv.bonus) db.bonus.push(conv.bonus);
+          if (conv.attendance) {
+            db.attendance = db.attendance || {};
+            db.attendance[`${conv.attendance.week}|${conv.attendance.lop}`] = { p: conv.attendance.p, kp: conv.attendance.kp, by: me.id, at: new Date().toISOString() };
+          }
           if (conv.entryInput) {
             ensureWeekSnapshot(db, d.week);
             newEntries.push({
@@ -1175,6 +1198,12 @@ const handler = async (req, res) => {
             await saveDB(db);
             return send(res, 200, { ok: true, bonus: conv.bonus });
           }
+          if (conv.attendance) {
+            db.attendance = db.attendance || {};
+            db.attendance[`${conv.attendance.week}|${conv.attendance.lop}`] = { p: conv.attendance.p, kp: conv.attendance.kp, by: me.id, at: new Date().toISOString() };
+            await saveDB(db);
+            return send(res, 200, { ok: true, attendance: conv.attendance });
+          }
           ensureWeekSnapshot(db, d.week);
           const entry = {
             ...conv.entryInput, id: newId(),
@@ -1196,6 +1225,10 @@ const handler = async (req, res) => {
         }
         if (d.kind === 'bonus') {
           if (body.points !== undefined) d.points = Math.round(Number(body.points)) || d.points;
+          if (body.note !== undefined) d.note = String(body.note || '').trim().slice(0, 300);
+        } else if (d.kind === 'attendance') {
+          if (body.p !== undefined) d.p = Math.max(0, Math.min(70, Math.round(Number(body.p)) || 0));
+          if (body.kp !== undefined) d.kp = Math.max(0, Math.min(70, Math.round(Number(body.kp)) || 0));
           if (body.note !== undefined) d.note = String(body.note || '').trim().slice(0, 300);
         } else {
           if (body.violationId !== undefined) {
