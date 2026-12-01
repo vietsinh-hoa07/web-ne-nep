@@ -8,7 +8,7 @@ async function loadWeeks() {
   const res = await fetch('/api/public/weeks');
   const data = await res.json();
   weeksData = data.weeks || [];
-  $('weekSelect').innerHTML = weeksData.map((w) => `<option value="${w.week}">Tuần ${w.week}${w.locked ? ' (đã chốt)' : ''}</option>`).join('');
+  $('weekSelect').innerHTML = weeksData.map((w) => `<option value="${w.week}">Tuần ${w.week}${w.locked ? ' (đã khoá)' : ''}</option>`).join('');
   if (weeksData.length) {
     $('weekSelect').value = weeksData[weeksData.length - 1].week;
     fillClasses();
@@ -78,7 +78,7 @@ async function loadSchool() {
       $('schoolErr').textContent = 'Chưa có dữ liệu tuần nào.';
       return;
     }
-    $('schoolTitle').textContent = `Kết quả toàn trường — Tuần ${data.week}${data.locked ? ' (đã chốt)' : ''}`;
+    $('schoolTitle').textContent = `Kết quả toàn trường — Tuần ${data.week}${data.locked ? ' (đã khoá)' : ''}`;
     $('schoolTable').innerHTML = '<tr><th>Lớp</th><th>Điểm trừ</th><th>Vị thứ</th></tr>' +
       data.rows.map((r) => `<tr class="${r.rank <= 3 ? 'top3' : ''}"><td><strong>${esc(r.lop)}</strong></td><td>${r.total}</td><td>${r.rank}</td></tr>`).join('');
   } catch { $('schoolErr').textContent = 'Không tải được kết quả toàn trường.'; }
