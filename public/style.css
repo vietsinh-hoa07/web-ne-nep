@@ -66,6 +66,12 @@ th, td { border-bottom: 1px solid #e2e8f0; padding: 7px; text-align: left; verti
 .entry-row .meta { color: #64748b; font-size: .85rem; }
 .warn { background: #fef9c3; border: 1px solid #fde047; border-radius: 8px; padding: 8px 10px; margin: 6px 0; font-size: .9rem; }
 tr.top3 td { background: #f0f9ff; }
+/* Tab Tổng điểm: ghim cột Lớp + GVCN bên trái khi cuộn ngang xem từng tuần */
+#cumTable th.sticky1, #cumTable td.sticky1 { position: sticky; left: 0; z-index: 2; background: #fff; min-width: 58px; }
+#cumTable th.sticky2, #cumTable td.sticky2 { position: sticky; left: 58px; z-index: 2; background: #fff; box-shadow: 2px 0 3px -1px #cbd5e1; }
+#cumTable tr.top3 td.sticky1, #cumTable tr.top3 td.sticky2 { background: #f0f9ff; }
+#cumTable th, #cumTable td { white-space: nowrap; }
+#cumTable th.sticky2, #cumTable td.sticky2 { white-space: normal; min-width: 120px; }
 /* Bảng điểm trừ dạng thẻ từng lỗi — đọc/sửa được trên điện thoại */
 .viol-item { border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; margin: 10px 0; }
 .viol-item label { margin-top: 6px; font-size: .92rem; }
