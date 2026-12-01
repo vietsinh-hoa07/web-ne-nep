@@ -322,10 +322,9 @@ async function loadCumulative() {
     sel.innerHTML = (data.weeks || []).map((w) => `<option value="${w}">Tuần ${w}</option>`).join('');
     sel.value = current && (data.weeks || []).includes(Number(current)) ? current : data.upto;
     $('cumMeta').textContent = `Tổng điểm từ đầu năm học đến hết tuần ${data.upto} · ${data.rows.length} lớp`;
-    $('cumTable').innerHTML = `<tr><th>Lớp</th><th>GVCN</th><th>TNXK</th><th>SĐB</th><th>Điểm cộng</th><th>Tổng điểm trừ</th><th>Vị thứ toàn trường</th></tr>` +
+    $('cumTable').innerHTML = `<tr><th>Lớp</th><th>GVCN</th><th>Tổng điểm trừ</th><th>Vị thứ toàn trường</th></tr>` +
       data.rows.map((r) => `<tr class="${r.rank <= 3 ? 'top3' : ''}">
         <td><strong>${esc(r.lop)}</strong></td><td>${esc(r.gvcn || '')}</td>
-        <td>${r.tnxkPoints}</td><td>${r.sdbPoints}</td><td>${r.bonusPoints || 0}</td>
         <td><strong>${r.total}</strong></td><td>${r.rank}</td></tr>`).join('');
   } catch (e) { $('cumMeta').textContent = e.message; }
 }
@@ -537,6 +536,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('btnSaveAtt').addEventListener('click', saveAttendance);
   $('btnReloadSummary').addEventListener('click', loadSummary);
   $('btnReloadCum').addEventListener('click', loadCumulative);
+  $('btnExportCum').addEventListener('click', () => {
+    const upto = $('cumWeekSelect').value || '';
+    window.location.href = `/api/export-cumulative?week=${encodeURIComponent(upto)}`;
+  });
   $('cumWeekSelect').addEventListener('change', loadCumulative);
   $('bonusPoints').addEventListener('input', updatePointsPreview);
   $('btnImport').addEventListener('click', importExcel);
