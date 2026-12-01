@@ -578,7 +578,7 @@ async function addClass() {
 function buildViolationsTab() {
   const srcLabel = { BOTH: 'TNXK + SĐB', TNXK: 'TNXK', SDB: 'SĐB' };
   const perLabel = { student: 'theo học sinh', lan: 'theo lần/lớp', tiet: 'theo tiết', gio: 'theo giờ', count: 'theo số đếm' };
-  $('violTable').innerHTML = state.violations.map((v, i) => `
+  $('violAdminList').innerHTML = state.violations.map((v, i) => `
     <div class="viol-item">
       <div class="viol-head">
         <span class="badge">Mục ${v.muc}</span>
