@@ -623,6 +623,7 @@ async function loadUsers() {
 }
 async function createUser() {
   $('userErr').textContent = '';
+  $('userOk').textContent = '';
   try {
     const khoi = [...document.querySelectorAll('.uKhoi:checked')].map((i) => i.value);
     const nguon = [...document.querySelectorAll('.uNguon:checked')].map((i) => i.value);
@@ -630,7 +631,10 @@ async function createUser() {
       method: 'POST',
       body: { displayName: $('uName').value, password: $('uPass').value, username: $('uUser').value, khoi, nguon },
     });
-    alert(`Đã tạo: ${data.user.username}`);
+    $('uName').value = '';
+    $('uPass').value = '';
+    $('uUser').value = '';
+    $('userOk').textContent = `✅ Đã tạo tài khoản — tên đăng nhập: ${data.user.username}. Hãy đăng nhập thử bằng đúng tên này trước khi phát cho HS. (Form đã xoá trắng sẵn cho lần tạo tiếp theo.)`;
     loadUsers();
   } catch (e) { $('userErr').textContent = e.message; }
 }
@@ -642,6 +646,7 @@ async function bulkUsers() {
     <p class="ok">Đã tạo ${data.created.length} tài khoản. Chép lại danh sách này để phát cho các bạn (mật khẩu chỉ hiện lần này):</p>
     <pre class="detail">${data.created.map((c) => `${c.displayName} (khối ${(c.khoi || []).join(', ') || 'chưa gán'}; nguồn ${(c.nguon || []).join(', ')}) — đăng nhập: ${c.username} / mật khẩu: ${c.password}`).join('\n')}</pre>
     ${data.skipped.length ? `<p class="err">Bỏ qua ${data.skipped.length} dòng không hợp lệ: ${esc(data.skipped.join('; '))}</p>` : ''}`;
+  $('bulkText').value = '';
   loadUsers();
 }
 
