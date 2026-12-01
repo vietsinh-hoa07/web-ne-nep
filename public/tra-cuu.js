@@ -8,7 +8,7 @@ async function loadWeeks() {
   const res = await fetch('/api/public/weeks');
   const data = await res.json();
   weeksData = data.weeks || [];
-  $('weekSelect').innerHTML = weeksData.map((w) => `<option value="${w.week}">Tuần ${w.week}${w.locked ? ' (đã khoá)' : ''}</option>`).join('');
+  $('weekSelect').innerHTML = weeksData.map((w, i) => `<option value="${w.week}">Tuần ${w.week}${w.locked ? ' (đã khoá)' : ''}${i === weeksData.length - 1 ? ' — tuần mới nhất' : ''}</option>`).join('');
   if (weeksData.length) {
     $('weekSelect').value = weeksData[weeksData.length - 1].week;
     fillClasses();
@@ -30,7 +30,8 @@ async function lookup() {
   const r = data.row;
   const sdbTotal = r.sdbPoints + (r.hasMuc8 ? (r.muc8Points ?? 0) : 0);
   $('resultCard').hidden = false;
-  $('resultTitle').textContent = `Lớp ${r.lop} — Tuần ${data.week}`;
+  const isNewest = weeksData.length && Number(data.week) === weeksData[weeksData.length - 1].week;
+  $('resultTitle').innerHTML = `Lớp ${esc(r.lop)} — <strong>Tuần ${data.week}</strong>${isNewest ? ' (tuần mới nhất)' : ''}`;
   $('resultSummary').innerHTML =
     `GVCN: <strong>${esc(data.gvcn || '')}</strong><br>` +
     `Điểm TNXK: <strong>${r.tnxkPoints}</strong> · Điểm SĐB: <strong>${sdbTotal}</strong>${r.bonusPoints ? ` · Điểm cộng: <strong>+${r.bonusPoints}</strong>` : ''} · ` +
@@ -78,7 +79,7 @@ async function loadSchool() {
       $('schoolErr').textContent = 'Chưa có tuần nào đã khoá.';
       return;
     }
-    $('schoolTitle').textContent = `Kết quả toàn trường — Tuần ${data.week}${data.locked ? ' (đã khoá)' : ''}`;
+    $('schoolTitle').textContent = `Kết quả toàn trường — Tuần ${data.week}${data.locked ? ' (đã khoá)' : ''} — tuần mới nhất`;
     $('schoolTable').innerHTML = '<tr><th>Lớp</th><th>Điểm trừ</th><th>Vị thứ</th></tr>' +
       data.rows.map((r) => `<tr class="${r.rank <= 3 ? 'top3' : ''}"><td><strong>${esc(r.lop)}</strong></td><td>${r.total}</td><td>${r.rank}</td></tr>`).join('');
   } catch { $('schoolErr').textContent = 'Không tải được kết quả toàn trường.'; }
