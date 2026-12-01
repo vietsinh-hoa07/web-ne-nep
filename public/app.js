@@ -7,6 +7,7 @@ const state = {
   currentNamHoc: '', week: Number(localStorage.getItem('neNepWeek')) || 12,
   source: 'TNXK', lop: null, violationId: null, editingId: null,
   classYearFilter: '',
+  drafts: [], zaloImages: [],
 };
 
 async function api(path, opts = {}) {
@@ -49,7 +50,7 @@ async function boot() {
   $('weekInput').value = state.week;
   buildTabs(); buildClassGrid(); buildViolations(); buildDetailClassSelect();
   if (state.me.role === 'admin') { buildUsersTab(); buildClassesTab(); buildViolationsTab(); }
-  loadMyEntries(); updateAttPreview();
+  loadMyEntries(); updateAttPreview(); loadDrafts();
   showTab(state.me.role === 'admin' ? 'summary' : 'entry');
   if (state.me.role === 'admin') loadSummary();
 }
@@ -331,6 +332,134 @@ async function loadAttendanceForClass() {
     $('attKp').value = saved ? (saved.kp || 0) : 0;
   } catch { /* không nạp được thì giữ nguyên số đang hiện */ }
   updateAttPreview();
+}
+
+// ---------- Nhập từ Zalo: AI tách -> HÀNG CHỜ DUYỆT ----------
+// Dán tin nhắn và/hoặc ảnh lúc nào cũng được; AI tách vào hàng chờ (chưa
+// tính điểm). Duyệt ngay hoặc để cuối tuần duyệt một lượt đều được — chỉ
+// dòng đã duyệt mới thành phiếu/điểm cộng chính thức.
+async function loadDrafts() {
+  if (!state.me) return;
+  try {
+    const data = await api(`/api/drafts?week=${week()}`);
+    state.drafts = data.drafts || [];
+    renderDrafts();
+  } catch { /* hàng chờ không tải được thì bỏ qua, không chặn việc nhập tay */ }
+}
+function renderDrafts() {
+  const wrap = $('draftList');
+  if (!wrap) return;
+  $('draftMeta').textContent = `— Tuần ${week()} · ${state.drafts.length} dòng đang chờ`;
+  $('btnApproveSure').disabled = !state.drafts.some((d) => !d.unsure);
+  if (!state.drafts.length) { wrap.innerHTML = '<p class="muted">Chưa có dòng nào đang chờ duyệt.</p>'; return; }
+  const classOpts = (sel) => state.classes.map((c) => `<option value="${esc(c.lop)}" ${c.lop === sel ? 'selected' : ''}>${esc(c.lop)}</option>`).join('');
+  const violOpts = (sel) => state.violations.map((v) => `<option value="${v.id}" ${v.id === sel ? 'selected' : ''}>${esc(v.name)} (${v.points == null ? 'đặc biệt' : v.points})</option>`).join('');
+  wrap.innerHTML = state.drafts.map((d) => {
+    const v = state.violations.find((x) => x.id === d.violationId);
+    const warn = d.unsure ? `<div class="warn">⚠ Cần xem lại${d.aiReason ? `: ${esc(d.aiReason)}` : ''}</div>` : '';
+    const by = d.createdByName ? `<span class="muted">· dán bởi ${esc(d.createdByName)}</span>` : '';
+    const actions = `<div class="flex">
+        <button class="btn small primary" data-approve="${d.id}">✓ Duyệt</button>
+        <button class="btn small" data-save-draft="${d.id}">Lưu sửa</button>
+        <button class="btn small danger" data-del-draft="${d.id}">Xoá</button>
+      </div>`;
+    if (d.kind === 'bonus') {
+      return `<div class="entry-row" data-did="${d.id}">
+        <div><strong>Điểm cộng phong trào</strong> <span class="badge">+${d.points || 0} điểm</span> ${by}</div>
+        ${warn}
+        <div class="flex">
+          <label>Lớp <select data-f="lop">${classOpts(d.lop)}</select></label>
+          <label>Điểm cộng <input type="number" data-f="points" value="${d.points || ''}" style="width:90px"></label>
+        </div>
+        <label>Lý do <input type="text" data-f="note" value="${esc(d.note || '')}"></label>
+        ${actions}
+      </div>`;
+    }
+    const srcSel = v && v.source === 'BOTH'
+      ? `<label>Nguồn <select data-f="source"><option value="TNXK" ${d.source !== 'SDB' ? 'selected' : ''}>TNXK</option><option value="SDB" ${d.source === 'SDB' ? 'selected' : ''}>SĐB</option></select></label>` : '';
+    return `<div class="entry-row" data-did="${d.id}">
+      <div><strong>${esc(d.violationName)}</strong> <span class="badge">${d.pointsView == null ? 'chờ chốt' : d.pointsView + ' điểm'}</span> ${by}</div>
+      ${warn}
+      <div class="flex">
+        <label>Lớp <select data-f="lop">${classOpts(d.lop)}</select></label>
+        <label>Lỗi <select data-f="violationId">${violOpts(d.violationId)}</select></label>
+        ${srcSel}
+      </div>
+      ${v && v.per === 'student'
+        ? `<label>Tên học sinh (cách nhau bằng dấu phẩy) <input type="text" data-f="students" value="${esc((d.students || []).join(', '))}"></label>`
+        : `<label>Số lượng <input type="number" data-f="qty" value="${d.qty || 1}" min="1" style="width:90px"></label>`}
+      ${v && v.manual ? `<label>Điểm trừ tự nhập (số âm) <input type="number" data-f="manualPoints" value="${d.manualPoints ?? ''}" style="width:100px"></label>` : ''}
+      <label>Ghi chú <input type="text" data-f="note" value="${esc(d.note || '')}"></label>
+      ${actions}
+    </div>`;
+  }).join('');
+}
+async function downscaleImage(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = reject; i.src = url; });
+    const scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(img.naturalWidth * scale);
+    canvas.height = Math.round(img.naturalHeight * scale);
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', 0.85);
+  } finally { URL.revokeObjectURL(url); }
+}
+async function parseZalo() {
+  $('zaloErr').textContent = ''; $('zaloOk').textContent = '';
+  const btn = $('btnZaloParse');
+  btn.disabled = true; btn.textContent = '🤖 Đang tách…';
+  try {
+    const data = await api('/api/ai/parse', { method: 'POST', body: { week: week(), text: $('zaloText').value, images: state.zaloImages } });
+    $('zaloText').value = ''; state.zaloImages = []; $('zaloImages').value = ''; $('zaloImgInfo').textContent = '';
+    const ignTxt = data.ignored ? ` Bỏ qua ${data.ignored} dòng không phải lỗi (trò chuyện / vắng chào cờ).` : '';
+    const skipTxt = (data.skipped && data.skipped.length)
+      ? ` Không đưa vào hàng chờ ${data.skipped.length} dòng (${data.skipped.map((s) => `${s.lop}: ${s.reason}`).join('; ')}).` : '';
+    $('zaloOk').textContent = `Đã tách ${data.created.length} dòng vào hàng chờ duyệt bên dưới.${ignTxt}${skipTxt}`;
+    await loadDrafts();
+  } catch (e) { $('zaloErr').textContent = e.message; }
+  finally { btn.disabled = false; btn.textContent = '🤖 AI tách lỗi'; }
+}
+function collectDraftPatch(id) {
+  const row = document.querySelector(`[data-did="${id}"]`);
+  const get = (f) => row.querySelector(`[data-f="${f}"]`);
+  const d = state.drafts.find((x) => x.id === id);
+  if (d.kind === 'bonus') return { lop: get('lop').value, points: Number(get('points').value), note: get('note').value, unsure: false };
+  const patch = { lop: get('lop').value, violationId: get('violationId').value, note: get('note').value, unsure: false };
+  const src = get('source'); if (src) patch.source = src.value;
+  const st = get('students'); if (st) patch.students = st.value.split(',').map((s) => s.trim()).filter(Boolean);
+  const q = get('qty'); if (q) patch.qty = Number(q.value);
+  const mp = get('manualPoints'); if (mp) patch.manualPoints = mp.value === '' ? null : Number(mp.value);
+  return patch;
+}
+async function saveDraft(id) {
+  try { await api(`/api/drafts/${id}`, { method: 'PATCH', body: collectDraftPatch(id) }); await loadDrafts(); }
+  catch (e) { alert(e.message); }
+}
+async function approveDraft(id) {
+  try { await api(`/api/drafts/${id}`, { method: 'PATCH', body: collectDraftPatch(id) }); }
+  catch (e) { alert('Chưa lưu được phần sửa: ' + e.message); return; }
+  try {
+    await api(`/api/drafts/${id}/approve`, { method: 'POST' });
+    await loadDrafts(); loadMyEntries();
+  } catch (e) { alert(e.message); await loadDrafts(); }
+}
+async function deleteDraft(id) {
+  if (!confirm('Xoá dòng chờ này?')) return;
+  try { await api(`/api/drafts/${id}`, { method: 'DELETE' }); await loadDrafts(); }
+  catch (e) { alert(e.message); }
+}
+async function approveSure() {
+  const ids = state.drafts.filter((d) => !d.unsure).map((d) => d.id);
+  if (!ids.length) return;
+  try {
+    const r = await api('/api/drafts/approve-bulk', { method: 'POST', body: { ids } });
+    await loadDrafts(); loadMyEntries();
+    if (r.failed && r.failed.length) {
+      alert(`Đã duyệt ${r.approved.length} dòng. Còn ${r.failed.length} dòng chưa duyệt được:\n` + r.failed.map((f) => '- ' + f.error).join('\n'));
+    }
+  } catch (e) { alert(e.message); }
 }
 
 // ---------- Tổng hợp (admin) ----------
@@ -619,7 +748,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('weekInput').addEventListener('change', () => {
     state.week = Number($('weekInput').value) || state.week;
     localStorage.setItem('neNepWeek', state.week);
-    loadMyEntries(); loadAttendanceForClass();
+    loadMyEntries(); loadAttendanceForClass(); loadDrafts();
     if (state.me && state.me.role === 'admin') loadSummary();
   });
   $('qtyMinus').addEventListener('click', () => { $('qtyInput').value = Math.max(1, (Number($('qtyInput').value) || 1) - 1); syncStudentInputs(); updatePointsPreview(); });
@@ -673,7 +802,27 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('btnClassDetail').addEventListener('click', loadClassDetail);
   $('btnExport').addEventListener('click', () => { location.href = `/api/export?week=${week()}`; });
   $('btnExportShort').addEventListener('click', () => { location.href = `/api/export-short?week=${week()}`; });
-  $('btnLockWeek').addEventListener('click', async () => { await api(`/api/admin/weeks/${week()}/lock`, { method: 'POST' }); loadSummary(); });
+  $('btnLockWeek').addEventListener('click', async () => {
+    try {
+      const d = await api(`/api/drafts?week=${week()}`);
+      if (d.drafts.length && !confirm(`Tuần ${week()} còn ${d.drafts.length} dòng trong hàng chờ Zalo CHƯA DUYỆT. Khoá tuần xong, TNXK sẽ không duyệt thêm được vào tuần này nữa. Vẫn khoá?`)) return;
+    } catch { /* không kiểm tra được hàng chờ thì vẫn cho khoá như cũ */ }
+    await api(`/api/admin/weeks/${week()}/lock`, { method: 'POST' });
+    loadSummary();
+  });
+  $('btnZaloParse').addEventListener('click', parseZalo);
+  $('btnApproveSure').addEventListener('click', approveSure);
+  $('zaloImages').addEventListener('change', async (ev) => {
+    const files = [...ev.target.files].slice(0, 6);
+    state.zaloImages = [];
+    for (const f of files) { try { state.zaloImages.push(await downscaleImage(f)); } catch { /* bỏ qua ảnh không đọc được */ } }
+    $('zaloImgInfo').textContent = state.zaloImages.length ? `Đã chọn ${state.zaloImages.length} ảnh` : '';
+  });
+  $('draftList').addEventListener('click', (e) => {
+    const ap = e.target.closest('[data-approve]'); if (ap) return approveDraft(ap.dataset.approve);
+    const sv = e.target.closest('[data-save-draft]'); if (sv) return saveDraft(sv.dataset.saveDraft);
+    const del = e.target.closest('[data-del-draft]'); if (del) return deleteDraft(del.dataset.delDraft);
+  });
   $('btnUnlockWeek').addEventListener('click', async () => { await api(`/api/admin/weeks/${week()}/unlock`, { method: 'POST' }); loadSummary(); });
   $('btnCreateUser').addEventListener('click', createUser);
   $('btnBulk').addEventListener('click', bulkUsers);
