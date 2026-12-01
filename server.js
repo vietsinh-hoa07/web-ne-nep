@@ -657,6 +657,19 @@ const handler = async (req, res) => {
           .map((b) => ({ points: b.points, reason: b.reason }));
         return send(res, 200, { week, gvcn: cls.gvcn, row, entries, cumulative, bonus });
       }
+      if (p === '/api/public/school-week' && req.method === 'GET') {
+        // Kết quả TOÀN TRƯỜNG của tuần mới nhất có phiếu — cho GVCN đối chiếu
+        // giữa các lớp (anh Sinh chốt 01/12/2026). Chỉ trả lớp + tổng điểm
+        // trừ + vị thứ, không kèm chi tiết phiếu hay người nhập.
+        const weeksWithEntries = [...new Set(db.entries.map((e) => Number(e.week)))]
+          .filter((w) => Number.isInteger(w) && w > 0).sort((a, b) => a - b);
+        const week = weeksWithEntries.at(-1) || 0;
+        if (!week) return send(res, 200, { week: 0, locked: false, rows: [] });
+        const { rows } = summaryFor(db, week);
+        const out = rows.map((r) => ({ lop: r.lop, total: r.total, rank: r.rank }))
+          .sort((a, b) => a.rank - b.rank || a.lop.localeCompare(b.lop));
+        return send(res, 200, { week, locked: weekLocked(db, week), rows: out });
+      }
 
       const me = await currentUser(req, db);
       if (!me) return send(res, 401, { error: 'Chưa đăng nhập' });
