@@ -12,21 +12,34 @@
   <p>Trường THPT Cư M'gar — dành cho giáo viên chủ nhiệm xem chi tiết lớp mình</p>
 </header>
 <div class="wrap">
-  <div class="card">
-    <label>Chọn tuần</label>
-    <select id="weekSelect"></select>
-    <label>Chọn lớp</label>
-    <select id="classSelect"></select>
-    <button class="btn primary" id="btnLookup">Xem kết quả lớp</button>
-    <p class="err" id="lookupErr"></p>
+  <nav class="tabbar">
+    <button class="tabbtn active" data-tctab="lookup">Tra cứu lớp</button>
+    <button class="tabbtn" data-tctab="school">Kết quả toàn trường</button>
+  </nav>
+  <div id="tabLookup">
+    <div class="card">
+      <label>Chọn tuần</label>
+      <select id="weekSelect"></select>
+      <label>Chọn lớp</label>
+      <select id="classSelect"></select>
+      <button class="btn primary" id="btnLookup">Xem kết quả lớp</button>
+      <p class="err" id="lookupErr"></p>
+    </div>
+    <div class="card" id="resultCard" hidden>
+      <h3 id="resultTitle"></h3>
+      <p id="resultSummary"></p>
+      <h4>Chi tiết từng vi phạm</h4>
+      <div id="resultEntries"></div>
+    </div>
+    <p class="muted">Trang này chỉ hiện chi tiết của đúng lớp được chọn. Ban nề nếp / TNXK đăng nhập tại <a href="/">trang chính</a>.</p>
   </div>
-  <div class="card" id="resultCard" hidden>
-    <h3 id="resultTitle"></h3>
-    <p id="resultSummary"></p>
-    <h4>Chi tiết từng vi phạm</h4>
-    <div id="resultEntries"></div>
+  <div id="tabSchool" hidden>
+    <div class="card">
+      <h3 id="schoolTitle">Kết quả toàn trường</h3>
+      <div class="tablewrap"><table id="schoolTable"></table></div>
+      <p class="err" id="schoolErr"></p>
+    </div>
   </div>
-  <p class="muted">Trang này chỉ hiện chi tiết của đúng lớp được chọn. Ban nề nếp / TNXK đăng nhập tại <a href="/">trang chính</a>.</p>
 </div>
 <script src="/tra-cuu.js"></script>
 </body>
