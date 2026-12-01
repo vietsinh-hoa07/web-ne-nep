@@ -55,6 +55,15 @@
           <button class="btn small chip-src" data-src="TNXK">Nguồn TNXK</button>
           <button class="btn small chip-src" data-src="SDB">Nguồn SĐB (sổ đầu bài)</button>
         </div>
+        <div class="att-strip" id="attStrip">
+          <div class="att-line">
+            <span class="att-label">Vắng chào cờ:</span>
+            <label>P <input type="number" id="attP" class="attin" min="0" value="0"></label>
+            <label>KP <input type="number" id="attKp" class="attin" min="0" value="0"></label>
+            <span class="att-status" id="attStatus"></span>
+          </div>
+          <p class="att-preview" id="attPreview"></p>
+        </div>
         <div id="violationGroups"></div>
         <h3 class="sect" id="detailSection">3. Chi tiết phiếu</h3>
         <div class="flex" id="qtyRow">
@@ -92,16 +101,6 @@
             <button class="btn primary" id="btnSaveEntry">💾 Lưu phiếu</button>
           </span>
         </div>
-      </div>
-      <div class="card" id="attendanceCard">
-        <h3>Vắng chào cờ (cột D)</h3>
-        <p class="muted">Nhập cho lớp đang chọn ở trên. Sĩ số nền đã có sẵn; chỉ nhập số vắng.</p>
-        <div class="flex">
-          <label class="inline">Vắng có phép (p) <input type="number" id="attP" min="0" value="0" class="qtyin"></label>
-          <label class="inline">Vắng không phép (kp) <input type="number" id="attKp" min="0" value="0" class="qtyin"></label>
-          <button class="btn" id="btnSaveAtt">Lưu vắng chào cờ</button>
-        </div>
-        <p class="muted" id="attPreview"></p>
       </div>
       <div class="card">
         <h3 id="myEntriesTitle">Phiếu đã nhập</h3>
