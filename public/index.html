@@ -48,21 +48,6 @@
 
     <!-- Tab nhập phiếu -->
     <div class="tabpage" id="tab-entry">
-      <div class="card">
-        <h3>📋 Nhập lỗi từ tin nhắn hoặc ảnh — AI tách lỗi</h3>
-        <p class="muted">Dán tin nhắn từ nhóm Zalo TNXK và/hoặc đính kèm ảnh (ảnh chụp sổ ghi lỗi, ảnh chụp màn hình nhóm): AI tách thành từng lỗi đưa vào <strong>hàng chờ duyệt</strong> bên dưới (dòng vắng chào cờ cũng được tách riêng — duyệt xong sẽ ghi vào sĩ số của lớp, không tính điểm). Hàng chờ <strong>chưa tính điểm</strong> — duyệt dòng nào thì dòng đó mới thành lỗi chính thức. Dán lúc nào cũng được, duyệt ngay hoặc để cuối tuần duyệt một lượt cũng được.</p>
-        <textarea id="zaloText" rows="5" placeholder="Ví dụ:&#10;10A02 An, Bình đi trễ&#10;11A05 vệ sinh bẩn&#10;12A01 cộng 5 điểm vì trực nhật tốt"></textarea>
-        <div class="flex">
-          <label class="btn">🖼 Thêm ảnh<input type="file" id="zaloImages" accept="image/*" multiple hidden></label>
-          <span class="muted" id="zaloImgInfo"></span>
-          <button class="btn primary" id="btnZaloParse">🤖 AI tách lỗi</button>
-        </div>
-        <p class="err" id="zaloErr"></p>
-        <p class="ok" id="zaloOk"></p>
-        <h3>Hàng chờ duyệt <span class="muted" id="draftMeta"></span></h3>
-        <div class="flex"><button class="btn" id="btnApproveSure">✓ Duyệt tất cả dòng chắc chắn</button></div>
-        <div id="draftList"></div>
-      </div>
       <div class="card entrycard">
         <h3 class="sect-first">1. Chọn lớp <span class="muted" id="lopChosen"></span></h3>
         <div class="classgrid" id="classGrid"></div>
@@ -119,6 +104,21 @@
             <button class="btn primary" id="btnSaveEntry">💾 Lưu lỗi</button>
           </span>
         </div>
+      </div>
+      <div class="card">
+        <h3>📋 Nhập lỗi từ tin nhắn hoặc ảnh — AI tách lỗi</h3>
+        <p class="muted">Dán tin nhắn từ nhóm Zalo TNXK và/hoặc đính kèm ảnh (ảnh chụp sổ ghi lỗi, ảnh chụp màn hình nhóm): AI tách thành từng lỗi đưa vào <strong>hàng chờ duyệt</strong> bên dưới (dòng vắng chào cờ cũng được tách riêng — duyệt xong sẽ ghi vào sĩ số của lớp, không tính điểm). Hàng chờ <strong>chưa tính điểm</strong> — duyệt dòng nào thì dòng đó mới thành lỗi chính thức. Dán lúc nào cũng được, duyệt ngay hoặc để cuối tuần duyệt một lượt cũng được.</p>
+        <textarea id="zaloText" rows="5" placeholder="Ví dụ:&#10;10A02 An, Bình đi trễ&#10;11A05 vệ sinh bẩn&#10;12A01 cộng 5 điểm vì trực nhật tốt"></textarea>
+        <div class="flex">
+          <label class="btn">🖼 Thêm ảnh<input type="file" id="zaloImages" accept="image/*" multiple hidden></label>
+          <span class="muted" id="zaloImgInfo"></span>
+          <button class="btn primary" id="btnZaloParse">🤖 AI tách lỗi</button>
+        </div>
+        <p class="err" id="zaloErr"></p>
+        <p class="ok" id="zaloOk"></p>
+        <h3>Hàng chờ duyệt <span class="muted" id="draftMeta"></span></h3>
+        <div class="flex"><button class="btn" id="btnApproveSure">✓ Duyệt tất cả dòng chắc chắn</button></div>
+        <div id="draftList"></div>
       </div>
       <div class="card">
         <h3 id="myEntriesTitle">Lỗi đã nhập</h3>
