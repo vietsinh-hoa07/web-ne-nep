@@ -249,7 +249,7 @@ async function loadMyEntries() {
   try {
     const data = await api(`/api/entries?week=${week()}`);
     const bdata = await api(`/api/bonus?week=${week()}`).catch(() => ({ items: [] }));
-    $('myEntriesTitle').textContent = state.me.role === 'admin' ? `Tất cả phiếu tuần ${week()}` : `Phiếu của tôi — tuần ${week()}`;
+    $('myEntriesTitle').textContent = state.me.role === 'admin' ? `Tất cả lỗi tuần ${week()}` : `Lỗi của tôi — tuần ${week()}`;
     const bonusHtml = (bdata.items || []).map((b) => {
       const mine = state.me.role === 'admin' || b.createdBy === state.me.id;
       const when = b.createdAt ? new Date(b.createdAt).toLocaleString('vi-VN') : '';
@@ -261,14 +261,14 @@ async function loadMyEntries() {
     }).join('');
     $('myEntries').innerHTML = (data.entries.length || bonusHtml)
       ? data.entries.map((e) => entryRowHtml(e, state.me.role === 'admin' || e.createdBy === state.me.id)).join('') + bonusHtml
-      : '<p class="muted">Chưa có phiếu nào.</p>';
+      : '<p class="muted">Chưa có lỗi nào.</p>';
     document.querySelectorAll('[data-del-bonus]').forEach((b) => b.addEventListener('click', async () => {
       if (!confirm('Xóa điểm cộng này?')) return;
       try { await api(`/api/bonus/${encodeURIComponent(b.dataset.delBonus)}`, { method: 'DELETE' }); loadMyEntries(); }
       catch (e) { alert(e.message); }
     }));
     document.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
-      if (!confirm('Xóa phiếu này?')) return;
+      if (!confirm('Xóa lỗi này?')) return;
       await api(`/api/entries/${b.dataset.del}`, { method: 'DELETE' });
       loadMyEntries();
     }));
@@ -413,7 +413,7 @@ async function loadClassDetail() {
   const data = await api(`/api/class-detail?week=${week()}&lop=${encodeURIComponent(lop)}`);
   $('classDetail').innerHTML = `
     <p><strong>${esc(data.row.lop)}</strong> — GVCN: ${esc(data.row.gvcn || '')} · TNXK ${data.row.tnxkPoints} · SĐB ${data.row.sdbPoints + (data.row.hasMuc8 ? (data.row.muc8Points ?? 0) : 0)} · Tổng <strong>${data.row.total}</strong> · Vị thứ toàn trường tuần hiện tại ${data.row.rank}</p>
-    ${data.entries.length ? data.entries.map((e) => entryRowHtml(e, false)).join('') : '<p class="muted">Chưa có phiếu nào.</p>'}`;
+    ${data.entries.length ? data.entries.map((e) => entryRowHtml(e, false)).join('') : '<p class="muted">Chưa có lỗi nào.</p>'}`;
 }
 
 // ---------- Nhập tuần từ file Excel tổng hợp (admin) ----------
