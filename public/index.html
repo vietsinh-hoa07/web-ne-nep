@@ -150,6 +150,17 @@
         <p class="muted" id="cumMeta"></p>
         <div class="tablewrap"><table id="cumTable"></table></div>
       </div>
+      <div class="card">
+        <h3>Học sinh thường xuyên vi phạm</h3>
+        <p class="muted">Tổng hợp theo tên học sinh đã nhập trong các phiếu, tính đến hết tuần đang chọn ở trên — để nhắc GVCN khi xếp hạnh kiểm. Lưu ý: tên gộp theo đúng chữ đã nhập, nếu cùng một em mà nhập khác nhau (vd thiếu dấu) có thể bị tách thành hai dòng.</p>
+        <div class="flex">
+          <label>Từ <input type="number" id="violMin" value="3" min="1" style="width:70px; display:inline-block;"> lần vi phạm trở lên</label>
+          <button class="btn primary" id="btnViolators">Xem danh sách</button>
+          <button class="btn" id="btnExportViolators">⬇ Tải file danh sách</button>
+        </div>
+        <p class="muted" id="violMeta"></p>
+        <div class="tablewrap"><table id="violTable"></table></div>
+      </div>
     </div>
 
     <!-- Tab tài khoản (admin) -->
