@@ -297,6 +297,9 @@ function finishLoadDB(db) {
   for (const u of db.users || []) {
     if (u.role === 'sdb') { u.role = 'tnxk'; if (!Array.isArray(u.khoi) || !u.khoi.length) u.khoi = ['10', '11', '12']; }
     if (!Array.isArray(u.khoi)) u.khoi = [];
+    // Quyền theo nguồn nhập: tài khoản cũ chưa có thì mặc định được cả hai nguồn
+    u.nguon = normalizeNguon(u.nguon);
+    if (!u.nguon.length) u.nguon = ['TNXK', 'SDB'];
   }
   return db;
 }
@@ -351,13 +354,28 @@ const SUPER_ADMIN = { id: 'admin', username: 'admin', displayName: 'Nguyễn Vi�
 function publicUser(u) {
   return {
     id: u.id, username: u.username, displayName: u.displayName, role: u.role, lop: u.lop || null,
-    khoi: Array.isArray(u.khoi) ? u.khoi : [], active: u.active !== false, createdAt: u.createdAt || null,
+    khoi: Array.isArray(u.khoi) ? u.khoi : [],
+    nguon: Array.isArray(u.nguon) && u.nguon.length ? u.nguon : ['TNXK', 'SDB'],
+    active: u.active !== false, createdAt: u.createdAt || null,
   };
 }
 // Chuẩn hoá danh sách khối được gán: chỉ nhận '10' | '11' | '12'
 function normalizeKhoi(input) {
   const arr = Array.isArray(input) ? input : (input == null ? [] : [input]);
   return [...new Set(arr.map((k) => String(k).trim()).filter((k) => ['10', '11', '12'].includes(k)))];
+}
+// Chuẩn hoá nguồn được phép nhập: chỉ nhận 'TNXK' | 'SDB'
+function normalizeNguon(input) {
+  const arr = Array.isArray(input) ? input : (input == null ? [] : [input]);
+  return [...new Set(arr.map((s) => String(s).trim().toUpperCase()).filter((s) => ['TNXK', 'SDB'].includes(s)))];
+}
+// Tài khoản này có được nhập phiếu thuộc nguồn này không (admin: mọi nguồn).
+// Có bạn chỉ nhập Sổ đầu bài, có bạn chỉ nhập TNXK — cấp quyền riêng từng
+// nguồn để các bạn không nhập nhầm nhóm lỗi của nhau (anh Sinh chốt 01/12/2026).
+function canUseSource(me, source) {
+  if (!me || me.role === 'admin') return true;
+  const allowed = Array.isArray(me.nguon) && me.nguon.length ? me.nguon : ['TNXK', 'SDB'];
+  return allowed.includes(source);
 }
 // Tách khối phụ trách khỏi một dòng danh sách dán vào, vd:
 // "Nguyễn Văn A – khối 10" -> { name: 'Nguyễn Văn A', khoi: ['10'] }
@@ -673,6 +691,9 @@ const handler = async (req, res) => {
         if (!weekClasses(db, body.week).some((c) => c.lop === body.lop)) return send(res, 400, { error: 'Lớp không có trong danh sách của tuần này' });
         const check = core.validateEntryInput(body, db.violations);
         if (!check.ok) return send(res, 400, { error: check.errors.join('; ') });
+        if (!isAdmin && !canUseSource(me, check.entry.source)) {
+          return send(res, 403, { error: `Bạn không được cấp quyền nhập nguồn ${check.entry.source === 'SDB' ? 'SĐB' : 'TNXK'}` });
+        }
         ensureWeekSnapshot(db, body.week); // phiếu đầu tiên của tuần -> chốt snapshot lớp cho tuần
         const entry = {
           ...check.entry, id: newId(),
@@ -690,6 +711,7 @@ const handler = async (req, res) => {
         if (idx < 0) return send(res, 404, { error: 'Không tìm thấy phiếu' });
         const entry = db.entries[idx];
         if (!isAdmin && entry.createdBy !== me.id) return send(res, 403, { error: 'Bạn chỉ sửa/xóa được phiếu của chính mình' });
+        if (!isAdmin && !canUseSource(me, entry.source)) return send(res, 403, { error: 'Bạn không được cấp quyền với nguồn của phiếu này' });
         if (!isAdmin && !canAccessClass(me, entry.lop)) return send(res, 403, { error: 'Lớp này không còn thuộc khối bạn phụ trách' });
         if (!isAdmin && weekLocked(db, entry.week)) return send(res, 403, { error: `Tuần ${entry.week} đã khóa` });
         if (req.method === 'DELETE') {
@@ -846,6 +868,8 @@ const handler = async (req, res) => {
           if (!displayName) return send(res, 400, { error: 'Thiếu họ tên' });
           if (role !== 'tnxk') return send(res, 400, { error: 'Chỉ còn vai trò tnxk (không còn vai sdb/gvcn riêng)' });
           const khoi = normalizeKhoi(body.khoi);
+          const nguon = body.nguon === undefined ? ['TNXK', 'SDB'] : normalizeNguon(body.nguon);
+          if (!nguon.length) return send(res, 400, { error: 'Phải chọn ít nhất một nguồn được nhập (TNXK hoặc SĐB)' });
           const password = String(body.password || '');
           if (password.length < 6) return send(res, 400, { error: 'Mật khẩu phải có ít nhất 6 ký tự' });
           let username = String(body.username || '').trim().toLowerCase() || core.slugifyName(displayName);
@@ -853,7 +877,7 @@ const handler = async (req, res) => {
           let n = 2;
           while (db.users.some((u) => u.username.toLowerCase() === username)) username = `${base}${n++}`;
           const user = {
-            id: newId(), username, displayName, role, lop: null, khoi,
+            id: newId(), username, displayName, role, lop: null, khoi, nguon,
             passwordHash: hashPassword(password), active: true, createdAt: new Date().toISOString(),
           };
           db.users.push(user);
@@ -867,6 +891,8 @@ const handler = async (req, res) => {
           const lines = String(body.text || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
           if (!lines.length) return send(res, 400, { error: 'Chưa dán danh sách' });
           const defaultKhoi = normalizeKhoi(body.khoi);
+          const nguon = body.nguon === undefined ? ['TNXK', 'SDB'] : normalizeNguon(body.nguon);
+          if (!nguon.length) return send(res, 400, { error: 'Phải chọn ít nhất một nguồn được nhập (TNXK hoặc SĐB)' });
           const created = [];
           const skipped = [];
           for (const line of lines) {
@@ -880,11 +906,11 @@ const handler = async (req, res) => {
             while (db.users.some((u) => u.username.toLowerCase() === username)) username = `${base}${n++}`;
             const password = 'nn' + crypto.randomInt(100000, 999999);
             const user = {
-              id: newId(), username, displayName, role, lop: null, khoi,
+              id: newId(), username, displayName, role, lop: null, khoi, nguon,
               passwordHash: hashPassword(password), active: true, createdAt: new Date().toISOString(),
             };
             db.users.push(user);
-            created.push({ username, password, displayName, role, khoi });
+            created.push({ username, password, displayName, role, khoi, nguon });
           }
           await saveDB(db);
           return send(res, 200, { ok: true, created, skipped });
@@ -898,6 +924,11 @@ const handler = async (req, res) => {
           if (body.displayName) user.displayName = String(body.displayName).trim();
           if (body.lop !== undefined) user.lop = body.lop ? String(body.lop) : null;
           if (body.khoi !== undefined) user.khoi = normalizeKhoi(body.khoi);
+          if (body.nguon !== undefined) {
+            const ng = normalizeNguon(body.nguon);
+            if (!ng.length) return send(res, 400, { error: 'Phải chọn ít nhất một nguồn được nhập (TNXK hoặc SĐB)' });
+            user.nguon = ng;
+          }
           if (body.password !== undefined) {
             const password = String(body.password || '');
             if (password.length < 6) return send(res, 400, { error: 'Mật khẩu phải có ít nhất 6 ký tự' });
