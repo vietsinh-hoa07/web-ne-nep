@@ -598,6 +598,7 @@ function frequentViolators(db, uptoWeek, minCount) {
   const upto = Number(uptoWeek) || 0;
   const min = Math.max(1, Number(minCount) || 1);
   const gvcnOf = new Map(weekClasses(db, upto).map((c) => [c.lop, c.gvcn]));
+  const vname = new Map(db.violations.map((v) => [v.id, v.short || v.name]));
   const byKey = new Map();
   for (const e of db.entries) {
     if (Number(e.week) > upto) continue;
@@ -607,16 +608,25 @@ function frequentViolators(db, uptoWeek, minCount) {
     const perStudent = pts == null ? 0 : pts / students.length;
     for (const name of students) {
       const key = `${e.lop}|${name.toLowerCase().replace(/\s+/g, ' ')}`;
-      const cur = byKey.get(key) || { lop: e.lop, gvcn: gvcnOf.get(e.lop) || '', name, count: 0, points: 0, weeks: new Set() };
+      const cur = byKey.get(key) || { lop: e.lop, gvcn: gvcnOf.get(e.lop) || '', name, count: 0, points: 0, weeks: new Set(), weekViols: new Map() };
       cur.count += 1;
       cur.points += perStudent;
-      cur.weeks.add(Number(e.week));
+      const wk = Number(e.week);
+      cur.weeks.add(wk);
+      // Cột tuần phải ghi rõ lỗi của tuần đó (anh Sinh chốt 02/12/2026, vd
+      // "T4 (Đi trễ)") — gom tên lỗi theo từng tuần, mỗi tên 1 lần/tuần.
+      if (!cur.weekViols.has(wk)) cur.weekViols.set(wk, new Set());
+      cur.weekViols.get(wk).add(vname.get(e.violationId) || '(lỗi đã bị xóa)');
       byKey.set(key, cur);
     }
   }
   return [...byKey.values()]
     .filter((r) => r.count >= min)
-    .map((r) => ({ lop: r.lop, gvcn: r.gvcn, name: r.name, count: r.count, points: Math.round(r.points * 10) / 10, weeks: [...r.weeks].sort((a, b) => a - b) }))
+    .map((r) => ({
+      lop: r.lop, gvcn: r.gvcn, name: r.name, count: r.count, points: Math.round(r.points * 10) / 10,
+      weeks: [...r.weeks].sort((a, b) => a - b),
+      weekDetails: [...r.weekViols.entries()].sort((a, b) => a[0] - b[0]).map(([week, names]) => ({ week, names: [...names] })),
+    }))
     .sort((a, b) => b.count - a.count || a.points - b.points || a.lop.localeCompare(b.lop) || a.name.localeCompare(b.name, 'vi'));
 }
 function entryView(db, e) {
@@ -840,15 +850,17 @@ async function exportViolators(db, upto, min) {
   const ExcelJS = require('exceljs');
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('HS VI PHAM NHIEU LAN');
-  ws.columns = [{ width: 10 }, { width: 30 }, { width: 26 }, { width: 15 }, { width: 15 }, { width: 24 }];
+  ws.columns = [{ width: 10 }, { width: 30 }, { width: 26 }, { width: 15 }, { width: 15 }, { width: 64 }];
   const title = ws.addRow([`HỌC SINH VI PHẠM TỪ ${min} LẦN TRỞ LÊN — ĐẾN HẾT TUẦN ${upto}`]);
   title.font = { name: 'Times New Roman', size: 13, bold: true };
   ws.mergeCells('A1:F1');
-  const head = ws.addRow(['Lớp', 'GVCN', 'Học sinh', 'Số lần vi phạm', 'Tổng điểm trừ', 'Các tuần vi phạm']);
+  const head = ws.addRow(['Lớp', 'GVCN', 'Học sinh', 'Số lần vi phạm', 'Tổng điểm trừ', 'Các tuần vi phạm (kèm lỗi)']);
   head.eachCell((c) => { c.font = { name: 'Times New Roman', bold: true }; });
   for (const r of frequentViolators(db, upto, min)) {
-    const row = ws.addRow([r.lop, r.gvcn, r.name, r.count, r.points, r.weeks.join(', ')]);
+    const weeksTxt = (r.weekDetails || []).map((wd) => `T${wd.week} (${wd.names.join(', ')})`).join('; ');
+    const row = ws.addRow([r.lop, r.gvcn, r.name, r.count, r.points, weeksTxt]);
     row.eachCell((c) => { c.font = { name: 'Times New Roman', size: 12 }; });
+    row.getCell(6).alignment = { wrapText: true, vertical: 'top' };
   }
   return wb.xlsx.writeBuffer();
 }
