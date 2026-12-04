@@ -5,7 +5,7 @@ const $ = (id) => document.getElementById(id);
 const state = {
   me: null, classes: [], allClasses: [], violations: [], weeks: {},
   currentNamHoc: '', week: Number(localStorage.getItem('neNepWeek')) || 12,
-  source: 'TNXK', lop: null, violationId: null, editingId: null, reviewOpen: false,
+  source: 'TNXK', lop: null, violationId: null, editingId: null, reviewMode: false, reviewLop: null,
   classYearFilter: '',
   drafts: [], zaloImages: [], zaloSnapshot: null,
 };
@@ -50,7 +50,7 @@ async function boot() {
   $('weekInput').value = state.week;
   buildTabs(); buildClassGrid(); buildViolations(); buildDetailClassSelect();
   if (state.me.role === 'admin') { buildUsersTab(); buildClassesTab(); buildViolationsTab(); }
-  loadMyEntries(); updateAttPreview(); loadDrafts(); loadClassReview();
+  loadMyEntries(); updateAttPreview(); loadDrafts(); refreshReviewOverlay();
   showTab(state.me.role === 'admin' ? 'summary' : 'entry');
   if (state.me.role === 'admin') loadSummary();
 }
@@ -86,13 +86,16 @@ function buildClassGrid() {
   $('classGrid').innerHTML = state.classes.map((c) =>
     `<button class="classchip k${esc(String(c.lop).slice(0, 2))} ${state.lop === c.lop ? 'sel' : ''}" data-lop="${esc(c.lop)}">${esc(c.lop)}</button>`).join('');
   document.querySelectorAll('.classchip').forEach((chip) => chip.addEventListener('click', () => {
+    // Đang bật chế độ xem lại (nút ✓ xanh): ấn lớp là mở khung xem lại
+    // đè lên lưới lớp — KHÔNG chọn lớp nhập, KHÔNG cuộn xuống chỗ nhập.
+    if (state.reviewMode) { openReview(chip.dataset.lop); return; }
     // Ấn lại đúng lớp đang chọn = bỏ chọn (ấn nhầm thì ấn lại để huỷ,
     // khỏi phải chọn sang lớp khác — anh Sinh, 01/12/2026)
     const deselect = state.lop === chip.dataset.lop;
     state.lop = deselect ? null : chip.dataset.lop;
     document.querySelectorAll('.classchip').forEach((x) => x.classList.toggle('sel', x.dataset.lop === state.lop));
     $('lopChosen').textContent = state.lop ? `— đang chọn: ${state.lop}` : '';
-    loadAttendanceForClass(); updateSaveBar(); loadClassReview();
+    loadAttendanceForClass(); updateSaveBar(); refreshReviewOverlay();
     // Chọn lớp xong tự cuộn tới phần chọn lỗi, khỏi tua tay (bỏ chọn thì đứng yên)
     if (!deselect) $('violSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }));
@@ -222,7 +225,7 @@ async function saveEntry() {
       const oldText = btn.textContent;
       btn.textContent = 'Đã lưu ✓';
       setTimeout(() => { btn.textContent = oldText; }, 1400);
-      loadMyEntries(); loadClassReview();
+      loadMyEntries(); refreshReviewOverlay();
     } catch (e) { $('entryErr').textContent = e.message; }
     return;
   }
@@ -248,7 +251,7 @@ async function saveEntry() {
     const oldText = btn.textContent;
     btn.textContent = 'Đã lưu ✓';
     setTimeout(() => { btn.textContent = oldText; }, 1400);
-    loadMyEntries(); loadClassReview();
+    loadMyEntries(); refreshReviewOverlay();
   } catch (e) { $('entryErr').textContent = e.message; }
 }
 function entryRowHtml(e, mine, sfx = '') {
@@ -274,7 +277,7 @@ function beginEditEntry(e) {
     if (input) input.value = name;
   });
   $('btnCancelEdit').hidden = false;
-  loadAttendanceForClass(); loadClassReview();
+  loadAttendanceForClass(); refreshReviewOverlay();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 async function loadMyEntries() {
@@ -302,7 +305,7 @@ async function loadMyEntries() {
     document.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
       if (!confirm('Xóa lỗi này?')) return;
       await api(`/api/entries/${b.dataset.del}`, { method: 'DELETE' });
-      loadMyEntries(); loadClassReview();
+      loadMyEntries(); refreshReviewOverlay();
     }));
     document.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => {
       const e = data.entries.find((x) => x.id === b.dataset.edit);
@@ -312,71 +315,67 @@ async function loadMyEntries() {
 }
 
 // ---------- Xem lại theo lớp (bạn yêu cầu 04/12/2026) ----------
-// Chọn một lớp ở Bước 1 là thẻ này hiện TOÀN BỘ lỗi của lớp đó trong
-// tuần (ai nhập cũng thấy) + vắng chào cờ + điểm cộng + tổng điểm trừ,
-// để TNXK rà soát lớp mình đã nhập đủ chưa. Lỗi của người khác chỉ xem;
-// lỗi của mình thì sửa/xoá ngay tại đây được.
-// Nút "Xem lại lớp" nằm ngay dưới hàng chọn lớp: chưa chọn lớp thì ẩn;
-// đã chọn thì hiện tên lớp + tuần. Thẻ xem lại chỉ mở khi ấn nút (hiện
-// ngay tại chỗ, KHÔNG cuộn xuống dưới — bạn chốt 04/12/2026).
-function updateReviewBtn() {
-  const btn = $('btnReviewClass');
-  // Nút LUÔN hiện cạnh tiêu đề "1. Chọn lớp" (bạn báo không thấy nút khi
-  // chưa chọn lớp, 04/12/2026); chưa chọn lớp thì ấn vào sẽ được nhắc
-  // chọn lớp trước.
-  btn.hidden = false;
-  if (!state.lop) {
-    state.reviewOpen = false;
-    $('classReviewCard').hidden = true;
-    btn.textContent = '👁 Xem lại';
-    return;
-  }
-  btn.textContent = state.reviewOpen ? '👁 Ẩn' : `👁 Xem lại ${state.lop}`;
+// ---------- Xem lại theo lớp: nút ✓ xanh + khung đè lên lưới lớp ----------
+// Cách dùng do bạn mô tả 04/12/2026: ấn nút ✓ xanh cạnh "1. Chọn lớp" để
+// bật chế độ xem lại, rồi ấn vào một lớp — một khung hiện ĐÈ LÊN lưới
+// lớp, nội dung như trang tra cứu của GVCN (2 phần TNXK / Sổ đầu bài,
+// vắng chào cờ, tổng điểm trừ) nhưng KHÔNG hiện vị thứ toàn trường.
+// Xem xong ấn Đóng, hoặc ấn ✓ lần nữa để tắt cả chế độ. Chỉ xem tại
+// đây, không sửa/xoá (sửa vẫn ở form và danh sách như cũ).
+function syncReviewBtn() {
+  $('btnReviewClass').classList.toggle('active', state.reviewMode);
+  $('reviewHint').hidden = !state.reviewMode;
 }
-async function loadClassReview() {
-  const card = $('classReviewCard');
-  if (!state.lop) { updateReviewBtn(); return; }
+function reviewRowHtml(e) {
+  const names = (e.students || []).length ? ` — ${esc(e.students.join(', '))}` : '';
+  const when = e.createdAt ? new Date(e.createdAt).toLocaleString('vi-VN') : '';
+  return `<div class="entry-row">
+    <div>${esc(e.violationName)}${names}
+      <span class="badge">${e.points == null ? 'chờ chốt' : e.points + ' điểm'}</span></div>
+    <div class="meta">SL ${e.qty}${e.note ? ` · ${esc(e.note)}` : ''} · ${esc(e.createdByName || '')} · ${when}</div>
+  </div>`;
+}
+function closeReview() {
+  state.reviewLop = null;
+  $('reviewOverlay').hidden = true;
+}
+async function openReview(lop) {
+  state.reviewLop = lop;
+  const ov = $('reviewOverlay');
+  ov.hidden = false;
+  ov.scrollTop = 0;
+  $('reviewOvTitle').textContent = `Lớp ${lop} — tuần ${week()}`;
+  $('reviewOvMeta').textContent = 'Đang tải…';
+  $('reviewOvBody').innerHTML = '';
   try {
-    const data = await api(`/api/class-review?week=${week()}&lop=${encodeURIComponent(state.lop)}`);
-    card.hidden = !state.reviewOpen;
-    updateReviewBtn();
-    $('classReviewTitle').textContent = `📋 Toàn bộ lỗi của lớp ${data.lop} — tuần ${data.week}${data.locked ? ' (đã khoá)' : ''}`;
-    const attTxt = data.attendance ? `Vắng chào cờ: ${esc(data.vangChaoCo || '')}` : 'Vắng chào cờ: <strong>chưa nhập</strong>';
-    $('classReviewMeta').innerHTML = `${attTxt} · Tổng điểm trừ của lớp tuần này: <strong>${data.total}</strong>${data.bonusPoints ? ` · Điểm cộng: <strong>+${data.bonusPoints}</strong>` : ''}`;
-    const rows = data.entries.map((e) => entryRowHtml(e, state.me.role === 'admin' || e.createdBy === state.me.id, '2')).join('');
-    const bonusRows = (data.bonus || []).map((b) => {
-      const mine = state.me.role === 'admin' || b.createdBy === state.me.id;
-      const when = b.createdAt ? new Date(b.createdAt).toLocaleString('vi-VN') : '';
-      return `<div class="entry-row">
-        <div><strong>${esc(b.lop)}</strong> · Điểm cộng — ${esc(b.reason)} <span class="badge">+${b.points} điểm</span></div>
-        <div class="meta">Điểm cộng phong trào · ${esc(b.createdByName || '')} · ${when}</div>
-        ${mine ? `<div class="flex"><button class="btn small danger" data-del-bonus2="${esc(b.id)}">Xóa</button></div>` : ''}
-      </div>`;
-    }).join('');
-    $('classReviewList').innerHTML = (rows || bonusRows)
-      ? rows + bonusRows
-      : '<p class="muted">Lớp này chưa có lỗi nào trong tuần — nếu đã trực xong mà vẫn trống thì là chưa nhập.</p>';
-    card.querySelectorAll('[data-del2]').forEach((b) => b.addEventListener('click', async () => {
-      if (!confirm('Xóa lỗi này?')) return;
-      await api(`/api/entries/${b.dataset.del2}`, { method: 'DELETE' });
-      loadClassReview(); loadMyEntries();
-    }));
-    card.querySelectorAll('[data-edit2]').forEach((b) => b.addEventListener('click', () => {
-      const e = data.entries.find((x) => x.id === b.dataset.edit2);
-      if (e) beginEditEntry(e);
-    }));
-    card.querySelectorAll('[data-del-bonus2]').forEach((b) => b.addEventListener('click', async () => {
-      if (!confirm('Xóa điểm cộng này?')) return;
-      try { await api(`/api/bonus/${encodeURIComponent(b.dataset.delBonus2)}`, { method: 'DELETE' }); loadClassReview(); loadMyEntries(); }
-      catch (e) { alert(e.message); }
-    }));
+    const data = await api(`/api/class-review?week=${week()}&lop=${encodeURIComponent(lop)}`);
+    if (state.reviewLop !== lop) return; // đã đóng hoặc đã đổi sang lớp khác
+    const cls = state.classes.find((c) => c.lop === lop);
+    $('reviewOvTitle').textContent = `Lớp ${data.lop} — tuần ${data.week}${data.locked ? ' (đã khoá)' : ''}`;
+    const attTxt = data.attendance ? `Vắng chào cờ: ${data.vangChaoCo || ''}` : 'Vắng chào cờ: chưa nhập';
+    $('reviewOvMeta').textContent = `${cls && cls.gvcn ? `GVCN: ${cls.gvcn} · ` : ''}${attTxt}`;
+    const section = (title, list) => {
+      const sum = list.reduce((s, e) => s + (e.points || 0), 0);
+      return `<h4 style="margin:12px 0 6px">${title} — ${list.length} lỗi · ${sum} điểm</h4>` +
+        (list.length ? list.map(reviewRowHtml).join('') : '<p class="muted">Không có lỗi nào.</p>');
+    };
+    const bonusHtml = (data.bonus || []).length
+      ? `<h4 style="margin:12px 0 6px">Điểm cộng — +${data.bonusPoints} điểm</h4>` +
+        data.bonus.map((b) => `<div class="entry-row"><div>Điểm cộng — ${esc(b.reason)} <span class="badge">+${b.points} điểm</span></div><div class="meta">${esc(b.createdByName || '')}</div></div>`).join('')
+      : '';
+    $('reviewOvBody').innerHTML =
+      section('TNXK', data.entries.filter((e) => e.source === 'TNXK')) +
+      section('Sổ đầu bài', data.entries.filter((e) => e.source === 'SDB')) +
+      bonusHtml +
+      `<p style="margin-top:12px"><strong>Tổng điểm trừ của lớp tuần này: ${data.total}</strong></p>`;
   } catch (e) {
-    card.hidden = !state.reviewOpen;
-    updateReviewBtn();
-    $('classReviewTitle').textContent = `📋 Toàn bộ lỗi của lớp ${state.lop} — tuần ${week()}`;
-    $('classReviewMeta').textContent = '';
-    $('classReviewList').innerHTML = `<p class="err">${esc(e.message)}</p>`;
+    $('reviewOvMeta').textContent = '';
+    $('reviewOvBody').innerHTML = `<p class="err">${esc(e.message)}</p>`;
   }
+}
+// Sau khi nhập/sửa/xoá/duyệt: khung xem lại đang mở thì nạp lại số liệu.
+function refreshReviewOverlay() {
+  if (state.reviewLop && !$('reviewOverlay').hidden) openReview(state.reviewLop);
 }
 
 // ---------- Vắng chào cờ ----------
@@ -397,7 +396,7 @@ async function autoSaveAttendance() {
   try {
     await api('/api/attendance', { method: 'PUT', body: { week: week(), lop: state.lop, p: Number($('attP').value) || 0, kp: Number($('attKp').value) || 0 } });
     status.textContent = 'Đã lưu ✓';
-    loadClassReview();
+    refreshReviewOverlay();
     setTimeout(() => { if (status.textContent === 'Đã lưu ✓') status.textContent = ''; }, 1600);
   } catch (e) { status.textContent = e.message; }
 }
@@ -560,7 +559,7 @@ async function approveDraft(id) {
   catch (e) { alert('Chưa lưu được phần sửa: ' + e.message); return; }
   try {
     await api(`/api/drafts/${id}/approve`, { method: 'POST' });
-    await loadDrafts(); loadMyEntries(); loadClassReview();
+    await loadDrafts(); loadMyEntries(); refreshReviewOverlay();
   } catch (e) { alert(e.message); await loadDrafts(); }
 }
 async function deleteDraft(id) {
@@ -573,7 +572,7 @@ async function approveSure() {
   if (!ids.length) return;
   try {
     const r = await api('/api/drafts/approve-bulk', { method: 'POST', body: { ids } });
-    await loadDrafts(); loadMyEntries(); loadClassReview();
+    await loadDrafts(); loadMyEntries(); refreshReviewOverlay();
     if (r.failed && r.failed.length) {
       alert(`Đã duyệt ${r.approved.length} dòng. Còn ${r.failed.length} dòng chưa duyệt được:\n` + r.failed.map((f) => '- ' + f.error).join('\n'));
     }
@@ -868,17 +867,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('btnLogin').addEventListener('click', doLogin);
   $('loginPass').addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin(); });
   $('btnLogout').addEventListener('click', async () => { await api('/api/logout', { method: 'POST' }); location.reload(); });
-  $('btnReviewClass').addEventListener('click', async () => {
-    if (!state.lop) { alert('Bạn ấn chọn một lớp ở danh sách dưới trước, rồi ấn nút Xem lại để xem toàn bộ lỗi của lớp đó.'); return; }
-    state.reviewOpen = !state.reviewOpen;
-    if (state.reviewOpen) await loadClassReview();
-    $('classReviewCard').hidden = !state.reviewOpen;
-    updateReviewBtn();
+  $('btnReviewClass').addEventListener('click', () => {
+    state.reviewMode = !state.reviewMode;
+    if (!state.reviewMode) closeReview();
+    syncReviewBtn();
   });
+  $('btnCloseReview').addEventListener('click', closeReview);
   $('weekInput').addEventListener('change', () => {
     state.week = Number($('weekInput').value) || state.week;
     localStorage.setItem('neNepWeek', state.week);
-    loadMyEntries(); loadAttendanceForClass(); loadDrafts(); loadClassReview();
+    loadMyEntries(); loadAttendanceForClass(); loadDrafts(); refreshReviewOverlay();
     if (state.me && state.me.role === 'admin') loadSummary();
   });
   $('qtyMinus').addEventListener('click', () => { $('qtyInput').value = Math.max(1, (Number($('qtyInput').value) || 1) - 1); syncStudentInputs(); updatePointsPreview(); });
