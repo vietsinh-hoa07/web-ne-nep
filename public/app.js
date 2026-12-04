@@ -215,20 +215,26 @@ function updatePointsPreview() {
     else pts = String(v.points * qty);
   }
   $('pointsPreview').textContent = pts;
-  updateSaveBar();
 }
-// Thanh Lưu ghim đáy: luôn hiện lớp · lỗi · điểm của phiếu đang soạn
-function updateSaveBar() {
-  const el = $('saveBarInfo');
-  if (!el) return;
-  const v = viol();
-  if (!state.lop && !v) { el.textContent = 'Chưa chọn lớp/lỗi'; return; }
-  const parts = [];
-  if (state.lop) parts.push(`Lớp ${state.lop}`);
-  if (v) parts.push(v.name);
-  el.textContent = parts.length ? `${parts.join(' · ')} — ${$('pointsPreview').textContent} điểm` : 'Chưa chọn lớp/lỗi';
+// Khi đang lưu: nút Lưu hiện vòng quay "Đang lưu…" và khóa nút để
+// khỏi ấn đúp (bạn dặn 04/12/2026); lưu xong thì chớp "Đã lưu ✓".
+function setSaving(on) {
+  const btn = $('btnSaveEntry');
+  if (on) {
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>Đang lưu…';
+  } else {
+    btn.disabled = false;
+    btn.innerHTML = '💾 Lưu lỗi';
+  }
+}
+function flashSaved() {
+  const btn = $('btnSaveEntry');
+  btn.innerHTML = 'Đã lưu ✓';
+  setTimeout(() => { if (!btn.disabled) btn.innerHTML = '💾 Lưu lỗi'; }, 1400);
 }
 async function saveEntry() {
+  if ($('btnSaveEntry').disabled) return;
   $('entryErr').textContent = '';
   const v = viol();
   if (!state.lop) { $('entryErr').textContent = 'Chưa chọn lớp'; return; }
@@ -240,15 +246,14 @@ async function saveEntry() {
     if (!Number.isInteger(points) || points <= 0) { $('entryErr').textContent = 'Số điểm cộng phải là số nguyên dương'; return; }
     if (!reason) { $('entryErr').textContent = 'Cần ghi phong trào / lý do cộng điểm ở ô Ghi chú'; return; }
     try {
+      setSaving(true);
       await api('/api/bonus', { method: 'POST', body: { week: week(), lop: state.lop, points, reason } });
       $('bonusPoints').value = ''; $('noteInput').value = '';
       updatePointsPreview();
-      const btn = $('btnSaveEntry');
-      const oldText = btn.textContent;
-      btn.textContent = 'Đã lưu ✓';
-      setTimeout(() => { btn.textContent = oldText; }, 1400);
+      setSaving(false);
+      flashSaved();
       loadMyEntries(); refreshReviewOverlay();
-    } catch (e) { $('entryErr').textContent = e.message; }
+    } catch (e) { setSaving(false); $('entryErr').textContent = e.message; }
     return;
   }
   const qty = Number($('qtyInput').value);
@@ -264,17 +269,16 @@ async function saveEntry() {
     manualPoints: v.manual ? Number($('manualPoints').value) : undefined,
   };
   try {
+    setSaving(true);
     if (state.editingId) await api(`/api/entries/${state.editingId}`, { method: 'PATCH', body: payload });
     else await api('/api/entries', { method: 'POST', body: payload });
     state.editingId = null;
     $('btnCancelEdit').hidden = true;
     $('noteInput').value = ''; $('qtyInput').value = 1; syncStudentInputs(); updatePointsPreview();
-    const btn = $('btnSaveEntry');
-    const oldText = btn.textContent;
-    btn.textContent = 'Đã lưu ✓';
-    setTimeout(() => { btn.textContent = oldText; }, 1400);
+    setSaving(false);
+    flashSaved();
     loadMyEntries(); refreshReviewOverlay();
-  } catch (e) { $('entryErr').textContent = e.message; }
+  } catch (e) { setSaving(false); $('entryErr').textContent = e.message; }
 }
 function entryRowHtml(e, mine, sfx = '') {
   const names = (e.students || []).length ? ` — ${esc(e.students.join(', '))}` : '';
