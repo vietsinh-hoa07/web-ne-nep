@@ -78,6 +78,8 @@ label.inline { display: inline-flex; align-items: center; gap: 8px; }
 .entrycard { overflow-x: clip; }
 @keyframes slideFromRight { from { transform: translateX(56px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
 #violationGroups.slidein { animation: slideFromRight .3s ease-out; }
+@keyframes slideOutRight { from { transform: translateX(0); opacity: 1; } to { transform: translateX(56px); opacity: 0; } }
+#violationGroups.slideout { animation: slideOutRight .25s ease-in forwards; }
 .att-line { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .att-line .att-label { font-weight: 700; color: #0369a1; }
 .att-line label { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
