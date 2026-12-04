@@ -1000,6 +1000,29 @@ const handler = async (req, res) => {
         list = list.slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
         return send(res, 200, { entries: list.map((e) => entryView(db, e)) });
       }
+      // Xem lại theo lớp (bạn yêu cầu 04/12/2026): chọn một lớp là thấy
+      // TOÀN BỘ lỗi của lớp đó trong tuần — ai nhập cũng thấy — kèm vắng
+      // chào cờ, điểm cộng và tổng điểm trừ, để TNXK rà soát lớp mình đã
+      // nhập đủ chưa. Chỉ XEM: sửa/xoá vẫn theo quyền từng dòng như cũ.
+      // TNXK chỉ xem được lớp thuộc khối mình phụ trách (canAccessClass).
+      if (p === '/api/class-review' && req.method === 'GET') {
+        const wk = Number(url.searchParams.get('week')) || 0;
+        const lop = String(url.searchParams.get('lop') || '');
+        if (!db.classes.some((c) => c.lop === lop)) return send(res, 404, { error: 'Không thấy lớp này.' });
+        if (!canAccessClass(me, lop)) return send(res, 403, { error: 'Lớp này không thuộc khối bạn phụ trách.' });
+        const entries = db.entries.filter((e) => e.week === wk && e.lop === lop)
+          .slice().sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
+          .map((e) => entryView(db, e));
+        const bonus = (db.bonus || []).filter((b) => Number(b.week) === wk && b.lop === lop)
+          .slice().sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+        const attendance = (db.attendance || {})[`${wk}|${lop}`] || null;
+        const row = summaryFor(db, wk).rows.find((r) => r.lop === lop) || null;
+        return send(res, 200, {
+          week: wk, lop, locked: weekLocked(db, wk), entries, bonus, attendance,
+          vangChaoCo: row ? row.vangChaoCo : '', total: row ? row.total : 0,
+          bonusPoints: row ? (row.bonusPoints || 0) : 0,
+        });
+      }
       if (p === '/api/entries' && req.method === 'POST') {
         if (!['tnxk', 'admin'].includes(me.role)) return send(res, 403, { error: 'Vai trò của bạn không được nhập phiếu' });
         const body = await readBody(req);
