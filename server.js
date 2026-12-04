@@ -997,7 +997,11 @@ const handler = async (req, res) => {
         const week = Number(url.searchParams.get('week'));
         let list = db.entries.filter((e) => !week || e.week === week);
         if (me.role === 'tnxk') list = list.filter((e) => e.createdBy === me.id);
-        list = list.slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+        // Thứ tự hiện lỗi: THEO LỚP (10A01, 10A02, …) để dễ dò lại,
+        // trong cùng lớp thì theo thời gian nhập — bạn dặn 04/12/2026
+        // (trước đây sắp mới nhất lên đầu theo thời gian nhập).
+        list = list.slice().sort((a, b) => String(a.lop).localeCompare(String(b.lop))
+          || String(a.createdAt).localeCompare(String(b.createdAt)));
         return send(res, 200, { entries: list.map((e) => entryView(db, e)) });
       }
       // Xem lại theo lớp (bạn yêu cầu 04/12/2026): chọn một lớp là thấy
