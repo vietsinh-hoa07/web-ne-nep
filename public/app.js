@@ -5,7 +5,7 @@ const $ = (id) => document.getElementById(id);
 const state = {
   me: null, classes: [], allClasses: [], violations: [], weeks: {},
   currentNamHoc: '', week: Number(localStorage.getItem('neNepWeek')) || 12,
-  source: 'TNXK', lop: null, violationId: null, editingId: null,
+  source: 'TNXK', lop: null, violationId: null, editingId: null, reviewOpen: false,
   classYearFilter: '',
   drafts: [], zaloImages: [], zaloSnapshot: null,
 };
@@ -316,12 +316,27 @@ async function loadMyEntries() {
 // tuần (ai nhập cũng thấy) + vắng chào cờ + điểm cộng + tổng điểm trừ,
 // để TNXK rà soát lớp mình đã nhập đủ chưa. Lỗi của người khác chỉ xem;
 // lỗi của mình thì sửa/xoá ngay tại đây được.
+// Nút "Xem lại lớp" nằm ngay dưới hàng chọn lớp: chưa chọn lớp thì ẩn;
+// đã chọn thì hiện tên lớp + tuần. Thẻ xem lại chỉ mở khi ấn nút (hiện
+// ngay tại chỗ, KHÔNG cuộn xuống dưới — bạn chốt 04/12/2026).
+function updateReviewBtn() {
+  const btn = $('btnReviewClass');
+  if (!state.lop) {
+    btn.hidden = true;
+    state.reviewOpen = false;
+    $('classReviewCard').hidden = true;
+    return;
+  }
+  btn.hidden = false;
+  btn.textContent = state.reviewOpen ? '👁 Ẩn' : `👁 Xem lại ${state.lop}`;
+}
 async function loadClassReview() {
   const card = $('classReviewCard');
-  if (!state.lop) { card.hidden = true; return; }
+  if (!state.lop) { updateReviewBtn(); return; }
   try {
     const data = await api(`/api/class-review?week=${week()}&lop=${encodeURIComponent(state.lop)}`);
-    card.hidden = false;
+    card.hidden = !state.reviewOpen;
+    updateReviewBtn();
     $('classReviewTitle').textContent = `📋 Toàn bộ lỗi của lớp ${data.lop} — tuần ${data.week}${data.locked ? ' (đã khoá)' : ''}`;
     const attTxt = data.attendance ? `Vắng chào cờ: ${esc(data.vangChaoCo || '')}` : 'Vắng chào cờ: <strong>chưa nhập</strong>';
     $('classReviewMeta').innerHTML = `${attTxt} · Tổng điểm trừ của lớp tuần này: <strong>${data.total}</strong>${data.bonusPoints ? ` · Điểm cộng: <strong>+${data.bonusPoints}</strong>` : ''}`;
@@ -353,7 +368,8 @@ async function loadClassReview() {
       catch (e) { alert(e.message); }
     }));
   } catch (e) {
-    card.hidden = false;
+    card.hidden = !state.reviewOpen;
+    updateReviewBtn();
     $('classReviewTitle').textContent = `📋 Toàn bộ lỗi của lớp ${state.lop} — tuần ${week()}`;
     $('classReviewMeta').textContent = '';
     $('classReviewList').innerHTML = `<p class="err">${esc(e.message)}</p>`;
@@ -849,6 +865,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('btnLogin').addEventListener('click', doLogin);
   $('loginPass').addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin(); });
   $('btnLogout').addEventListener('click', async () => { await api('/api/logout', { method: 'POST' }); location.reload(); });
+  $('btnReviewClass').addEventListener('click', async () => {
+    state.reviewOpen = !state.reviewOpen;
+    if (state.reviewOpen) await loadClassReview();
+    $('classReviewCard').hidden = !state.reviewOpen;
+    updateReviewBtn();
+  });
   $('weekInput').addEventListener('change', () => {
     state.week = Number($('weekInput').value) || state.week;
     localStorage.setItem('neNepWeek', state.week);
