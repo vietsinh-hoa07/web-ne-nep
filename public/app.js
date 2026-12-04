@@ -54,13 +54,23 @@ async function boot() {
   showTab(state.me.role === 'admin' ? 'summary' : 'entry');
   if (state.me.role === 'admin') loadSummary();
 }
+// Icon nhiều màu cho 6 tab chính (bạn chốt 04/12/2026 — ô icon, icon ở
+// trên, chữ ở dưới, 3 ô/hàng như web thi).
+const TAB_ICONS = {
+  entry: '<svg viewBox="0 0 24 24"><path d="M14.5 4.6l4.9 4.9L8.6 20.3H3.7v-4.9L14.5 4.6z" fill="#F59E0B"/><path d="M13.4 3.5a1.6 1.6 0 0 1 2.3 0l4.8 4.8a1.6 1.6 0 0 1-2.3 2.3l-4.8-4.8a1.6 1.6 0 0 1 0-2.3z" fill="#EC4899"/><path d="M3.7 20.3l1-3.7 2.9 2.9-3.9.8z" fill="#0369A1"/></svg>',
+  summary: '<svg viewBox="0 0 24 24"><rect x="4" y="12" width="4.4" height="7.5" rx="1" fill="#22C55E"/><rect x="9.8" y="5" width="4.4" height="14.5" rx="1" fill="#0EA5E9"/><rect x="15.6" y="9" width="4.4" height="10.5" rx="1" fill="#F59E0B"/></svg>',
+  cumulative: '<svg viewBox="0 0 24 24"><path d="M6 3h12v2h3v3a5 5 0 0 1-5 5h-.4A6 6 0 0 1 13 15.9V18h3v3H8v-3h3v-2.1A6 6 0 0 1 8.4 13H8a5 5 0 0 1-5-5V5h3V3zm-1 4v1a3 3 0 0 0 3 3V7H5zm14 0h-3v4a3 3 0 0 0 3-3V7z" fill="#F59E0B"/><path d="M8 21h8v-1.6H8V21z" fill="#B45309"/></svg>',
+  users: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4.2" fill="#F59E0B"/><path d="M3.5 21v-1.2c0-4.3 3.8-6.8 8.5-6.8s8.5 2.5 8.5 6.8V21h-17z" fill="#8B5CF6"/></svg>',
+  classes: '<svg viewBox="0 0 24 24"><circle cx="4" cy="6.2" r="1.7" fill="#EF4444"/><circle cx="4" cy="12" r="1.7" fill="#F59E0B"/><circle cx="4" cy="17.8" r="1.7" fill="#22C55E"/><rect x="8" y="5" width="13" height="2.4" rx="1.2" fill="#64748B"/><rect x="8" y="10.8" width="13" height="2.4" rx="1.2" fill="#64748B"/><rect x="8" y="16.6" width="13" height="2.4" rx="1.2" fill="#64748B"/></svg>',
+  violations: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" fill="#fff" stroke="#0EA5E9" stroke-width="1.8"/><path d="M3 9h18M9 9v11" stroke="#0EA5E9" stroke-width="1.8" fill="none"/><circle cx="15.5" cy="14.8" r="3.4" fill="#EF4444"/><path d="M13.9 14.8h3.2" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>',
+};
 function buildTabs() {
   const tabs = [];
   if (['tnxk', 'admin'].includes(state.me.role)) tabs.push(['entry', 'Nhập lỗi']);
   if (state.me.role === 'admin') {
     tabs.push(['summary', 'Tổng hợp tuần'], ['cumulative', 'Tổng điểm'], ['users', 'Tài khoản'], ['classes', 'Danh sách lớp'], ['violations', 'Bảng điểm trừ']);
   }
-  $('tabbar').innerHTML = tabs.map(([id, label]) => `<button class="tabbtn" data-tab="${id}">${label}</button>`).join('');
+  $('tabbar').innerHTML = tabs.map(([id, label]) => `<button class="tabbtn" data-tab="${id}">${TAB_ICONS[id] || ''}<span>${label}</span></button>`).join('');
   document.querySelectorAll('.tabbtn').forEach((btn) => btn.addEventListener('click', () => showTab(btn.dataset.tab)));
 }
 function showTab(id) {
