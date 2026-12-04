@@ -278,6 +278,7 @@ function syncDefaultViolations(db) {
     const cur = byId.get(def.id);
     if (!cur) { db.violations.push({ ...def }); byId.set(def.id, def); continue; }
     if (SPLIT_PARENT_IDS.has(def.id)) { cur.name = def.name; cur.short = def.short; }
+    if (def.noName !== undefined) cur.noName = def.noName;
   }
   // "Lỗi khác" (tự nhập) luôn nằm cuối danh sách (anh Sinh chốt 30/11/2026)
   const li = db.violations.findIndex((v) => v.id === 'loi-khac');
@@ -719,6 +720,9 @@ function sanitizeAiItems(db, me, week, items) {
     if (!v) {
       unsure = true;
       if (!aiReason) aiReason = `AI chưa khớp được lỗi (nó đoán: ${String(it.violationId || 'không rõ')}) — chọn lại lỗi trước khi duyệt`;
+    } else if (v.per === 'student' && v.noName) {
+      // Lỗi vắng học: không cần tên, chỉ giữ số lượng AI đọc được.
+      students = [];
     } else if (v.per === 'student') {
       students = (Array.isArray(it.students) ? it.students : []).map((s) => String(s || '').trim()).filter(Boolean);
       if (students.length) qty = students.length;
