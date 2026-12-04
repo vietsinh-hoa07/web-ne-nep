@@ -603,7 +603,10 @@ function frequentViolators(db, uptoWeek, minCount) {
   const byKey = new Map();
   for (const e of db.entries) {
     if (Number(e.week) > upto) continue;
-    const students = (Array.isArray(e.students) ? e.students : []).map((s) => String(s || '').trim()).filter(Boolean);
+    // Tên "rác" không có chữ cái nào (vd ".", "-", "…") thì LOẠI HẲN, không
+    // tổng hợp vào danh sách HS vi phạm (bạn chốt 04/12/2026). Điểm của lớp
+    // vẫn tính bình thường ở bảng tổng hợp tuần — chỉ bỏ "học sinh ma" này.
+    const students = (Array.isArray(e.students) ? e.students : []).map((s) => String(s || '').trim()).filter((s) => /\p{L}/u.test(s));
     if (!students.length) continue;
     const pts = core.entryPoints(e, db.violations);
     const perStudent = pts == null ? 0 : pts / students.length;
