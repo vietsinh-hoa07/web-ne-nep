@@ -288,7 +288,9 @@ async function loadMyEntries() {
     const data = await api(`/api/entries?week=${week()}`);
     const bdata = await api(`/api/bonus?week=${week()}`).catch(() => ({ items: [] }));
     $('myEntriesTitle').textContent = state.me.role === 'admin' ? `Tất cả lỗi tuần ${week()}` : `Lỗi của tôi — tuần ${week()}`;
-    const bonusHtml = (bdata.items || []).map((b) => {
+    const bonusHtml = (bdata.items || []).slice()
+      .sort((a, b) => String(a.lop).localeCompare(String(b.lop)) || String(a.createdAt || '').localeCompare(String(b.createdAt || '')))
+      .map((b) => {
       const mine = state.me.role === 'admin' || b.createdBy === state.me.id;
       const when = b.createdAt ? new Date(b.createdAt).toLocaleString('vi-VN') : '';
       return `<div class="entry-row">
