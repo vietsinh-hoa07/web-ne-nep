@@ -7,7 +7,7 @@ const state = {
   currentNamHoc: '', week: Number(localStorage.getItem('neNepWeek')) || 12,
   source: 'TNXK', lop: null, violationId: null, editingId: null,
   classYearFilter: '',
-  drafts: [], zaloImages: [],
+  drafts: [], zaloImages: [], zaloSnapshot: null,
 };
 
 async function api(path, opts = {}) {
@@ -344,6 +344,18 @@ async function loadDrafts() {
     const data = await api(`/api/drafts?week=${week()}`);
     state.drafts = data.drafts || [];
     renderDrafts();
+    // Duyệt hết hàng chờ của tuần đã tách -> tự xoá tin gốc (chữ + ảnh) khỏi
+    // ô nhập cho khỏi chiếm dung lượng (bạn chốt 04/12/2026). Chỉ xoá khi ô
+    // nhập còn nguyên đúng nội dung đã tách — đã sửa/dán tin mới thì thôi.
+    const snap = state.zaloSnapshot;
+    if (snap && Number(snap.week) === Number(week()) && state.drafts.length === 0
+      && $('zaloText').value === snap.text && state.zaloImages.length === snap.imgs) {
+      state.zaloSnapshot = null;
+      if (snap.text || snap.imgs) {
+        clearZaloInput();
+        $('zaloOk').textContent = 'Đã duyệt hết hàng chờ — tin gốc đã tự xoá để khỏi chiếm dung lượng.';
+      }
+    }
   } catch { /* hàng chờ không tải được thì bỏ qua, không chặn việc nhập tay */ }
 }
 function renderDrafts() {
@@ -424,6 +436,7 @@ async function parseZalo() {
   btn.disabled = true; btn.textContent = '🤖 Đang tách…';
   try {
     const data = await api('/api/ai/parse', { method: 'POST', body: { week: week(), text: $('zaloText').value, images: state.zaloImages } });
+    state.zaloSnapshot = { week: week(), text: $('zaloText').value, imgs: state.zaloImages.length };
     // KHÔNG xoá tin gốc sau khi tách (bạn chốt 04/12/2026): giữ nguyên tin
     // nhắn + ảnh ở ô trên để đối chiếu với hàng chờ xem AI tách đúng chưa;
     // muốn dọn thì bấm nút "Xoá tin đã dán".
@@ -438,6 +451,7 @@ async function parseZalo() {
 function clearZaloInput() {
   $('zaloText').value = ''; state.zaloImages = []; $('zaloImages').value = ''; $('zaloImgInfo').textContent = '';
   $('zaloErr').textContent = ''; $('zaloOk').textContent = '';
+  state.zaloSnapshot = null;
 }
 function collectDraftPatch(id) {
   const row = document.querySelector(`[data-did="${id}"]`);
