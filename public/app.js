@@ -424,14 +424,20 @@ async function parseZalo() {
   btn.disabled = true; btn.textContent = '🤖 Đang tách…';
   try {
     const data = await api('/api/ai/parse', { method: 'POST', body: { week: week(), text: $('zaloText').value, images: state.zaloImages } });
-    $('zaloText').value = ''; state.zaloImages = []; $('zaloImages').value = ''; $('zaloImgInfo').textContent = '';
+    // KHÔNG xoá tin gốc sau khi tách (bạn chốt 04/12/2026): giữ nguyên tin
+    // nhắn + ảnh ở ô trên để đối chiếu với hàng chờ xem AI tách đúng chưa;
+    // muốn dọn thì bấm nút "Xoá tin đã dán".
     const ignTxt = data.ignored ? ` Bỏ qua ${data.ignored} dòng không phải lỗi (trò chuyện, nhắc lịch).` : '';
     const skipTxt = (data.skipped && data.skipped.length)
       ? ` Không đưa vào hàng chờ ${data.skipped.length} dòng (${data.skipped.map((s) => `${s.lop}: ${s.reason}`).join('; ')}).` : '';
-    $('zaloOk').textContent = `Đã tách ${data.created.length} dòng vào hàng chờ duyệt bên dưới.${ignTxt}${skipTxt}`;
+    $('zaloOk').textContent = `Đã tách ${data.created.length} dòng vào hàng chờ duyệt bên dưới.${ignTxt}${skipTxt} Tin gốc vẫn giữ ở ô trên để đối chiếu — kiểm tra xong bấm "Xoá tin đã dán" (đừng bấm tách lại kẻo trùng dòng chờ).`;
     await loadDrafts();
   } catch (e) { $('zaloErr').textContent = e.message; }
   finally { btn.disabled = false; btn.textContent = '🤖 AI tách lỗi'; }
+}
+function clearZaloInput() {
+  $('zaloText').value = ''; state.zaloImages = []; $('zaloImages').value = ''; $('zaloImgInfo').textContent = '';
+  $('zaloErr').textContent = ''; $('zaloOk').textContent = '';
 }
 function collectDraftPatch(id) {
   const row = document.querySelector(`[data-did="${id}"]`);
@@ -829,6 +835,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     loadSummary();
   });
   $('btnZaloParse').addEventListener('click', parseZalo);
+  $('btnZaloClear').addEventListener('click', clearZaloInput);
   $('btnApproveSure').addEventListener('click', approveSure);
   $('zaloImages').addEventListener('change', async (ev) => {
     const files = [...ev.target.files].slice(0, 6);
