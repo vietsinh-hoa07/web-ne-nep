@@ -112,3 +112,9 @@ tr.top3 td { background: #f0f9ff; }
 .viol-points input { width: 84px; margin: 0; text-align: center; }
 textarea { font-family: inherit; }
 code { background: #f1f5f9; padding: 1px 5px; border-radius: 5px; }
+
+/* Nút ✓ xanh bật chế độ xem lại theo lớp (bạn mô tả 04/12/2026): ấn ✓
+   rồi ấn vào lớp, khung kết quả của lớp hiện đè lên lưới lớp. */
+#btnReviewClass { background: #22c55e; border-color: #16a34a; color: #fff; font-weight: 700; }
+#btnReviewClass:hover { background: #16a34a; }
+#btnReviewClass.active { background: #15803d; border-color: #14532d; box-shadow: inset 0 0 0 2px #bbf7d0; }
