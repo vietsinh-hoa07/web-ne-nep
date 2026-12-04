@@ -5,7 +5,7 @@ const $ = (id) => document.getElementById(id);
 const state = {
   me: null, classes: [], allClasses: [], violations: [], weeks: {},
   currentNamHoc: '', week: Number(localStorage.getItem('neNepWeek')) || 12,
-  source: 'TNXK', lop: null, violationId: null, editingId: null, reviewMode: false, reviewLop: null,
+  source: 'TNXK', lop: null, violationId: null, editingId: null, reviewMode: false, reviewLop: null, violListOpen: false,
   classYearFilter: '',
   drafts: [], zaloImages: [], zaloSnapshot: null,
 };
@@ -117,7 +117,7 @@ function buildViolations() {
   document.querySelectorAll('.chip-src').forEach((b) => {
     b.hidden = !allowed.includes(b.dataset.src);
     b.classList.toggle('primary', b.dataset.src === state.source);
-    b.onclick = () => { state.source = b.dataset.src; state.violationId = null; buildViolations(); refreshDetailForm(); };
+    b.onclick = () => { state.source = b.dataset.src; state.violationId = null; state.violListOpen = true; buildViolations(); refreshDetailForm(); };
   });
   const groups = new Map();
   const others = []; // Lỗi khác (tự nhập) luôn nằm CUỐI CÙNG (anh Sinh chốt)
@@ -137,21 +137,37 @@ function buildViolations() {
     </div>` : '') + `
     <div class="muc-title">Điểm cộng</div>
     <div class="violchips"><button class="violchip ${state.violationId === '__bonus__' ? 'sel' : ''}" data-vid="__bonus__">Điểm cộng phong trào <span class="pts">cộng điểm</span></button></div>`;
-  // Ấn Nguồn TNXK/SĐB thì danh sách lỗi TRƯỢT TỪ PHẢI QUA — bạn yêu
-  // cầu 04/12/2026 (buildViolations chạy lại mỗi lần đổi nguồn).
+  // Danh sách lỗi mặc định ẨN cho trang gọn; ấn Nguồn TNXK/SĐB mới
+  // TRƯỢT TỪ PHẢI QUA, vuốt qua phải thì trượt ra và ẩn hẳn, mục 3
+  // dồn lên — bạn chốt 04/12/2026.
   const vg = $('violationGroups');
-  vg.classList.remove('slidein');
-  void vg.offsetWidth; // ép hiệu ứng chạy lại từ đầu
-  vg.classList.add('slidein');
+  vg.hidden = !state.violListOpen;
+  $('violHint').hidden = !state.violListOpen;
+  vg.classList.remove('slideout');
+  if (state.violListOpen) {
+    vg.classList.remove('slidein');
+    void vg.offsetWidth; // ép hiệu ứng chạy lại từ đầu
+    vg.classList.add('slidein');
+  }
   document.querySelectorAll('.violchip').forEach((chip) => chip.addEventListener('click', () => {
     // Ấn lại đúng lỗi đang chọn = bỏ chọn (giống chip lớp)
     const deselect = state.violationId === chip.dataset.vid;
     state.violationId = deselect ? null : chip.dataset.vid;
     document.querySelectorAll('.violchip').forEach((x) => x.classList.toggle('sel', x.dataset.vid === state.violationId));
     refreshDetailForm();
-    // Chọn lỗi xong tự cuộn tới phần số lượng/tên HS ngay bên dưới (bỏ chọn thì đứng yên)
-    if (!deselect) $('detailSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // Chọn xong KHÔNG tự cuộn xuống nữa — vuốt qua phải để ẩn danh
+    // sách, mục 3 dồn lên ngay tại chỗ (bạn chốt 04/12/2026).
   }));
+}
+// Ẩn danh sách lỗi: trượt ra phải rồi giấu hẳn để mục 3 dồn lên.
+function hideViolList() {
+  if (!state.violListOpen) return;
+  state.violListOpen = false;
+  const vg = $('violationGroups');
+  $('violHint').hidden = true;
+  vg.classList.remove('slidein');
+  vg.classList.add('slideout');
+  setTimeout(() => { vg.hidden = true; vg.classList.remove('slideout'); }, 240);
 }
 // Số ô tên học sinh LUÔN bằng số lượng khi lỗi tính theo học sinh; thay đổi
 // số lượng thì thêm/bớt ô, giữ lại tên đã gõ ở các ô còn tồn tại.
@@ -914,6 +930,20 @@ document.addEventListener('DOMContentLoaded', async () => {
     syncReviewBtn();
     applyReviewLock();
   });
+  // Vuốt QUA PHẢI trên danh sách lỗi -> danh sách trượt ra và ẩn hẳn,
+  // mục 3 dồn lên (bạn chốt 04/12/2026).
+  let violSwipeX = null, violSwipeY = null;
+  const vgSwipe = $('violationGroups');
+  vgSwipe.addEventListener('touchstart', (e) => {
+    const t = e.changedTouches[0]; violSwipeX = t.clientX; violSwipeY = t.clientY;
+  }, { passive: true });
+  vgSwipe.addEventListener('touchend', (e) => {
+    if (violSwipeX == null) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - violSwipeX, dy = t.clientY - violSwipeY;
+    violSwipeX = null;
+    if (dx > 60 && Math.abs(dy) < 50) hideViolList();
+  }, { passive: true });
   $('btnCloseReview').addEventListener('click', closeReview);
   $('weekInput').addEventListener('change', () => {
     state.week = Number($('weekInput').value) || state.week;
