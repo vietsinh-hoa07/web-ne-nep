@@ -35,6 +35,12 @@ label.inline { display: inline-flex; align-items: center; gap: 8px; }
 #tabbar .tabbtn { background: #fff; color: #334155; border: 1.5px solid #cbd5e1; border-radius: 12px; padding: 10px 2px 8px; font-size: .86rem; font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 #tabbar .tabbtn svg { width: 30px; height: 30px; display: block; }
 #tabbar .tabbtn.active { background: #e0f2fe; color: #075985; border: 2px solid #0ea5e9; font-weight: 700; }
+/* 2 tab trang tra cứu GVCN: cùng kiểu ô icon như trang chính (bạn chốt
+   04/12/2026), mỗi ô nửa hàng. */
+.tctabs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.tctabs .tabbtn { background: #fff; color: #334155; border: 1.5px solid #cbd5e1; border-radius: 12px; padding: 10px 2px 8px; font-size: .86rem; font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.tctabs .tabbtn svg { width: 30px; height: 30px; display: block; }
+.tctabs .tabbtn.active { background: #e0f2fe; color: #075985; border: 2px solid #0ea5e9; font-weight: 700; }
 /* Lưới chọn lớp: 42 lớp, nút gọn để đỡ phải cuộn (phương án A) */
 .classgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; }
 /* Viền nút lớp theo KHỐI (anh Sinh chốt): 10 hồng nhạt, 11 vàng, 12 xanh nhạt */
