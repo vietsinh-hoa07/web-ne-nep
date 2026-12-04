@@ -62,10 +62,14 @@ label.inline { display: inline-flex; align-items: center; gap: 8px; }
 .entrycard h3.sect-first { margin: 0 0 8px; }
 /* Thanh Lưu phiếu ghim đáy màn hình khi ở tab Nhập phiếu */
 #tab-entry { padding-bottom: 92px; }
-.savebar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; background: #fff; border-top: 1.5px solid #0ea5e9; box-shadow: 0 -3px 12px rgba(0,0,0,.12); }
-.savebar-in { max-width: 920px; margin: 0 auto; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.savebar-info { font-weight: 600; font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.savebar .btn.primary { padding: 12px 22px; font-size: 1.05rem; }
+/* Nút Lưu lỗi nằm ngay cuối thẻ Chi tiết, bên phải dòng Điểm lỗi —
+   bỏ thanh ghim đáy theo yêu cầu của bạn 04/12/2026. */
+.saverow { justify-content: space-between; align-items: center; margin-top: 10px; }
+.saverow .score-line { margin: 0; }
+#btnSaveEntry { padding: 12px 22px; font-size: 1.05rem; }
+/* Vòng quay khi đang lưu (bạn dặn 04/12/2026: phải thấy đang lưu) */
+.spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(255,255,255,.45); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; vertical-align: -2px; margin-right: 7px; }
+@keyframes spin { to { transform: rotate(360deg); } }
 /* Nút nổi lên đầu trang: chỉ hiện khi đã lướt sâu, nằm trên thanh Lưu phiếu */
 .btn-top { position: fixed; right: 14px; bottom: 84px; z-index: 61; width: 46px; height: 46px; border-radius: 50%; border: none; background: #0369a1; color: #fff; font-size: 1.25rem; line-height: 1; cursor: pointer; box-shadow: 0 4px 14px rgba(3,105,161,.45); }
 .btn-top:active { background: #075985; }
