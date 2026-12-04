@@ -168,18 +168,34 @@ function hideViolList() {
   $('violationGroups').classList.remove('open');
   $('violScrim').hidden = true;
 }
-// Số ô tên học sinh LUÔN bằng số lượng khi lỗi tính theo học sinh; thay đổi
-// số lượng thì thêm/bớt ô, giữ lại tên đã gõ ở các ô còn tồn tại.
+// Ô tên học sinh GỘP thành một ô duy nhất (bạn chốt 05/12/2026): gõ
+// tên cách nhau bằng dấu phẩy, chấm phẩy, dấu chấm hoặc xuống dòng —
+// "An, Nam", "An;Nam", "An. Nam", "An , Nam" đều tách được. Web tự
+// đếm, Số lượng tự lấy theo số tên đếm được.
+function parseStudentNames(text) {
+  return String(text || '')
+    .split(/[,;.\n]+/)
+    .map((s) => s.trim().replace(/\s+/g, ' '))
+    .filter((s) => /\p{L}/u.test(s));
+}
 function syncStudentInputs() {
   const v = viol();
   const box = $('studentNamesBox');
-  if (!v || v.per !== 'student' || v.noName) { box.hidden = true; $('studentNames').innerHTML = ''; return; }
+  if (!v || v.per !== 'student' || v.noName) { box.hidden = true; return; }
   box.hidden = false;
-  const qty = Math.max(1, Number($('qtyInput').value) || 1);
-  const current = [...document.querySelectorAll('#studentNames input')].map((i) => i.value);
-  $('studentNames').innerHTML = Array.from({ length: qty }, (_, i) =>
-    `<input type="text" placeholder="Tên học sinh ${i + 1}" value="${esc(current[i] || '')}">`).join('');
-  document.querySelectorAll('#studentNames input').forEach((i) => i.addEventListener('input', updatePointsPreview));
+  syncQtyFromNames();
+}
+// Số lượng của lỗi theo học sinh = số tên đếm được trong ô gộp; ô Số
+// lượng khóa lại (chỉ để nhìn) tránh lệch giữa số lượng và số tên.
+function syncQtyFromNames() {
+  const v = viol();
+  if (!v || v.per !== 'student' || v.noName) return;
+  const n = currentStudents().length;
+  $('qtyInput').value = n;
+  $('studentCountHint').textContent = n
+    ? `Đã đếm: ${n} học sinh`
+    : 'Chưa đếm được tên nào — nhớ cách nhau bằng dấu phẩy, chấm phẩy hoặc dấu chấm';
+  updatePointsPreview();
 }
 // Dòng "Đang chọn" ở đầu mục 3: hiện to rõ lỗi đang chọn + điểm để
 // đối chiếu, chống chọn nhầm — bạn duyệt ý này 04/12/2026.
@@ -201,7 +217,7 @@ function refreshDetailForm() {
   $('unitHint').textContent = !v ? 'Chọn 1 lỗi ở bước 2' :
     v.bonus ? 'Điểm cộng: nhập số điểm cộng + ghi phong trào / lý do ở ô Ghi chú' :
     v.noName ? `Tính theo học sinh (${v.points} điểm/HS) — chỉ nhập SỐ LƯỢNG vắng, không cần tên (đã có trong sổ đầu bài)` :
-    v.per === 'student' ? `Tính theo học sinh (${v.points} điểm/HS) — nhập đủ tên từng em` :
+    v.per === 'student' ? `Tính theo học sinh (${v.points} điểm/HS) — gõ tên vào ô Tên học sinh, web tự đếm số lượng` :
     v.special === 'muc8' ? 'Mục 8: điểm tự tính bằng điểm trừ lớn nhất của một lớp trong tuần, chốt khi khóa tuần' :
     v.manual ? 'Lỗi khác: tự nhập điểm trừ + ghi mô tả ở ghi chú' :
     `Tính theo ${ { lan: 'lần/lớp', tiet: 'tiết', gio: 'giờ', count: 'số đếm' }[v.per] || 'lần' } (${v.points} điểm/đơn vị) — không nhập tên`;
@@ -212,16 +228,21 @@ function refreshDetailForm() {
   const showNote = !!(v && (v.bonus || v.manual || v.noName || v.id === 'vi-pham-giao-thong' || v.id === 've-sinh-khong-dat' || (v.muc === 1 && v.source === 'SDB')));
   $('noteRow').hidden = !showNote;
   if (!showNote && !state.editingId) $('noteInput').value = '';
+  // Lỗi theo học sinh: Số lượng do web tự đếm theo tên nên khóa ô lại
+  const isStudent = !!(v && v.per === 'student' && !v.noName);
+  $('qtyInput').disabled = isStudent;
+  $('qtyMinus').disabled = isStudent;
+  $('qtyPlus').disabled = isStudent;
   syncStudentInputs();
   updatePointsPreview();
   updateChosenLine();
 }
 function currentStudents() {
-  return [...document.querySelectorAll('#studentNames input')].map((i) => i.value.trim()).filter(Boolean);
+  return parseStudentNames($('studentNamesText').value);
 }
 function updatePointsPreview() {
   const v = viol();
-  const qty = Math.max(0, Number($('qtyInput').value) || 0);
+  const qty = (v && v.per === 'student' && !v.noName) ? currentStudents().length : Math.max(0, Number($('qtyInput').value) || 0);
   let pts = '—';
   if (v) {
     if (v.bonus) pts = '+' + (Number($('bonusPoints').value) || 0);
@@ -271,13 +292,13 @@ async function saveEntry() {
     } catch (e) { setSaving(false); $('entryErr').textContent = e.message; }
     return;
   }
-  const qty = Number($('qtyInput').value);
   const students = v.per === 'student' && !v.noName ? currentStudents() : [];
-  // Chặn ngay tại form: số tên khác số lượng thì không cho lưu (server cũng chặn lại)
-  if (v.per === 'student' && !v.noName && students.length !== qty) {
-    $('entryErr').textContent = `Số lượng là ${qty} nhưng mới nhập ${students.length} tên — phải nhập đủ ${qty} tên học sinh`;
+  // Số lượng tự đếm theo tên trong ô gộp; chưa có tên nào thì không cho lưu
+  if (v.per === 'student' && !v.noName && !students.length) {
+    $('entryErr').textContent = 'Chưa nhập tên học sinh — gõ tên vào ô Tên học sinh, cách nhau bằng dấu phẩy';
     return;
   }
+  const qty = v.per === 'student' && !v.noName ? students.length : Number($('qtyInput').value);
   const payload = {
     week: week(), source: state.source, lop: state.lop, violationId: v.id,
     qty, students, note: $('noteInput').value,
@@ -289,7 +310,7 @@ async function saveEntry() {
     else await api('/api/entries', { method: 'POST', body: payload });
     state.editingId = null;
     $('btnCancelEdit').hidden = true;
-    $('noteInput').value = ''; $('qtyInput').value = 1; syncStudentInputs(); updatePointsPreview();
+    $('noteInput').value = ''; $('studentNamesText').value = ''; $('qtyInput').value = 1; syncStudentInputs(); updatePointsPreview();
     setSaving(false);
     flashSaved();
     loadMyEntries(); refreshReviewOverlay();
@@ -311,12 +332,9 @@ function beginEditEntry(e) {
   state.editingId = e.id; state.lop = e.lop; state.source = e.source; state.violationId = e.violationId;
   buildClassGrid(); buildViolations();
   $('qtyInput').value = e.qty; $('noteInput').value = e.note || '';
+  $('studentNamesText').value = (e.students || []).join(', ');
   if (e.manualPoints != null) $('manualPoints').value = e.manualPoints;
   refreshDetailForm();
-  (e.students || []).forEach((name, i) => {
-    const input = document.querySelectorAll('#studentNames input')[i];
-    if (input) input.value = name;
-  });
   $('btnCancelEdit').hidden = false;
   loadAttendanceForClass(); refreshReviewOverlay();
   // Ấn Sửa thì cuộn THẲNG tới mục "3. Chi tiết lỗi" (chổ dấu +/− số
@@ -972,6 +990,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     loadMyEntries(); loadAttendanceForClass(); loadDrafts(); refreshReviewOverlay();
     if (state.me && state.me.role === 'admin') loadSummary();
   });
+  $('studentNamesText').addEventListener('input', syncQtyFromNames);
   $('qtyMinus').addEventListener('click', () => { $('qtyInput').value = Math.max(1, (Number($('qtyInput').value) || 1) - 1); syncStudentInputs(); updatePointsPreview(); });
   $('qtyPlus').addEventListener('click', () => { $('qtyInput').value = (Number($('qtyInput').value) || 1) + 1; syncStudentInputs(); updatePointsPreview(); });
   $('qtyInput').addEventListener('input', () => { syncStudentInputs(); updatePointsPreview(); });
