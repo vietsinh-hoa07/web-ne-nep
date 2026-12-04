@@ -312,6 +312,7 @@ async function loadMyEntries() {
       if (e) beginEditEntry(e);
     }));
   } catch (e) { $('myEntries').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+  applyReviewLock();
 }
 
 // ---------- Xem lại theo lớp (bạn yêu cầu 04/12/2026) ----------
@@ -325,6 +326,18 @@ async function loadMyEntries() {
 function syncReviewBtn() {
   $('btnReviewClass').classList.toggle('active', state.reviewMode);
   $('reviewHint').hidden = !state.reviewMode;
+}
+// Đang xem lại thì VÔ HIỆU HOÁ mọi nút/ô nhập phía dưới trong tab Nhập
+// lỗi (trừ lưới lớp, nút ✓ và khung xem lại) để tránh nhập nhầm — bạn
+// dặn thêm 04/12/2026. Tắt xem lại thì mở khoá lại. Các danh sách được
+// vẽ lại (lỗi của tôi, hàng chờ duyệt, danh sách lỗi) đều gọi lại hàm
+// này ở cuối để phần tử mới sinh ra cũng bị khoá khi đang xem lại.
+function applyReviewLock() {
+  const dis = state.reviewMode;
+  document.querySelectorAll('#tab-entry button, #tab-entry input, #tab-entry select, #tab-entry textarea').forEach((el) => {
+    if (el.id === 'btnReviewClass' || el.closest('#classGrid') || el.closest('#reviewOverlay')) return;
+    el.disabled = dis;
+  });
 }
 function reviewRowHtml(e) {
   const names = (e.students || []).length ? ` — ${esc(e.students.join(', '))}` : '';
@@ -501,6 +514,7 @@ function renderDrafts() {
       ${actions}
     </div>`;
   }).join('');
+  applyReviewLock();
 }
 async function downscaleImage(file) {
   const url = URL.createObjectURL(file);
@@ -871,6 +885,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     state.reviewMode = !state.reviewMode;
     if (!state.reviewMode) closeReview();
     syncReviewBtn();
+    applyReviewLock();
   });
   $('btnCloseReview').addEventListener('click', closeReview);
   $('weekInput').addEventListener('change', () => {
