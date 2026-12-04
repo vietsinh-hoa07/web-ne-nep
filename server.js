@@ -521,6 +521,17 @@ function serveFile(res, file) {
 }
 const newId = () => crypto.randomUUID();
 const weekLocked = (db, week) => Boolean(db.weeks && db.weeks[String(week)] && db.weeks[String(week)].locked);
+// Tuần khóa MỚI NHẤT trong các tuần đã khóa (null nếu chưa khóa tuần nào).
+const latestLockedWeek = (db) => {
+  const ws = Object.keys(db.weeks || {}).filter((w) => db.weeks[w] && db.weeks[w].locked).map(Number).filter((n) => n > 0);
+  return ws.length ? Math.max(...ws) : null;
+};
+// Quyền sửa dữ liệu của TNXK theo tuần — bạn chốt 04/12/2026: tuần chưa
+// khóa thì sửa bình thường; tuần ĐÃ khóa thì chỉ sửa được ở tuần khóa
+// MỚI NHẤT, các tuần khóa cũ hơn giữ nguyên (số đã gửi GVCN các tuần đó
+// không đổi nữa).
+const tnxkCanEditWeek = (db, week) => !weekLocked(db, week) || Number(week) === latestLockedWeek(db);
+const lockedDenyMsg = (db, week) => `Tuần ${week} đã khóa từ lâu — chỉ sửa được ở tuần khóa mới nhất (tuần ${latestLockedWeek(db)})`;
 function weekAttendance(db, week) {
   const out = {};
   for (const [key, val] of Object.entries(db.attendance || {})) {
@@ -751,7 +762,7 @@ function sanitizeAiItems(db, me, week, items) {
 // và duyệt hàng loạt. KHÔNG tự thay đổi dữ liệu ở đây.
 function draftToOfficial(db, me, d) {
   const isAdmin = me.role === 'admin';
-  if (!isAdmin && weekLocked(db, d.week)) return { error: `Tuần ${d.week} đã khóa` };
+  if (!isAdmin && !tnxkCanEditWeek(db, d.week)) return { error: lockedDenyMsg(db, d.week) };
   if (!isAdmin && !canAccessClass(me, d.lop)) return { error: `Lớp ${d.lop} không thuộc khối bạn phụ trách` };
   if (d.kind === 'attendance') {
     const p = Number(d.p);
@@ -996,7 +1007,10 @@ const handler = async (req, res) => {
       if (p === '/api/entries' && req.method === 'GET') {
         const week = Number(url.searchParams.get('week'));
         let list = db.entries.filter((e) => !week || e.week === week);
-        if (me.role === 'tnxk') list = list.filter((e) => e.createdBy === me.id);
+        // TNXK thấy TOÀN BỘ lỗi của các lớp thuộc khối mình phụ trách
+        // (ai nhập cũng thấy) để rà soát và sửa — bạn chốt 04/12/2026;
+        // trước đây mỗi TNXK chỉ thấy lỗi do chính mình nhập.
+        if (me.role === 'tnxk') list = list.filter((e) => canAccessClass(me, e.lop));
         // Thứ tự hiện lỗi: THEO LỚP (10A01, 10A02, …) để dễ dò lại,
         // trong cùng lớp thì theo thời gian nhập — bạn dặn 04/12/2026
         // (trước đây sắp mới nhất lên đầu theo thời gian nhập).
@@ -1034,7 +1048,7 @@ const handler = async (req, res) => {
         if (!isAdmin && !canAccessClass(me, body.lop)) {
           return send(res, 403, { error: `Lớp ${body.lop || '?'} không thuộc khối bạn phụ trách (${(me.khoi || []).join(', ') || 'chưa được gán khối'})` });
         }
-        if (!isAdmin && weekLocked(db, body.week)) return send(res, 403, { error: `Tuần ${body.week} đã khóa, không nhập thêm được` });
+        if (!isAdmin && !tnxkCanEditWeek(db, body.week)) return send(res, 403, { error: lockedDenyMsg(db, body.week) });
         if (!weekClasses(db, body.week).some((c) => c.lop === body.lop)) return send(res, 400, { error: 'Lớp không có trong danh sách của tuần này' });
         const check = core.validateEntryInput(body, db.violations);
         if (!check.ok) return send(res, 400, { error: check.errors.join('; ') });
@@ -1057,10 +1071,12 @@ const handler = async (req, res) => {
         const idx = db.entries.findIndex((e) => e.id === entryMatch[1]);
         if (idx < 0) return send(res, 404, { error: 'Không tìm thấy phiếu' });
         const entry = db.entries[idx];
-        if (!isAdmin && entry.createdBy !== me.id) return send(res, 403, { error: 'Bạn chỉ sửa/xóa được phiếu của chính mình' });
+        // TNXK sửa/xoá được MỌI phiếu của lớp thuộc khối mình (ai nhập
+        // cũng sửa được) — bạn chốt 04/12/2026; vẫn giữ chặn nguồn
+        // không được cấp và chặn tuần khóa cũ (tnxkCanEditWeek).
         if (!isAdmin && !canUseSource(me, entry.source)) return send(res, 403, { error: 'Bạn không được cấp quyền với nguồn của phiếu này' });
-        if (!isAdmin && !canAccessClass(me, entry.lop)) return send(res, 403, { error: 'Lớp này không còn thuộc khối bạn phụ trách' });
-        if (!isAdmin && weekLocked(db, entry.week)) return send(res, 403, { error: `Tuần ${entry.week} đã khóa` });
+        if (!isAdmin && !canAccessClass(me, entry.lop)) return send(res, 403, { error: 'Lớp này không thuộc khối bạn phụ trách' });
+        if (!isAdmin && !tnxkCanEditWeek(db, entry.week)) return send(res, 403, { error: lockedDenyMsg(db, entry.week) });
         if (req.method === 'DELETE') {
           db.entries.splice(idx, 1);
           await deleteEntryById(entry.id); // xóa đúng field/phần tử của phiếu này ở kho phiếu
@@ -1082,7 +1098,7 @@ const handler = async (req, res) => {
         const body = await readBody(req);
         if (!isAdmin && !canAccessClass(me, body.lop)) return send(res, 403, { error: 'Lớp không thuộc khối bạn phụ trách' });
         const week = Number(body.week);
-        if (!isAdmin && weekLocked(db, week)) return send(res, 403, { error: `Tuần ${week} đã khóa` });
+        if (!isAdmin && !tnxkCanEditWeek(db, week)) return send(res, 403, { error: lockedDenyMsg(db, week) });
         const pCount = Math.max(0, Number(body.p) || 0);
         const kpCount = Math.max(0, Number(body.kp) || 0);
         ensureWeekSnapshot(db, week);
@@ -1137,7 +1153,7 @@ const handler = async (req, res) => {
         if (!Number.isInteger(points) || points <= 0 || points > 1000) return send(res, 400, { error: 'Điểm cộng phải là số nguyên dương (tối đa 1000)' });
         if (!reason || reason.length > 200) return send(res, 400, { error: 'Cần ghi phong trào / lý do cộng điểm' });
         if (!isAdmin && !canAccessClass(me, lop)) return send(res, 403, { error: 'Lớp không thuộc khối bạn phụ trách' });
-        if (!isAdmin && weekLocked(db, week)) return send(res, 403, { error: `Tuần ${week} đã khóa, không cộng điểm thêm được` });
+        if (!isAdmin && !tnxkCanEditWeek(db, week)) return send(res, 403, { error: lockedDenyMsg(db, week) });
         const item = {
           id: 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
           week, lop, points, reason,
@@ -1151,8 +1167,8 @@ const handler = async (req, res) => {
         const id = decodeURIComponent(p.slice('/api/bonus/'.length));
         const item = (db.bonus || []).find((b) => b.id === id);
         if (!item) return send(res, 404, { error: 'Không thấy mục điểm cộng này' });
-        if (!isAdmin && item.createdBy !== me.id) return send(res, 403, { error: 'Bạn chỉ xóa được điểm cộng của chính mình' });
-        if (!isAdmin && weekLocked(db, item.week)) return send(res, 403, { error: `Tuần ${item.week} đã khóa` });
+        if (!isAdmin && !canAccessClass(me, item.lop)) return send(res, 403, { error: 'Lớp không thuộc khối bạn phụ trách' });
+        if (!isAdmin && !tnxkCanEditWeek(db, item.week)) return send(res, 403, { error: lockedDenyMsg(db, item.week) });
         db.bonus = db.bonus.filter((b) => b.id !== id);
         await saveDB(db);
         return send(res, 200, { ok: true });
@@ -1165,7 +1181,7 @@ const handler = async (req, res) => {
         const body = await readBody(req, 15 * 1024 * 1024);
         const week = Number(body.week) || 0;
         if (!week) return send(res, 400, { error: 'Chưa chọn tuần' });
-        if (!isAdmin && weekLocked(db, week)) return send(res, 403, { error: `Tuần ${week} đã khóa, không nhập thêm được` });
+        if (!isAdmin && !tnxkCanEditWeek(db, week)) return send(res, 403, { error: lockedDenyMsg(db, week) });
         const text = String(body.text || '');
         const images = [];
         for (const s of (Array.isArray(body.images) ? body.images.slice(0, 6) : [])) {
