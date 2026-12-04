@@ -182,6 +182,21 @@ function syncStudentInputs() {
     `<input type="text" placeholder="Tên học sinh ${i + 1}" value="${esc(current[i] || '')}">`).join('');
   document.querySelectorAll('#studentNames input').forEach((i) => i.addEventListener('input', updatePointsPreview));
 }
+// Dòng "Đang chọn" ở đầu mục 3: hiện to rõ lỗi đang chọn + điểm để
+// đối chiếu, chống chọn nhầm — bạn duyệt ý này 04/12/2026.
+function updateChosenLine() {
+  const el = $('chosenLine');
+  if (!el) return;
+  const v = viol();
+  if (!v) {
+    el.className = 'chosen-line none';
+    el.textContent = 'Chưa chọn lỗi — ấn Nguồn TNXK hoặc SĐB ở mục 2 để mở danh sách lỗi.';
+    return;
+  }
+  el.className = 'chosen-line';
+  const pts = v.bonus ? 'cộng điểm' : v.special === 'muc8' ? 'điểm tự tính khi khóa tuần' : v.manual ? 'tự nhập điểm trừ' : `${v.points} điểm${v.per === 'student' ? '/HS' : ''}`;
+  el.textContent = `Đang chọn: ${v.name} (${pts})`;
+}
 function refreshDetailForm() {
   const v = viol();
   $('unitHint').textContent = !v ? 'Chọn 1 lỗi ở bước 2' :
@@ -200,6 +215,7 @@ function refreshDetailForm() {
   if (!showNote && !state.editingId) $('noteInput').value = '';
   syncStudentInputs();
   updatePointsPreview();
+  updateChosenLine();
 }
 function currentStudents() {
   return [...document.querySelectorAll('#studentNames input')].map((i) => i.value.trim()).filter(Boolean);
