@@ -108,17 +108,14 @@
           <label>Ghi chú</label>
           <input type="text" id="noteInput" placeholder="Ghi chú thêm (không bắt buộc, trừ lỗi phát sinh khác)">
         </div>
-        <p class="score-line">Điểm lỗi: <strong id="pointsPreview">0</strong></p>
-        <p class="err" id="entryErr"></p>
-      </div>
-      <div class="savebar" id="saveBar">
-        <div class="savebar-in">
-          <span class="savebar-info" id="saveBarInfo">Chưa chọn lớp/lỗi</span>
+        <div class="flex saverow">
+          <p class="score-line">Điểm lỗi: <strong id="pointsPreview">0</strong></p>
           <span class="flex">
             <button class="btn" id="btnCancelEdit" hidden>Hủy sửa</button>
             <button class="btn primary" id="btnSaveEntry">💾 Lưu lỗi</button>
           </span>
         </div>
+        <p class="err" id="entryErr"></p>
       </div>
       <div class="card">
         <h3>📋 Nhập lỗi từ tin nhắn hoặc ảnh — AI tách lỗi</h3>
