@@ -95,7 +95,7 @@ function buildClassGrid() {
     state.lop = deselect ? null : chip.dataset.lop;
     document.querySelectorAll('.classchip').forEach((x) => x.classList.toggle('sel', x.dataset.lop === state.lop));
     $('lopChosen').textContent = state.lop ? `— đang chọn: ${state.lop}` : '';
-    loadAttendanceForClass(); updateSaveBar(); refreshReviewOverlay();
+    loadAttendanceForClass(); refreshReviewOverlay();
     // Chọn lớp xong tự cuộn tới phần chọn lỗi, khỏi tua tay (bỏ chọn thì đứng yên)
     if (!deselect) $('violSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }));
@@ -128,7 +128,7 @@ function buildViolations() {
   }
   const chipHtml = (v) => `
       <button class="violchip ${state.violationId === v.id ? 'sel' : ''}" data-vid="${v.id}">${esc(v.name)} <span class="pts">${v.points == null ? 'đặc biệt' : (v.manual ? 'tự nhập' : v.points)}</span></button>`;
-  $('violationGroups').innerHTML = [...groups.entries()].map(([muc, list]) => `
+  const groupsHtml = [...groups.entries()].map(([muc, list]) => `
     <div class="muc-title">Mục ${muc}</div>
     <div class="violchips">${list.map(chipHtml).join('')}
     </div>`).join('') + (others.length ? `
@@ -137,18 +137,20 @@ function buildViolations() {
     </div>` : '') + `
     <div class="muc-title">Điểm cộng</div>
     <div class="violchips"><button class="violchip ${state.violationId === '__bonus__' ? 'sel' : ''}" data-vid="__bonus__">Điểm cộng phong trào <span class="pts">cộng điểm</span></button></div>`;
-  // Danh sách lỗi mặc định ẨN cho trang gọn; ấn Nguồn TNXK/SĐB mới
-  // TRƯỢT TỪ PHẢI QUA, vuốt qua phải thì trượt ra và ẩn hẳn, mục 3
-  // dồn lên — bạn chốt 04/12/2026.
+  // Bảng lỗi dạng NGĂN KÉO bên phải — bạn đọc lại và chốt 04/12/2026:
+  // ấn nguồn thì bảng trượt từ phải vào, rộng 2/3 màn hình, cao full
+  // màn hình, bên trong kéo ngang + dọc để đọc hết lỗi; chừa 1/3 bên
+  // trái, chạm vào đó (hoặc vuốt phải, hoặc nút Đóng) thì bảng trượt
+  // ra, hiện mục 3 ở dưới.
   const vg = $('violationGroups');
-  vg.hidden = !state.violListOpen;
-  $('violHint').hidden = !state.violListOpen;
-  vg.classList.remove('slideout');
-  if (state.violListOpen) {
-    vg.classList.remove('slidein');
-    void vg.offsetWidth; // ép hiệu ứng chạy lại từ đầu
-    vg.classList.add('slidein');
-  }
+  vg.innerHTML = `
+    <div class="viol-panel-head"><strong>Lỗi nguồn ${state.source === 'SDB' ? 'SĐB (sổ đầu bài)' : 'TNXK'}</strong><button class="btn small" id="btnCloseViolPanel" type="button">✕ Đóng</button></div>
+    <p class="muted" style="margin:2px 0 8px">Kéo dọc trong bảng để xem hết lỗi. Chạm vùng trống bên trái hoặc vuốt sang phải để đóng bảng.</p>
+    <div class="viol-inner">${groupsHtml}</div>`;
+  vg.classList.toggle('open', state.violListOpen);
+  $('violScrim').hidden = !state.violListOpen;
+  const bcp = $('btnCloseViolPanel');
+  if (bcp) bcp.addEventListener('click', hideViolList);
   document.querySelectorAll('.violchip').forEach((chip) => chip.addEventListener('click', () => {
     // Ấn lại đúng lỗi đang chọn = bỏ chọn (giống chip lớp)
     const deselect = state.violationId === chip.dataset.vid;
@@ -159,15 +161,12 @@ function buildViolations() {
     // sách, mục 3 dồn lên ngay tại chỗ (bạn chốt 04/12/2026).
   }));
 }
-// Ẩn danh sách lỗi: trượt ra phải rồi giấu hẳn để mục 3 dồn lên.
+// Đóng bảng lỗi: bảng trượt về phải, hiện lại mục 3 ở dưới.
 function hideViolList() {
   if (!state.violListOpen) return;
   state.violListOpen = false;
-  const vg = $('violationGroups');
-  $('violHint').hidden = true;
-  vg.classList.remove('slidein');
-  vg.classList.add('slideout');
-  setTimeout(() => { vg.hidden = true; vg.classList.remove('slideout'); }, 240);
+  $('violationGroups').classList.remove('open');
+  $('violScrim').hidden = true;
 }
 // Số ô tên học sinh LUÔN bằng số lượng khi lỗi tính theo học sinh; thay đổi
 // số lượng thì thêm/bớt ô, giữ lại tên đã gõ ở các ô còn tồn tại.
@@ -964,6 +963,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     violSwipeX = null;
     if (dx > 60 && Math.abs(dy) < 50) hideViolList();
   }, { passive: true });
+  // Chạm vào vùng trống 1/3 bên trái (lớp phủ trong suốt) -> đóng bảng lỗi
+  $('violScrim').addEventListener('click', hideViolList);
   $('btnCloseReview').addEventListener('click', closeReview);
   $('weekInput').addEventListener('change', () => {
     state.week = Number($('weekInput').value) || state.week;
