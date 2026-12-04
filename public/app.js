@@ -287,11 +287,13 @@ async function loadMyEntries() {
   try {
     const data = await api(`/api/entries?week=${week()}`);
     const bdata = await api(`/api/bonus?week=${week()}`).catch(() => ({ items: [] }));
-    $('myEntriesTitle').textContent = state.me.role === 'admin' ? `Tất cả lỗi tuần ${week()}` : `Lỗi của tôi — tuần ${week()}`;
+    $('myEntriesTitle').textContent = state.me.role === 'admin'
+      ? `Tất cả lỗi tuần ${week()}`
+      : `Tất cả lỗi khối ${(state.me.khoi || []).join(', ') || '—'} — tuần ${week()}`;
     const bonusHtml = (bdata.items || []).slice()
       .sort((a, b) => String(a.lop).localeCompare(String(b.lop)) || String(a.createdAt || '').localeCompare(String(b.createdAt || '')))
       .map((b) => {
-      const mine = state.me.role === 'admin' || b.createdBy === state.me.id;
+      const mine = state.me.role === 'admin' || (classInMyKhoi(b.lop) && weekEditableForMe(b.week));
       const when = b.createdAt ? new Date(b.createdAt).toLocaleString('vi-VN') : '';
       return `<div class="entry-row">
         <div><strong>${esc(b.lop)}</strong> · Điểm cộng — ${esc(b.reason)} <span class="badge">+${b.points} điểm</span></div>
@@ -300,7 +302,7 @@ async function loadMyEntries() {
       </div>`;
     }).join('');
     $('myEntries').innerHTML = (data.entries.length || bonusHtml)
-      ? data.entries.map((e) => entryRowHtml(e, state.me.role === 'admin' || e.createdBy === state.me.id)).join('') + bonusHtml
+      ? data.entries.map((e) => entryRowHtml(e, state.me.role === 'admin' || (classInMyKhoi(e.lop) && weekEditableForMe(e.week)))).join('') + bonusHtml
       : '<p class="muted">Chưa có lỗi nào.</p>';
     document.querySelectorAll('[data-del-bonus]').forEach((b) => b.addEventListener('click', async () => {
       if (!confirm('Xóa điểm cộng này?')) return;
@@ -331,6 +333,20 @@ async function loadMyEntries() {
 function syncReviewBtn() {
   $('btnReviewClass').classList.toggle('active', state.reviewMode);
   $('reviewHint').hidden = !state.reviewMode;
+}
+// TNXK phụ trách khối nào thì thấy và sửa được lỗi của khối đó (ai
+// nhập cũng sửa được); tuần đã khóa thì chỉ sửa được ở tuần khóa MỚI
+// NHẤT — bạn chốt 04/12/2026, khớp quy tắc máy chủ (tnxkCanEditWeek).
+function classInMyKhoi(lop) {
+  if (!state.me || state.me.role === 'admin') return true;
+  return (state.me.khoi || []).map(String).includes(String(lop || '').slice(0, 2));
+}
+function weekEditableForMe(w) {
+  if (!state.me || state.me.role === 'admin') return true;
+  const info = (state.weeks || {})[String(w)];
+  if (!info || !info.locked) return true;
+  const locked = Object.keys(state.weeks || {}).filter((k) => state.weeks[k] && state.weeks[k].locked).map(Number);
+  return locked.length > 0 && Number(w) === Math.max(...locked);
 }
 // Đang xem lại thì VÔ HIỆU HOÁ mọi nút/ô nhập phía dưới trong tab Nhập
 // lỗi (trừ lưới lớp, nút ✓ và khung xem lại) để tránh nhập nhầm — bạn
