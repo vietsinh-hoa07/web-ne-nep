@@ -606,6 +606,27 @@ function cumulativeFor(db, uptoWeek) {
 // tên như TNXK đã nhập trong các phiếu tính theo học sinh. Anh Sinh dùng
 // danh sách này để nhắc GVCN khi xếp hạnh kiểm (01/12/2026). Điểm của mỗi
 // em = điểm của phiếu chia cho số học sinh trong phiếu đó.
+// Tách tên học sinh ghi trong GHI CHÚ của một lỗi không có ô tên (vd
+// Lỗi khác) để thống kê HS vi phạm đếm cả phần ghi chú (bạn dặn
+// 05/12/2026). Chỉ lấy danh sách tên ở ĐẦU ghi chú: các tên cách nhau
+// bằng dấu phẩy / chấm phẩy / dấu chấm, phần tên kết thúc bằng ":",
+// "—", " - ", xuống dòng hoặc hết ghi chú. Chặn đoán bừa: ghi chú có
+// chữ số thì bỏ; mỗi tên tối đa 5 từ và chỉ gồm chữ cái; ghi chú chỉ
+// có đúng một tên không dấu tách thì tên đó tối đa 3 từ (tránh nhận
+// nhầm một mẩu câu văn thành tên).
+function namesFromNote(note) {
+  const s = String(note || '').trim();
+  if (!s || /\d/.test(s)) return [];
+  const head = s.split(/[:—\n]|\s-\s/)[0].trim();
+  if (!head) return [];
+  const parts = head.split(/[,;.]+/).map((x) => x.trim().replace(/\s+/g, ' ')).filter(Boolean);
+  if (!parts.length || parts.length > 20) return [];
+  if (parts.length === 1 && parts[0].split(' ').length > 3) return [];
+  for (const p of parts) {
+    if (p.split(' ').length > 5 || !/^\p{L}+( \p{L}+)*$/u.test(p)) return [];
+  }
+  return parts;
+}
 function frequentViolators(db, uptoWeek, minCount) {
   const upto = Number(uptoWeek) || 0;
   const min = Math.max(1, Number(minCount) || 1);
@@ -617,7 +638,10 @@ function frequentViolators(db, uptoWeek, minCount) {
     // Tên "rác" không có chữ cái nào (vd ".", "-", "…") thì LOẠI HẲN, không
     // tổng hợp vào danh sách HS vi phạm (bạn chốt 04/12/2026). Điểm của lớp
     // vẫn tính bình thường ở bảng tổng hợp tuần — chỉ bỏ "học sinh ma" này.
-    const students = (Array.isArray(e.students) ? e.students : []).map((s) => String(s || '').trim()).filter((s) => /\p{L}/u.test(s));
+    let students = (Array.isArray(e.students) ? e.students : []).map((s) => String(s || '').trim()).filter((s) => /\p{L}/u.test(s));
+    // Lỗi không có tên ở ô tên mà tên ghi trong Ghi chú thì đếm cả tên
+    // ở ghi chú (bạn dặn 05/12/2026) — cách tách xem namesFromNote.
+    if (!students.length) students = namesFromNote(e.note);
     if (!students.length) continue;
     const pts = core.entryPoints(e, db.violations);
     const perStudent = pts == null ? 0 : pts / students.length;
