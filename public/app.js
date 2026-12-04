@@ -50,7 +50,7 @@ async function boot() {
   $('weekInput').value = state.week;
   buildTabs(); buildClassGrid(); buildViolations(); buildDetailClassSelect();
   if (state.me.role === 'admin') { buildUsersTab(); buildClassesTab(); buildViolationsTab(); }
-  loadMyEntries(); updateAttPreview(); loadDrafts();
+  loadMyEntries(); updateAttPreview(); loadDrafts(); loadClassReview();
   showTab(state.me.role === 'admin' ? 'summary' : 'entry');
   if (state.me.role === 'admin') loadSummary();
 }
@@ -92,7 +92,7 @@ function buildClassGrid() {
     state.lop = deselect ? null : chip.dataset.lop;
     document.querySelectorAll('.classchip').forEach((x) => x.classList.toggle('sel', x.dataset.lop === state.lop));
     $('lopChosen').textContent = state.lop ? `— đang chọn: ${state.lop}` : '';
-    loadAttendanceForClass(); updateSaveBar();
+    loadAttendanceForClass(); updateSaveBar(); loadClassReview();
     // Chọn lớp xong tự cuộn tới phần chọn lỗi, khỏi tua tay (bỏ chọn thì đứng yên)
     if (!deselect) $('violSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }));
@@ -222,7 +222,7 @@ async function saveEntry() {
       const oldText = btn.textContent;
       btn.textContent = 'Đã lưu ✓';
       setTimeout(() => { btn.textContent = oldText; }, 1400);
-      loadMyEntries();
+      loadMyEntries(); loadClassReview();
     } catch (e) { $('entryErr').textContent = e.message; }
     return;
   }
@@ -248,18 +248,34 @@ async function saveEntry() {
     const oldText = btn.textContent;
     btn.textContent = 'Đã lưu ✓';
     setTimeout(() => { btn.textContent = oldText; }, 1400);
-    loadMyEntries();
+    loadMyEntries(); loadClassReview();
   } catch (e) { $('entryErr').textContent = e.message; }
 }
-function entryRowHtml(e, mine) {
+function entryRowHtml(e, mine, sfx = '') {
   const names = (e.students || []).length ? ` — ${esc(e.students.join(', '))}` : '';
   const when = e.createdAt ? new Date(e.createdAt).toLocaleString('vi-VN') : '';
   return `<div class="entry-row">
     <div><strong>${esc(e.lop)}</strong> · ${esc(e.violationName)}${names}
       <span class="badge">${e.points == null ? 'chờ chốt' : e.points + ' điểm'}</span></div>
     <div class="meta">${e.source} · SL ${e.qty}${e.note ? ` · ${esc(e.note)}` : ''} · ${esc(e.createdByName || '')} · ${when}</div>
-    ${mine ? `<div class="flex"><button class="btn small" data-edit="${e.id}">Sửa</button><button class="btn small danger" data-del="${e.id}">Xóa</button></div>` : ''}
+    ${mine ? `<div class="flex"><button class="btn small" data-edit${sfx}="${e.id}">Sửa</button><button class="btn small danger" data-del${sfx}="${e.id}">Xóa</button></div>` : ''}
   </div>`;
+}
+// Nạp một lỗi có sẵn lên form để sửa (dùng chung cho danh sách "Lỗi của
+// tôi" và thẻ "Toàn bộ lỗi của lớp").
+function beginEditEntry(e) {
+  state.editingId = e.id; state.lop = e.lop; state.source = e.source; state.violationId = e.violationId;
+  buildClassGrid(); buildViolations();
+  $('qtyInput').value = e.qty; $('noteInput').value = e.note || '';
+  if (e.manualPoints != null) $('manualPoints').value = e.manualPoints;
+  refreshDetailForm();
+  (e.students || []).forEach((name, i) => {
+    const input = document.querySelectorAll('#studentNames input')[i];
+    if (input) input.value = name;
+  });
+  $('btnCancelEdit').hidden = false;
+  loadAttendanceForClass(); loadClassReview();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 async function loadMyEntries() {
   try {
@@ -286,24 +302,62 @@ async function loadMyEntries() {
     document.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
       if (!confirm('Xóa lỗi này?')) return;
       await api(`/api/entries/${b.dataset.del}`, { method: 'DELETE' });
-      loadMyEntries();
+      loadMyEntries(); loadClassReview();
     }));
     document.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => {
       const e = data.entries.find((x) => x.id === b.dataset.edit);
-      if (!e) return;
-      state.editingId = e.id; state.lop = e.lop; state.source = e.source; state.violationId = e.violationId;
-      buildClassGrid(); buildViolations();
-      $('qtyInput').value = e.qty; $('noteInput').value = e.note || '';
-      if (e.manualPoints != null) $('manualPoints').value = e.manualPoints;
-      refreshDetailForm();
-      (e.students || []).forEach((name, i) => {
-        const input = document.querySelectorAll('#studentNames input')[i];
-        if (input) input.value = name;
-      });
-      $('btnCancelEdit').hidden = false;
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (e) beginEditEntry(e);
     }));
   } catch (e) { $('myEntries').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+
+// ---------- Xem lại theo lớp (bạn yêu cầu 04/12/2026) ----------
+// Chọn một lớp ở Bước 1 là thẻ này hiện TOÀN BỘ lỗi của lớp đó trong
+// tuần (ai nhập cũng thấy) + vắng chào cờ + điểm cộng + tổng điểm trừ,
+// để TNXK rà soát lớp mình đã nhập đủ chưa. Lỗi của người khác chỉ xem;
+// lỗi của mình thì sửa/xoá ngay tại đây được.
+async function loadClassReview() {
+  const card = $('classReviewCard');
+  if (!state.lop) { card.hidden = true; return; }
+  try {
+    const data = await api(`/api/class-review?week=${week()}&lop=${encodeURIComponent(state.lop)}`);
+    card.hidden = false;
+    $('classReviewTitle').textContent = `📋 Toàn bộ lỗi của lớp ${data.lop} — tuần ${data.week}${data.locked ? ' (đã khoá)' : ''}`;
+    const attTxt = data.attendance ? `Vắng chào cờ: ${esc(data.vangChaoCo || '')}` : 'Vắng chào cờ: <strong>chưa nhập</strong>';
+    $('classReviewMeta').innerHTML = `${attTxt} · Tổng điểm trừ của lớp tuần này: <strong>${data.total}</strong>${data.bonusPoints ? ` · Điểm cộng: <strong>+${data.bonusPoints}</strong>` : ''}`;
+    const rows = data.entries.map((e) => entryRowHtml(e, state.me.role === 'admin' || e.createdBy === state.me.id, '2')).join('');
+    const bonusRows = (data.bonus || []).map((b) => {
+      const mine = state.me.role === 'admin' || b.createdBy === state.me.id;
+      const when = b.createdAt ? new Date(b.createdAt).toLocaleString('vi-VN') : '';
+      return `<div class="entry-row">
+        <div><strong>${esc(b.lop)}</strong> · Điểm cộng — ${esc(b.reason)} <span class="badge">+${b.points} điểm</span></div>
+        <div class="meta">Điểm cộng phong trào · ${esc(b.createdByName || '')} · ${when}</div>
+        ${mine ? `<div class="flex"><button class="btn small danger" data-del-bonus2="${esc(b.id)}">Xóa</button></div>` : ''}
+      </div>`;
+    }).join('');
+    $('classReviewList').innerHTML = (rows || bonusRows)
+      ? rows + bonusRows
+      : '<p class="muted">Lớp này chưa có lỗi nào trong tuần — nếu đã trực xong mà vẫn trống thì là chưa nhập.</p>';
+    card.querySelectorAll('[data-del2]').forEach((b) => b.addEventListener('click', async () => {
+      if (!confirm('Xóa lỗi này?')) return;
+      await api(`/api/entries/${b.dataset.del2}`, { method: 'DELETE' });
+      loadClassReview(); loadMyEntries();
+    }));
+    card.querySelectorAll('[data-edit2]').forEach((b) => b.addEventListener('click', () => {
+      const e = data.entries.find((x) => x.id === b.dataset.edit2);
+      if (e) beginEditEntry(e);
+    }));
+    card.querySelectorAll('[data-del-bonus2]').forEach((b) => b.addEventListener('click', async () => {
+      if (!confirm('Xóa điểm cộng này?')) return;
+      try { await api(`/api/bonus/${encodeURIComponent(b.dataset.delBonus2)}`, { method: 'DELETE' }); loadClassReview(); loadMyEntries(); }
+      catch (e) { alert(e.message); }
+    }));
+  } catch (e) {
+    card.hidden = false;
+    $('classReviewTitle').textContent = `📋 Toàn bộ lỗi của lớp ${state.lop} — tuần ${week()}`;
+    $('classReviewMeta').textContent = '';
+    $('classReviewList').innerHTML = `<p class="err">${esc(e.message)}</p>`;
+  }
 }
 
 // ---------- Vắng chào cờ ----------
@@ -324,6 +378,7 @@ async function autoSaveAttendance() {
   try {
     await api('/api/attendance', { method: 'PUT', body: { week: week(), lop: state.lop, p: Number($('attP').value) || 0, kp: Number($('attKp').value) || 0 } });
     status.textContent = 'Đã lưu ✓';
+    loadClassReview();
     setTimeout(() => { if (status.textContent === 'Đã lưu ✓') status.textContent = ''; }, 1600);
   } catch (e) { status.textContent = e.message; }
 }
@@ -486,7 +541,7 @@ async function approveDraft(id) {
   catch (e) { alert('Chưa lưu được phần sửa: ' + e.message); return; }
   try {
     await api(`/api/drafts/${id}/approve`, { method: 'POST' });
-    await loadDrafts(); loadMyEntries();
+    await loadDrafts(); loadMyEntries(); loadClassReview();
   } catch (e) { alert(e.message); await loadDrafts(); }
 }
 async function deleteDraft(id) {
@@ -499,7 +554,7 @@ async function approveSure() {
   if (!ids.length) return;
   try {
     const r = await api('/api/drafts/approve-bulk', { method: 'POST', body: { ids } });
-    await loadDrafts(); loadMyEntries();
+    await loadDrafts(); loadMyEntries(); loadClassReview();
     if (r.failed && r.failed.length) {
       alert(`Đã duyệt ${r.approved.length} dòng. Còn ${r.failed.length} dòng chưa duyệt được:\n` + r.failed.map((f) => '- ' + f.error).join('\n'));
     }
@@ -797,7 +852,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('weekInput').addEventListener('change', () => {
     state.week = Number($('weekInput').value) || state.week;
     localStorage.setItem('neNepWeek', state.week);
-    loadMyEntries(); loadAttendanceForClass(); loadDrafts();
+    loadMyEntries(); loadAttendanceForClass(); loadDrafts(); loadClassReview();
     if (state.me && state.me.role === 'admin') loadSummary();
   });
   $('qtyMinus').addEventListener('click', () => { $('qtyInput').value = Math.max(1, (Number($('qtyInput').value) || 1) - 1); syncStudentInputs(); updatePointsPreview(); });
