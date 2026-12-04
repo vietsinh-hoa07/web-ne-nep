@@ -139,7 +139,7 @@ function buildViolations() {
 function syncStudentInputs() {
   const v = viol();
   const box = $('studentNamesBox');
-  if (!v || v.per !== 'student') { box.hidden = true; $('studentNames').innerHTML = ''; return; }
+  if (!v || v.per !== 'student' || v.noName) { box.hidden = true; $('studentNames').innerHTML = ''; return; }
   box.hidden = false;
   const qty = Math.max(1, Number($('qtyInput').value) || 1);
   const current = [...document.querySelectorAll('#studentNames input')].map((i) => i.value);
@@ -151,6 +151,7 @@ function refreshDetailForm() {
   const v = viol();
   $('unitHint').textContent = !v ? 'Chọn 1 lỗi ở bước 2' :
     v.bonus ? 'Điểm cộng: nhập số điểm cộng + ghi phong trào / lý do ở ô Ghi chú' :
+    v.noName ? `Tính theo học sinh (${v.points} điểm/HS) — chỉ nhập SỐ LƯỢNG vắng, không cần tên (đã có trong sổ đầu bài)` :
     v.per === 'student' ? `Tính theo học sinh (${v.points} điểm/HS) — nhập đủ tên từng em` :
     v.special === 'muc8' ? 'Mục 8: điểm tự tính bằng điểm trừ lớn nhất của một lớp trong tuần, chốt khi khóa tuần' :
     v.manual ? 'Lỗi khác: tự nhập điểm trừ + ghi mô tả ở ghi chú' :
@@ -159,7 +160,7 @@ function refreshDetailForm() {
   $('bonusBox').hidden = !(v && v.bonus);
   $('qtyRow').hidden = !!(v && v.bonus);
   // Ô Ghi chú chỉ hiện cho: vệ sinh không đạt, vi phạm giao thông, Lỗi khác, Điểm cộng, và Mục 1 nguồn SĐB — còn lại ẩn cho gọn
-  const showNote = !!(v && (v.bonus || v.manual || v.id === 'vi-pham-giao-thong' || v.id === 've-sinh-khong-dat' || (v.muc === 1 && v.source === 'SDB')));
+  const showNote = !!(v && (v.bonus || v.manual || v.noName || v.id === 'vi-pham-giao-thong' || v.id === 've-sinh-khong-dat' || (v.muc === 1 && v.source === 'SDB')));
   $('noteRow').hidden = !showNote;
   if (!showNote && !state.editingId) $('noteInput').value = '';
   syncStudentInputs();
@@ -216,9 +217,9 @@ async function saveEntry() {
     return;
   }
   const qty = Number($('qtyInput').value);
-  const students = v.per === 'student' ? currentStudents() : [];
+  const students = v.per === 'student' && !v.noName ? currentStudents() : [];
   // Chặn ngay tại form: số tên khác số lượng thì không cho lưu (server cũng chặn lại)
-  if (v.per === 'student' && students.length !== qty) {
+  if (v.per === 'student' && !v.noName && students.length !== qty) {
     $('entryErr').textContent = `Số lượng là ${qty} nhưng mới nhập ${students.length} tên — phải nhập đủ ${qty} tên học sinh`;
     return;
   }
@@ -409,7 +410,7 @@ function renderDrafts() {
         <label>Lỗi <select data-f="violationId">${violOpts(d.violationId)}</select></label>
         ${srcSel}
       </div>
-      ${v && v.per === 'student'
+      ${v && v.per === 'student' && !v.noName
         ? `<label>Tên học sinh (cách nhau bằng dấu phẩy) <input type="text" data-f="students" value="${esc((d.students || []).join(', '))}"></label>`
         : `<label>Số lượng <input type="number" data-f="qty" value="${d.qty || 1}" min="1" style="width:90px"></label>`}
       ${v && v.manual ? `<label>Điểm trừ tự nhập (số âm) <input type="number" data-f="manualPoints" value="${d.manualPoints ?? ''}" style="width:100px"></label>` : ''}
