@@ -137,6 +137,12 @@ function buildViolations() {
     </div>` : '') + `
     <div class="muc-title">Điểm cộng</div>
     <div class="violchips"><button class="violchip ${state.violationId === '__bonus__' ? 'sel' : ''}" data-vid="__bonus__">Điểm cộng phong trào <span class="pts">cộng điểm</span></button></div>`;
+  // Ấn Nguồn TNXK/SĐB thì danh sách lỗi TRƯỢT TỪ PHẢI QUA — bạn yêu
+  // cầu 04/12/2026 (buildViolations chạy lại mỗi lần đổi nguồn).
+  const vg = $('violationGroups');
+  vg.classList.remove('slidein');
+  void vg.offsetWidth; // ép hiệu ứng chạy lại từ đầu
+  vg.classList.add('slidein');
   document.querySelectorAll('.violchip').forEach((chip) => chip.addEventListener('click', () => {
     // Ấn lại đúng lỗi đang chọn = bỏ chọn (giống chip lớp)
     const deselect = state.violationId === chip.dataset.vid;
