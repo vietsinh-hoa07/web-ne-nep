@@ -49,8 +49,16 @@
     <!-- Tab nhập phiếu -->
     <div class="tabpage" id="tab-entry">
       <div class="card entrycard">
-        <h3 class="sect-first">1. Chọn lớp <span class="muted" id="lopChosen"></span></h3>
+        <h3 class="sect-first" style="display:flex; align-items:center; justify-content:space-between; gap:8px">
+          <span>1. Chọn lớp <span class="muted" id="lopChosen"></span></span>
+          <button class="btn small" id="btnReviewClass" hidden>👁 Xem lại</button>
+        </h3>
         <div class="classgrid" id="classGrid"></div>
+        <div id="classReviewCard" hidden style="margin-top:10px; border:1.5px solid #bae6fd; background:#f0f9ff; border-radius:10px; padding:12px">
+          <h3 id="classReviewTitle" style="margin-top:0">Toàn bộ lỗi của lớp</h3>
+          <p class="muted" id="classReviewMeta"></p>
+          <div id="classReviewList"></div>
+        </div>
         <h3 class="sect" id="violSection">2. Chọn lỗi <span class="muted" id="sourceLabel"></span></h3>
         <div id="adminSourceRow" class="flex">
           <button class="btn small chip-src" data-src="TNXK">Nguồn TNXK</button>
@@ -120,11 +128,6 @@
         <h3>Hàng chờ duyệt <span class="muted" id="draftMeta"></span></h3>
         <div class="flex"><button class="btn" id="btnApproveSure">✓ Duyệt tất cả dòng chắc chắn</button></div>
         <div id="draftList"></div>
-      </div>
-      <div class="card" id="classReviewCard" hidden>
-        <h3 id="classReviewTitle">Toàn bộ lỗi của lớp</h3>
-        <p class="muted" id="classReviewMeta"></p>
-        <div id="classReviewList"></div>
       </div>
       <div class="card">
         <h3 id="myEntriesTitle">Lỗi đã nhập</h3>
