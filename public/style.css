@@ -28,6 +28,13 @@ label.inline { display: inline-flex; align-items: center; gap: 8px; }
 .tabbar { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 2px; justify-content: center; }
 .tabbtn { background: #fff; color: #0284c7; border: 1.5px solid #0ea5e9; border-radius: 8px; padding: 10px 16px; font-size: .98rem; cursor: pointer; }
 .tabbtn.active { background: #0ea5e9; color: #fff; font-weight: 700; }
+/* Tab chính trang quản trị/TNXK: ô icon nhiều màu, 3 ô/hàng (bạn chốt
+   04/12/2026, mẫu nền trắng + icon màu, ô chọn nền xanh nhạt). Chỉ áp cho
+   #tabbar của trang chính — trang tra cứu GVCN giữ nút chữ như cũ. */
+#tabbar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0 2px; }
+#tabbar .tabbtn { background: #fff; color: #334155; border: 1.5px solid #cbd5e1; border-radius: 12px; padding: 10px 2px 8px; font-size: .86rem; font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+#tabbar .tabbtn svg { width: 30px; height: 30px; display: block; }
+#tabbar .tabbtn.active { background: #e0f2fe; color: #075985; border: 2px solid #0ea5e9; font-weight: 700; }
 /* Lưới chọn lớp: 42 lớp, nút gọn để đỡ phải cuộn (phương án A) */
 .classgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; }
 /* Viền nút lớp theo KHỐI (anh Sinh chốt): 10 hồng nhạt, 11 vàng, 12 xanh nhạt */
