@@ -278,7 +278,10 @@ function beginEditEntry(e) {
   });
   $('btnCancelEdit').hidden = false;
   loadAttendanceForClass(); refreshReviewOverlay();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  // Ấn Sửa thì cuộn THẲNG tới mục "3. Chi tiết lỗi" (chổ dấu +/− số
+  // lượng và ô tên học sinh) để chỉnh ngay — trước đây cuộn lên đầu
+  // trang (lưới lớp) nên phải cuộn xuống lại, bạn báo 04/12/2026.
+  $('detailSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 async function loadMyEntries() {
   try {
