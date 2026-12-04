@@ -41,6 +41,11 @@ label.inline { display: inline-flex; align-items: center; gap: 8px; }
 .tctabs .tabbtn { background: #fff; color: #334155; border: 1.5px solid #cbd5e1; border-radius: 12px; padding: 10px 2px 8px; font-size: .86rem; font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .tctabs .tabbtn svg { width: 30px; height: 30px; display: block; }
 .tctabs .tabbtn.active { background: #e0f2fe; color: #075985; border: 2px solid #0ea5e9; font-weight: 700; }
+/* Nút "Xem kết quả lớp" trong thẻ form tra cứu: canh GIỮA, bề ngang vừa
+   phải cho cân đối với thẻ (bạn chốt 04/12/2026 — trước nút lệch trái,
+   rộng khoảng nửa thẻ, trông lạc quẻ). Tab Kết quả toàn trường không có
+   nút tương tự (tự tải khi mở tab) nên chỉ cần dòng này. */
+#btnLookup { display: block; margin: 14px auto 4px; min-width: 240px; max-width: 100%; padding: 13px 28px; font-size: 1.05rem; }
 /* Lưới chọn lớp: 42 lớp, nút gọn để đỡ phải cuộn (phương án A) */
 .classgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; }
 /* Viền nút lớp theo KHỐI (anh Sinh chốt): 10 hồng nhạt, 11 vàng, 12 xanh nhạt */
