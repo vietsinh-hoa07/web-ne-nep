@@ -321,13 +321,16 @@ async function loadMyEntries() {
 // ngay tại chỗ, KHÔNG cuộn xuống dưới — bạn chốt 04/12/2026).
 function updateReviewBtn() {
   const btn = $('btnReviewClass');
+  // Nút LUÔN hiện cạnh tiêu đề "1. Chọn lớp" (bạn báo không thấy nút khi
+  // chưa chọn lớp, 04/12/2026); chưa chọn lớp thì ấn vào sẽ được nhắc
+  // chọn lớp trước.
+  btn.hidden = false;
   if (!state.lop) {
-    btn.hidden = true;
     state.reviewOpen = false;
     $('classReviewCard').hidden = true;
+    btn.textContent = '👁 Xem lại';
     return;
   }
-  btn.hidden = false;
   btn.textContent = state.reviewOpen ? '👁 Ẩn' : `👁 Xem lại ${state.lop}`;
 }
 async function loadClassReview() {
@@ -866,6 +869,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('loginPass').addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin(); });
   $('btnLogout').addEventListener('click', async () => { await api('/api/logout', { method: 'POST' }); location.reload(); });
   $('btnReviewClass').addEventListener('click', async () => {
+    if (!state.lop) { alert('Bạn ấn chọn một lớp ở danh sách dưới trước, rồi ấn nút Xem lại để xem toàn bộ lỗi của lớp đó.'); return; }
     state.reviewOpen = !state.reviewOpen;
     if (state.reviewOpen) await loadClassReview();
     $('classReviewCard').hidden = !state.reviewOpen;
