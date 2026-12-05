@@ -728,9 +728,9 @@ async function loadViolators() {
     const min = Math.max(1, Number($('violMin').value) || 3);
     const data = await api(`/api/frequent-violators?upto=${upto}&min=${min}`);
     $('violMeta').textContent = `Có ${data.rows.length} học sinh vi phạm từ ${data.min} lần trở lên, tính đến hết tuần ${data.upto}`;
-    $('violTable').innerHTML = '<tr><th>Lớp</th><th>GVCN</th><th>Học sinh</th><th>Số lần</th><th>Tổng điểm trừ</th></tr>' +
-      (data.rows.length ? data.rows.map((r) => `<tr class="fvmain"><td><strong>${esc(r.lop)}</strong></td><td>${esc(r.gvcn || '')}</td><td>${esc(r.name)}${(r.variants && r.variants.length > 1) ? `<div class="muted" style="font-size:.85em">(${r.variants.map(esc).join(', ')})</div>` : ''}</td><td>${r.count}</td><td>${r.points}</td></tr><tr class="fvweeks"><td colspan="5"><strong>Các tuần VP:</strong> ${(r.weekDetails || []).map((wd) => `<strong>T${wd.week}</strong> (${wd.names.map(esc).join(', ')})`).join(' · ')}</td></tr>`).join('')
-        : '<tr><td colspan="5" class="muted">Chưa có học sinh nào đạt mức này.</td></tr>');
+    $('violTable').innerHTML = '<tr><th>Lớp</th><th>GVCN</th><th>Học sinh</th><th>Số lần</th></tr>' +
+      (data.rows.length ? data.rows.map((r) => `<tr class="fvmain"><td><strong>${esc(r.lop)}</strong></td><td>${esc(r.gvcn || '')}</td><td>${esc(r.name)}${(r.variants && r.variants.length > 1) ? `<div class="muted" style="font-size:.85em">(${r.variants.map(esc).join(', ')})</div>` : ''}</td><td>${r.count}</td></tr><tr class="fvweeks"><td colspan="4"><strong>Các tuần VP:</strong> ${(r.weekDetails || []).map((wd) => `<strong>T${wd.week}</strong> (${wd.names.map(esc).join(', ')})`).join(' · ')}</td></tr>`).join('')
+        : '<tr><td colspan="4" class="muted">Chưa có học sinh nào đạt mức này.</td></tr>');
   } catch (e) { $('violMeta').textContent = e.message; }
 }
 // ---------- Sao lưu & khôi phục (tab Tài khoản, chỉ quản trị) ----------
