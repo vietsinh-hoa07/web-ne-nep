@@ -33,6 +33,9 @@ label.inline { display: inline-flex; align-items: center; gap: 8px; }
    #tabbar của trang chính — trang tra cứu GVCN giữ nút chữ như cũ. */
 #tabbar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0 2px; }
 #tabbar .tabbtn { background: #fff; color: #334155; border: 1.5px solid #cbd5e1; border-radius: 12px; padding: 10px 2px 8px; font-size: .86rem; font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+/* Dòng phụ HSTXVP trong ô tab Tổng điểm: chữ nhỏ riêng một dòng để ô
+   tab không phình to (bạn dặn 05/12/2026) */
+#tabbar .tabsub { display: block; font-size: .66rem; font-weight: 600; color: #64748b; letter-spacing: .04em; line-height: 1.1; }
 #tabbar .tabbtn svg { width: 30px; height: 30px; display: block; }
 #tabbar .tabbtn.active { background: #e0f2fe; color: #075985; border: 2px solid #0ea5e9; font-weight: 700; }
 /* 2 tab trang tra cứu GVCN: cùng kiểu ô icon như trang chính (bạn chốt
