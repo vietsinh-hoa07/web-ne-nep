@@ -68,7 +68,7 @@ function buildTabs() {
   const tabs = [];
   if (['tnxk', 'admin'].includes(state.me.role)) tabs.push(['entry', 'Nhập lỗi']);
   if (state.me.role === 'admin') {
-    tabs.push(['summary', 'Tổng hợp tuần'], ['cumulative', 'Tổng điểm'], ['users', 'Tài khoản'], ['classes', 'Danh sách lớp'], ['violations', 'Bảng điểm trừ']);
+    tabs.push(['summary', 'Tổng hợp tuần'], ['cumulative', 'Tổng điểm<small class="tabsub">HSTXVP</small>'], ['users', 'Tài khoản'], ['classes', 'Danh sách lớp'], ['violations', 'Bảng điểm trừ']);
   }
   $('tabbar').innerHTML = tabs.map(([id, label]) => `<button class="tabbtn" data-tab="${id}">${TAB_ICONS[id] || ''}<span>${label}</span></button>`).join('');
   document.querySelectorAll('.tabbtn').forEach((btn) => btn.addEventListener('click', () => showTab(btn.dataset.tab)));
@@ -1041,7 +1041,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('btnImport').addEventListener('click', importExcel);
   $('btnClassDetail').addEventListener('click', loadClassDetail);
   $('btnExport').addEventListener('click', () => { location.href = `/api/export?week=${week()}`; });
-  $('btnExportShort').addEventListener('click', () => { location.href = `/api/export-short?week=${week()}`; });
   $('btnLockWeek').addEventListener('click', async () => {
     try {
       const d = await api(`/api/drafts?week=${week()}`);
