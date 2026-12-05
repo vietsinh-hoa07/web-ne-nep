@@ -928,18 +928,18 @@ async function exportViolators(db, upto, min) {
   const ExcelJS = require('exceljs');
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('HS VI PHAM NHIEU LAN');
-  ws.columns = [{ width: 10 }, { width: 30 }, { width: 26 }, { width: 15 }, { width: 15 }, { width: 64 }];
+  ws.columns = [{ width: 10 }, { width: 30 }, { width: 26 }, { width: 15 }, { width: 64 }];
   const title = ws.addRow([`HỌC SINH VI PHẠM TỪ ${min} LẦN TRỞ LÊN — ĐẾN HẾT TUẦN ${upto}`]);
   title.font = { name: 'Times New Roman', size: 13, bold: true };
-  ws.mergeCells('A1:F1');
-  const head = ws.addRow(['Lớp', 'GVCN', 'Học sinh', 'Số lần vi phạm', 'Tổng điểm trừ', 'Các tuần vi phạm (kèm lỗi)']);
+  ws.mergeCells('A1:E1');
+  const head = ws.addRow(['Lớp', 'GVCN', 'Học sinh', 'Số lần vi phạm', 'Các tuần vi phạm (kèm lỗi)']);
   head.eachCell((c) => { c.font = { name: 'Times New Roman', bold: true }; });
   for (const r of frequentViolators(db, upto, min)) {
     const weeksTxt = (r.weekDetails || []).map((wd) => `T${wd.week} (${wd.names.join(', ')})`).join('; ');
     const nameTxt = (r.variants && r.variants.length > 1) ? `${r.name} (${r.variants.join(', ')})` : r.name;
-    const row = ws.addRow([r.lop, r.gvcn, nameTxt, r.count, r.points, weeksTxt]);
+    const row = ws.addRow([r.lop, r.gvcn, nameTxt, r.count, weeksTxt]);
     row.eachCell((c) => { c.font = { name: 'Times New Roman', size: 12 }; });
-    row.getCell(6).alignment = { wrapText: true, vertical: 'top' };
+    row.getCell(5).alignment = { wrapText: true, vertical: 'top' };
   }
   return wb.xlsx.writeBuffer();
 }
