@@ -659,6 +659,36 @@ function frequentViolators(db, uptoWeek, minCount) {
       byKey.set(key, cur);
     }
   }
+  // Gộp tên ngắn vào tên dài trong CÙNG lớp khi khớp DUY NHẤT (bạn
+  // chốt 05/12/2026): vd lớp chỉ có một em "Nguyễn Văn An" thì các lần
+  // ghi "An" hay "Văn An" dồn hết vào em đó. Nếu tên ngắn là phần cuối
+  // của 2 tên dài khác nhau (vd "Nguyễn Văn An" và "Trần Tuấn An") thì
+  // không biết của ai nên giữ riêng. Xét tên nhiều từ trước, ít từ sau
+  // để các nấc gộp nối tiếp nhau (Văn An -> Nguyễn Văn An, rồi An ->
+  // Nguyễn Văn An); mỗi nấc đều phải khớp duy nhất mới gộp.
+  const normName = (n) => n.toLowerCase().replace(/\s+/g, ' ').trim();
+  let didMerge = true;
+  while (didMerge) {
+    didMerge = false;
+    const sorted = [...byKey.values()].sort((a, b) => normName(b.name).split(' ').length - normName(a.name).split(' ').length);
+    for (const s of sorted) {
+      const sn = normName(s.name);
+      const cands = [...byKey.values()].filter((o) => o !== s && o.lop === s.lop && normName(o.name).endsWith(' ' + sn));
+      if (cands.length === 1) {
+        const t = cands[0];
+        t.count += s.count;
+        t.points += s.points;
+        s.weeks.forEach((w) => t.weeks.add(w));
+        s.weekViols.forEach((set, wk) => {
+          if (!t.weekViols.has(wk)) t.weekViols.set(wk, new Set());
+          set.forEach((x) => t.weekViols.get(wk).add(x));
+        });
+        byKey.delete(`${s.lop}|${sn}`);
+        didMerge = true;
+        break;
+      }
+    }
+  }
   return [...byKey.values()]
     .filter((r) => r.count >= min)
     .map((r) => ({
