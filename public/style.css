@@ -124,6 +124,11 @@ tr.top3 td { background: #f0f9ff; }
 #cumTable th.sticky2, #cumTable td.sticky2 { position: sticky; left: 58px; z-index: 2; background: #fff; box-shadow: 2px 0 3px -1px #cbd5e1; }
 #cumTable tr.top3 td.sticky1, #cumTable tr.top3 td.sticky2 { background: #f0f9ff; }
 #cumTable th, #cumTable td { white-space: nowrap; }
+/* Bảng HS thường xuyên vi phạm: chi tiết các tuần nằm ở hàng riêng
+   NGAY DƯỚI dòng của học sinh, trải hết bề ngang bảng cho dễ đọc
+   trên điện thoại (bạn chốt 05/12/2026 — bỏ cột Các tuần ở bên phải) */
+#violTable tr.fvmain td { border-bottom: none; padding-bottom: 2px; }
+#violTable tr.fvweeks td { color: #475569; font-size: .88rem; padding-top: 0; }
 #cumTable th.sticky2, #cumTable td.sticky2 { white-space: normal; min-width: 120px; }
 /* Bảng điểm trừ dạng thẻ từng lỗi — đọc/sửa được trên điện thoại */
 .viol-item { border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; margin: 10px 0; }
