@@ -647,7 +647,11 @@ function frequentViolators(db, uptoWeek, minCount) {
     const perStudent = pts == null ? 0 : pts / students.length;
     for (const name of students) {
       const key = `${e.lop}|${name.toLowerCase().replace(/\s+/g, ' ')}`;
-      const cur = byKey.get(key) || { lop: e.lop, gvcn: gvcnOf.get(e.lop) || '', name, count: 0, points: 0, weeks: new Set(), weekViols: new Map() };
+      const cur = byKey.get(key) || { lop: e.lop, gvcn: gvcnOf.get(e.lop) || '', name, count: 0, points: 0, weeks: new Set(), weekViols: new Map(), variants: new Map() };
+      // Nhớ mọi DẠNG TÊN đã ghi của em này (vd "Long", "Phi Long",
+      // "Nguyễn Phi Long") để hiện kèm dưới tên chính — GVCN nhìn các
+      // dạng đã ghi mới nhận ra em nào trong lớp (bạn dặn 05/12/2026).
+      if (!cur.variants.has(key.split('|')[1])) cur.variants.set(key.split('|')[1], name);
       cur.count += 1;
       cur.points += perStudent;
       const wk = Number(e.week);
@@ -683,6 +687,7 @@ function frequentViolators(db, uptoWeek, minCount) {
           if (!t.weekViols.has(wk)) t.weekViols.set(wk, new Set());
           set.forEach((x) => t.weekViols.get(wk).add(x));
         });
+        s.variants.forEach((v, k) => { if (!t.variants.has(k)) t.variants.set(k, v); });
         byKey.delete(`${s.lop}|${sn}`);
         didMerge = true;
         break;
@@ -693,6 +698,7 @@ function frequentViolators(db, uptoWeek, minCount) {
     .filter((r) => r.count >= min)
     .map((r) => ({
       lop: r.lop, gvcn: r.gvcn, name: r.name, count: r.count, points: Math.round(r.points * 10) / 10,
+      variants: [...r.variants.values()].sort((a, b) => a.split(' ').length - b.split(' ').length || a.localeCompare(b, 'vi')),
       weeks: [...r.weeks].sort((a, b) => a - b),
       weekDetails: [...r.weekViols.entries()].sort((a, b) => a[0] - b[0]).map(([week, names]) => ({ week, names: [...names] })),
     }))
@@ -930,7 +936,8 @@ async function exportViolators(db, upto, min) {
   head.eachCell((c) => { c.font = { name: 'Times New Roman', bold: true }; });
   for (const r of frequentViolators(db, upto, min)) {
     const weeksTxt = (r.weekDetails || []).map((wd) => `T${wd.week} (${wd.names.join(', ')})`).join('; ');
-    const row = ws.addRow([r.lop, r.gvcn, r.name, r.count, r.points, weeksTxt]);
+    const nameTxt = (r.variants && r.variants.length > 1) ? `${r.name} (${r.variants.join(', ')})` : r.name;
+    const row = ws.addRow([r.lop, r.gvcn, nameTxt, r.count, r.points, weeksTxt]);
     row.eachCell((c) => { c.font = { name: 'Times New Roman', size: 12 }; });
     row.getCell(6).alignment = { wrapText: true, vertical: 'top' };
   }
