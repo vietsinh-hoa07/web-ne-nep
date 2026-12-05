@@ -317,14 +317,16 @@ async function saveDB(db) {
 // ---------- Sao lưu & khôi phục ----------
 // Dữ liệu phải giữ CẢ NĂM HỌC mới tổng kết hạnh kiểm (anh Sinh, 01/12/2026)
 // nên hệ thống tự chụp bản sao (snapshot = kho chính + toàn bộ phiếu) vào
-// các thời điểm: khi KHOÁ tuần, mỗi ngày một lần qua Vercel Cron, và khi
-// quản trị bấm chụp tay. Giữ tối đa 10 bản mới nhất. Quản trị cũng tải
-// được file sao lưu về máy và khôi phục từ file/bản chụp khi có sự cố.
+// các thời điểm: khi KHOÁ tuần, 3 ngày một lần qua Vercel Cron, và khi
+// quản trị bấm chụp tay. MỌI loại bản chụp nằm chung MỘT danh sách, giữ
+// tối đa 5 bản mới nhất, cũ hơn tự xóa (bạn chốt giảm 05/12/2026: tự
+// động 1 ngày 1 bản là hơi nhiều). Quản trị cũng tải được file sao lưu
+// về máy và khôi phục từ file/bản chụp khi có sự cố.
 // Lượt gọi cron mỗi ngày còn giữ kho Upstash luôn "có hoạt động" để bản
 // Free không bị lưu trữ (archive) sau 30 ngày không dùng (nghỉ hè).
 const REDIS_SNAPSHOTS_KEY = 'web-ne-nep:snapshots';
 const SNAPSHOTS_FILE = path.join(DATA_DIR, 'snapshots.json');
-const MAX_SNAPSHOTS = 10;
+const MAX_SNAPSHOTS = 5;
 
 function backupPayload(db, label) {
   return { app: 'web-ne-nep', version: 1, at: new Date().toISOString(), label: label || '', meta: metaOf(db), entries: db.entries || [] };
@@ -974,14 +976,15 @@ const handler = async (req, res) => {
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Set-Cookie': 'ne_nep_token=; HttpOnly; Path=/; Max-Age=0' });
         return res.end(JSON.stringify({ ok: true }));
       }
-      // Vercel Cron gọi mỗi ngày: chụp bản sao lưu nếu bản gần nhất đã cũ
-      // hơn 20 giờ. Lượt gọi này chỉ THÊM bản chụp (giữ tối đa 10) và giữ
-      // cho kho Upstash luôn có hoạt động, không đọc/ghi dữ liệu nghiệp vụ.
+      // Vercel Cron gọi mỗi ngày nhưng chỉ CHỤP khi bản gần nhất đã cũ
+      // hơn 3 ngày — nhịp tự động là 3 ngày 1 bản (bạn chốt 05/12/2026).
+      // Lượt gọi này giữ cho kho Upstash luôn có hoạt động, không đọc/ghi
+      // dữ liệu nghiệp vụ.
       if (p === '/api/cron-snapshot' && req.method === 'GET') {
         const snaps = await readSnapshots();
         const last = snaps[0];
-        if (!last || Date.now() - Date.parse(last.at) > 20 * 3600 * 1000) {
-          await createSnapshot(db, 'Tự động hằng ngày');
+        if (!last || Date.now() - Date.parse(last.at) > 3 * 24 * 3600 * 1000) {
+          await createSnapshot(db, 'Tự động 3 ngày');
         }
         return send(res, 200, { ok: true });
       }
