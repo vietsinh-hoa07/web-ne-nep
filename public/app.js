@@ -729,7 +729,7 @@ async function loadViolators() {
     const data = await api(`/api/frequent-violators?upto=${upto}&min=${min}`);
     $('violMeta').textContent = `Có ${data.rows.length} học sinh vi phạm từ ${data.min} lần trở lên, tính đến hết tuần ${data.upto}`;
     $('violTable').innerHTML = '<tr><th>Lớp</th><th>GVCN</th><th>Học sinh</th><th>Số lần</th><th>Tổng điểm trừ</th><th>Các tuần</th></tr>' +
-      (data.rows.length ? data.rows.map((r) => `<tr><td><strong>${esc(r.lop)}</strong></td><td>${esc(r.gvcn || '')}</td><td>${esc(r.name)}</td><td>${r.count}</td><td>${r.points}</td><td>${(r.weekDetails || []).map((wd) => `T${wd.week} (${wd.names.map(esc).join(', ')})`).join('<br>')}</td></tr>`).join('')
+      (data.rows.length ? data.rows.map((r) => `<tr><td><strong>${esc(r.lop)}</strong></td><td>${esc(r.gvcn || '')}</td><td>${esc(r.name)}${(r.variants && r.variants.length > 1) ? `<div class="muted" style="font-size:.85em">(${r.variants.map(esc).join(', ')})</div>` : ''}</td><td>${r.count}</td><td>${r.points}</td><td>${(r.weekDetails || []).map((wd) => `T${wd.week} (${wd.names.map(esc).join(', ')})`).join('<br>')}</td></tr>`).join('')
         : '<tr><td colspan="6" class="muted">Chưa có học sinh nào đạt mức này.</td></tr>');
   } catch (e) { $('violMeta').textContent = e.message; }
 }
