@@ -279,6 +279,7 @@ function syncDefaultViolations(db) {
     if (!cur) { db.violations.push({ ...def }); byId.set(def.id, def); continue; }
     if (SPLIT_PARENT_IDS.has(def.id)) { cur.name = def.name; cur.short = def.short; }
     if (def.noName !== undefined) cur.noName = def.noName;
+    if (def.prefix !== undefined) cur.prefix = def.prefix;
   }
   // "Lỗi khác" (tự nhập) luôn nằm cuối danh sách (anh Sinh chốt 30/11/2026)
   const li = db.violations.findIndex((v) => v.id === 'loi-khac');
