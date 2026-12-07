@@ -20,6 +20,7 @@ function cloudSend(blob, name, type, headers, onLoaded) {
     const fd = new FormData();
     fd.append('file', blob, name || 'file');
     fd.append('upload_preset', CLD_PRESET);
+    fd.append('folder', 'phan-anh');
     const xhr = new XMLHttpRequest();
     xhr.open('POST', `https://api.cloudinary.com/v1_1/${CLD_CLOUD}/${type}/upload`);
     for (const [k, v] of Object.entries(headers || {})) xhr.setRequestHeader(k, v);
