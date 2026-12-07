@@ -240,8 +240,11 @@ const reportHits = new Map(); // chống gửi rác: đếm lượt gửi theo I
 function readReportsFile() { return readJSONFile(REPORTS_FILE, []); }
 function sortReports(list) { return list.sort((a, b) => String(b.at).localeCompare(String(a.at))); }
 async function loadReports() {
-  if (USE_REDIS) return sortReports(await redisHGetAllJSON(REDIS_REPORTS_HASH_KEY));
-  return sortReports(readReportsFile());
+  const list = USE_REDIS ? await redisHGetAllJSON(REDIS_REPORTS_HASH_KEY) : readReportsFile();
+  // Trạng thái "seen" (Đã xem) đã bỏ từ 07/12/2026, thay bằng "processing"
+  // (Đang xử lý) — bản ghi cũ tự quy về trạng thái mới khi đọc.
+  for (const r of list) if (r && r.status === 'seen') r.status = 'processing';
+  return sortReports(list);
 }
 async function upsertReport(r) {
   if (USE_REDIS) { await redisHSetJSON(REDIS_REPORTS_HASH_KEY, r.id, r); return; }
@@ -1698,7 +1701,7 @@ const handler = async (req, res) => {
           const body = await readBody(req);
           const r = (await loadReports()).find((x) => x.id === reportMatch[1]);
           if (!r) return send(res, 404, { error: 'Không tìm thấy phản ánh' });
-          if (['new', 'seen', 'done'].includes(body.status)) r.status = body.status;
+          if (['new', 'processing', 'done'].includes(body.status)) r.status = body.status;
           if (typeof body.reply === 'string') { r.reply = body.reply.trim().slice(0, 2000); r.replyAt = r.reply ? new Date().toISOString() : null; }
           await upsertReport(r);
           return send(res, 200, { ok: true });
