@@ -29,6 +29,11 @@
     <p style="margin:0">🔒 <strong>Em không cần ghi tên.</strong> Phản ánh chỉ thầy quản trị nề nếp của trường xem được, không hiện công khai ở bất cứ đâu. Cứ mạnh dạn nói thật sự việc em biết.</p>
   </div>
 
+  <div class="card" style="display:flex; gap:8px">
+    <a class="btn primary" href="#formCard" style="flex:1; text-align:center; text-decoration:none">✍️ Gửi phản ánh mới</a>
+    <a class="btn" href="#lookupCard" style="flex:1; text-align:center; text-decoration:none">🔎 Tra cứu mã của em</a>
+  </div>
+
   <div class="card" id="formCard">
     <h3>Gửi phản ánh</h3>
     <label>Em học ở</label>
@@ -71,10 +76,10 @@
     <button class="btn" id="btnAgain">Gửi thêm phản ánh khác</button>
   </div>
 
-  <div class="card">
+  <div class="card" id="lookupCard">
     <h3>Tra cứu phản ánh đã gửi</h3>
-    <label>Nhập mã tra cứu (ví dụ PA-123456)</label>
-    <input id="lookupCode" type="text" placeholder="PA-______" style="text-transform:uppercase">
+    <label>Nhập mã tra cứu (ví dụ PA123456)</label>
+    <input id="lookupCode" type="text" placeholder="PA______" style="text-transform:uppercase">
     <button class="btn primary" id="btnLookup" style="margin-top:10px">Tra cứu</button>
     <p class="err" id="lookupErr"></p>
     <div id="lookupResult"></div>
