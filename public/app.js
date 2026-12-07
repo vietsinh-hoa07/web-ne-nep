@@ -149,16 +149,39 @@ function renderReports() {
       </div>
     </div>`;
   }).join('') : '<p class="muted">Chưa có phản ánh nào khớp bộ lọc.</p>';
-  document.querySelectorAll('[data-rep-save]').forEach((b) => b.addEventListener('click', () => saveReport(b.dataset.repSave)));
+  document.querySelectorAll('[data-rep-save]').forEach((b) => b.addEventListener('click', () => saveReport(b.dataset.repSave, b)));
   document.querySelectorAll('[data-rep-del]').forEach((b) => b.addEventListener('click', () => deleteReport(b.dataset.repDel)));
 }
-async function saveReport(id) {
+async function saveReport(id, btn) {
   const status = document.querySelector(`[data-rep-status="${id}"]`).value;
   const reply = document.querySelector(`[data-rep-reply="${id}"]`).value;
+  // Phải có phản hồi rõ khi lưu: nút hiện "Đang lưu..." rồi "Đã lưu ✓"
+  // (bạn báo qua video 07/12/2026: bấm Lưu mà không thấy gì, không biết
+  // đã lưu hay chưa). Cập nhật tại chỗ, không tải lại cả danh sách để
+  // khỏi mất vị trí đang xem.
+  const oldText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Đang lưu...';
+  $('reportErr').textContent = '';
   try {
     await api(`/api/admin/reports/${id}`, { method: 'PATCH', body: { status, reply } });
-    await loadReports();
-  } catch (e) { $('reportErr').textContent = e.message; }
+    const r = (state.reports || []).find((x) => x.id === id);
+    if (r) { r.status = status; r.reply = reply; }
+    state.reportNew = (state.reports || []).filter((x) => x.status === 'new').length;
+    updateReportBadge();
+    const chip = btn.closest('.repitem')?.querySelector('.repstatus');
+    if (chip) {
+      const [stText, stColor] = REP_STATUS[status] || REP_STATUS.new;
+      chip.textContent = stText;
+      chip.style.background = stColor;
+    }
+    btn.textContent = 'Đã lưu ✓';
+    setTimeout(() => { btn.disabled = false; btn.textContent = oldText; }, 1800);
+  } catch (e) {
+    btn.disabled = false;
+    btn.textContent = oldText;
+    $('reportErr').textContent = e.message;
+  }
 }
 async function deleteReport(id) {
   if (!confirm('Xoá hẳn phản ánh này? Không khôi phục được.')) return;
