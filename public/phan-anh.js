@@ -104,7 +104,8 @@ $('btnAgain').addEventListener('click', () => {
 
 const STATUS_TEXT = {
   new: 'Đã tiếp nhận — chờ thầy xử lý',
-  seen: 'Thầy đã xem — đang xử lý',
+  processing: 'Thầy đang xử lý',
+  seen: 'Thầy đang xử lý',
   done: 'Đã xử lý xong',
 };
 const TRUONG_TEXT = { chinh: 'Trường chính', 'phan-hieu': 'Phân hiệu', '': 'Không ghi' };

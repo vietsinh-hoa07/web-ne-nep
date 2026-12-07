@@ -95,7 +95,7 @@ function showTab(id) {
 }
 
 // ---------- Tab Phản ánh HS (chỉ quản trị) ----------
-const REP_STATUS = { new: ['Chưa xử lý', '#EF4444'], seen: ['Đã xem', '#F59E0B'], done: ['Đã xử lý', '#22C55E'] };
+const REP_STATUS = { new: ['Chưa xử lý', '#EF4444'], processing: ['Đang xử lý', '#F59E0B'], done: ['Đã xử lý', '#22C55E'] };
 const REP_TRUONG = { chinh: 'Trường chính', 'phan-hieu': 'Phân hiệu', '': 'Không ghi trường' };
 async function loadReports() {
   if (!state.me || state.me.role !== 'admin') return;
@@ -138,7 +138,7 @@ function renderReports() {
       <label>Trạng thái</label>
       <select data-rep-status="${r.id}">
         <option value="new" ${r.status === 'new' ? 'selected' : ''}>Chưa xử lý</option>
-        <option value="seen" ${r.status === 'seen' ? 'selected' : ''}>Đã xem</option>
+        <option value="processing" ${r.status === 'processing' ? 'selected' : ''}>Đang xử lý</option>
         <option value="done" ${r.status === 'done' ? 'selected' : ''}>Đã xử lý</option>
       </select>
       <label>Trả lời học sinh (em tra bằng mã tra cứu sẽ đọc được)</label>
