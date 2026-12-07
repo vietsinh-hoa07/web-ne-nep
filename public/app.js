@@ -122,9 +122,14 @@ function renderReports() {
   $('reportList').innerHTML = list.length ? list.map((r) => {
     const [stText, stColor] = REP_STATUS[r.status] || REP_STATUS.new;
     const when = new Date(r.at).toLocaleString('vi-VN');
-    const media = (r.media || []).map((m, i) => m.kind === 'image'
-      ? `<a href="/api/admin/reports/${r.id}/media/${i}" target="_blank"><img src="/api/admin/reports/${r.id}/media/${i}" alt="Ảnh đính kèm" loading="lazy"></a>`
-      : `<video controls preload="metadata" src="/api/admin/reports/${r.id}/media/${i}"></video>`).join('');
+    const media = (r.media || []).map((m, i) => {
+      if (m.link) return m.kind === 'image'
+        ? `<a href="${esc(m.link)}" target="_blank"><img src="${esc(m.link)}" alt="Ảnh đính kèm" loading="lazy"></a>`
+        : `<video controls preload="metadata" src="${esc(m.link)}"></video>`;
+      return m.kind === 'image'
+        ? `<a href="/api/admin/reports/${r.id}/media/${i}" target="_blank"><img src="/api/admin/reports/${r.id}/media/${i}" alt="Ảnh đính kèm" loading="lazy"></a>`
+        : `<video controls preload="metadata" src="/api/admin/reports/${r.id}/media/${i}"></video>`;
+    }).join('');
     return `<div class="repitem">
       <div class="flex" style="justify-content:space-between">
         <strong>${esc(r.code)}</strong>

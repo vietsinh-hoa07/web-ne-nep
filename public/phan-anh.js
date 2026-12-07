@@ -3,6 +3,34 @@
 const $ = (id) => document.getElementById(id);
 let category = '';
 
+// Kho video Cloudinary (tài khoản của quản trị): video lớn tải thẳng từ
+// điện thoại HS lên kho, web chỉ lưu link — HS không phải tự đăng link.
+// Hai giá trị này công khai an toàn (mẫu tải lên không ký của Cloudinary).
+const CLD_CLOUD = 'lgolv5j5';
+const CLD_PRESET = 'phan-anh';
+const VIDEO_DIRECT_MAX = 4300000;            // <= ~4MB: gửi thẳng qua web như cũ
+const VIDEO_CLOUD_MAX = 100 * 1024 * 1024;   // kho nhận video tới 100MB
+
+function uploadToCloud(file, type, onProgress) {
+  return new Promise((resolve, reject) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('upload_preset', CLD_PRESET);
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `https://api.cloudinary.com/v1_1/${CLD_CLOUD}/${type}/upload`);
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100)); };
+    xhr.onload = () => {
+      try {
+        const d = JSON.parse(xhr.responseText || '{}');
+        if (xhr.status < 300 && d.secure_url) resolve(d.secure_url);
+        else reject(new Error('Tải video lên không thành công — em thử lại giúp thầy.'));
+      } catch { reject(new Error('Tải video lên không thành công — em thử lại giúp thầy.')); }
+    };
+    xhr.onerror = () => reject(new Error('Lỗi mạng khi tải video — em kiểm tra mạng rồi thử lại nhé.'));
+    xhr.send(fd);
+  });
+}
+
 document.querySelectorAll('#catChips .catchip').forEach((chip) => {
   chip.addEventListener('click', () => {
     const was = chip.classList.contains('sel');
@@ -52,12 +80,32 @@ $('btnSend').addEventListener('click', async () => {
   btn.textContent = 'Đang gửi...';
   try {
     const media = [];
-    const imgFiles = [...$('fImages').files].slice(0, 3);
-    for (const f of imgFiles) media.push(await compressImage(f));
+    const cloudReady = !!(CLD_CLOUD && CLD_PRESET);
+    const imgFiles = [...$('fImages').files].slice(0, cloudReady ? 10 : 3);
+    let imgIdx = 0;
+    for (const f of imgFiles) {
+      imgIdx++;
+      if (imgIdx <= 3 || !cloudReady) { media.push(await compressImage(f)); continue; }
+      // Ảnh thứ 4 trở đi: tải nguyên bản lên kho, web chỉ lưu link
+      btn.textContent = `Đang tải ảnh ${imgIdx}/${imgFiles.length} lên...`;
+      const url = await uploadToCloud(f, 'image', () => {});
+      media.push({ kind: 'image', link: url });
+    }
+    if (imgFiles.length) btn.textContent = 'Đang gửi...';
     const vid = $('fVideo').files[0];
+    let videoLink = $('fVideoLink').value.trim();
     if (vid) {
-      if (vid.size > 4300000) throw new Error('Video nặng quá 4MB — em xoá video và dán link vào ô link video giúp thầy.');
-      media.push({ kind: 'video', mime: vid.type || 'video/mp4', data: await fileToBase64(vid) });
+      if (vid.size <= VIDEO_DIRECT_MAX) {
+        media.push({ kind: 'video', mime: vid.type || 'video/mp4', data: await fileToBase64(vid) });
+      } else if (cloudReady) {
+        if (vid.size > VIDEO_CLOUD_MAX) throw new Error('Video nặng quá 100MB — em quay video ngắn hơn giúp thầy.');
+        if (videoLink) throw new Error('Em chọn một trong hai thôi: đính kèm video hoặc dán link video.');
+        btn.textContent = 'Đang tải video lên... 0%';
+        videoLink = await uploadToCloud(vid, 'video', (pc) => { btn.textContent = `Đang tải video lên... ${pc}% — đừng đóng trang`; });
+        btn.textContent = 'Đang gửi...';
+      } else {
+        throw new Error('Video nặng quá 4MB — em xoá video và dán link vào ô link video giúp thầy.');
+      }
     }
     const truongEl = document.querySelector('input[name="truong"]:checked');
     const res = await fetch('/api/public/report', {
@@ -69,7 +117,7 @@ $('btnSend').addEventListener('click', async () => {
         lop: $('fLop').value,
         category,
         content,
-        videoLink: $('fVideoLink').value,
+        videoLink,
         media,
         hp: $('fHp').value,
       }),
