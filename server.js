@@ -1109,15 +1109,22 @@ const handler = async (req, res) => {
         const lop = String(body.lop || '').trim().slice(0, 20);
         const videoLink = String(body.videoLink || '').trim().slice(0, 500);
         if (videoLink && !/^https?:\/\//i.test(videoLink)) return send(res, 400, { error: 'Link video chưa đúng (phải bắt đầu bằng http)' });
-        // Đính kèm: tối đa 3 ảnh (mỗi ảnh <= 1MB) + 1 video (<= 4,3MB)
+        // Đính kèm: file nhỏ gửi thẳng, lưu ngay trong kho dữ liệu (tối đa
+        // 3 ảnh <= 1MB + 1 video <= 4,3MB); ảnh lớn hơn đi qua kho
+        // Cloudinary, web chỉ lưu link — tổng tối đa 10 ảnh.
         const media = [];
-        let total = 0, nImg = 0, nVid = 0;
+        let total = 0, nImgData = 0, nImgLink = 0, nVid = 0;
         for (const m of Array.isArray(body.media) ? body.media : []) {
-          if (!m || typeof m.data !== 'string') continue;
+          if (!m) continue;
+          if (typeof m.link === 'string' && m.link) {
+            if (m.kind === 'image' && /^https:\/\/res\.cloudinary\.com\//i.test(m.link)) { nImgLink++; media.push({ kind: 'image', link: m.link.slice(0, 500) }); }
+            continue;
+          }
+          if (typeof m.data !== 'string') continue;
           const size = Math.floor(m.data.length * 3 / 4);
           if (m.kind === 'image' && ['image/jpeg', 'image/png', 'image/webp'].includes(m.mime)) {
             if (size > 1000000) return send(res, 400, { error: 'Có ảnh nặng quá 1MB, em chọn ảnh nhẹ hơn nhé' });
-            nImg++;
+            nImgData++;
           } else if (m.kind === 'video' && ['video/mp4', 'video/webm', 'video/quicktime'].includes(m.mime)) {
             if (size > 4300000) return send(res, 400, { error: 'Video nặng quá 4MB — em dán link video vào ô link giúp thầy' });
             nVid++;
@@ -1125,7 +1132,7 @@ const handler = async (req, res) => {
           total += size;
           media.push({ kind: m.kind, mime: m.mime, data: m.data });
         }
-        if (nImg > 3 || nVid > 1 || total > 6500000) return send(res, 400, { error: 'Đính kèm quá nhiều hoặc quá nặng — tối đa 3 ảnh và 1 video ngắn' });
+        if (nImgData > 3 || nImgLink > 7 || nImgData + nImgLink > 10 || nVid > 1 || total > 6500000) return send(res, 400, { error: 'Đính kèm quá nhiều hoặc quá nặng — tối đa 10 ảnh và 1 video' });
         const reports = await loadReports();
         let code = '';
         do { code = 'PA' + String(Math.floor(100000 + Math.random() * 900000)); } while (reports.some((r) => r.code === code));
@@ -1683,7 +1690,7 @@ const handler = async (req, res) => {
         if (p === '/api/admin/reports' && req.method === 'GET') {
           const list = (await loadReports()).map((r) => ({
             ...r,
-            media: (r.media || []).map((m) => ({ kind: m.kind, mime: m.mime, size: Math.floor((m.data || '').length * 3 / 4) })),
+            media: (r.media || []).map((m) => (m.link ? { kind: m.kind, link: m.link } : { kind: m.kind, mime: m.mime, size: Math.floor((m.data || '').length * 3 / 4) })),
           }));
           return send(res, 200, { reports: list });
         }
