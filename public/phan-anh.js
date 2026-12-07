@@ -11,24 +11,70 @@ const CLD_PRESET = 'phan-anh';
 const VIDEO_DIRECT_MAX = 4300000;            // <= ~4MB: gửi thẳng qua web như cũ
 const VIDEO_CLOUD_MAX = 100 * 1024 * 1024;   // kho nhận video tới 100MB
 
-function uploadToCloud(file, type, onProgress) {
+// Gửi một phần (hoặc cả file) lên Cloudinary; trả JSON của máy chủ.
+// File lớn PHẢI cắt khúc 6MB (Cloudinary quy định mỗi khúc, trừ khúc
+// cuối, phải lớn hơn 5MB) — cắt khúc cũng giúp mạng yếu/đứt quãng ở
+// điện thoại HS không làm hỏng cả file: khúc nào lỗi chỉ gửi lại khúc đó.
+function cloudSend(blob, name, type, headers, onLoaded) {
   return new Promise((resolve, reject) => {
     const fd = new FormData();
-    fd.append('file', file);
+    fd.append('file', blob, name || 'file');
     fd.append('upload_preset', CLD_PRESET);
     const xhr = new XMLHttpRequest();
     xhr.open('POST', `https://api.cloudinary.com/v1_1/${CLD_CLOUD}/${type}/upload`);
-    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100)); };
+    for (const [k, v] of Object.entries(headers || {})) xhr.setRequestHeader(k, v);
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onLoaded(e.loaded); };
     xhr.onload = () => {
       try {
         const d = JSON.parse(xhr.responseText || '{}');
-        if (xhr.status < 300 && d.secure_url) resolve(d.secure_url);
-        else reject(new Error('Tải video lên không thành công — em thử lại giúp thầy.'));
-      } catch { reject(new Error('Tải video lên không thành công — em thử lại giúp thầy.')); }
+        if (xhr.status < 300) resolve(d);
+        else reject(new Error('server'));
+      } catch { reject(new Error('server')); }
     };
-    xhr.onerror = () => reject(new Error('Lỗi mạng khi tải video — em kiểm tra mạng rồi thử lại nhé.'));
+    xhr.onerror = () => reject(new Error('network'));
     xhr.send(fd);
   });
+}
+const waitMs = (ms) => new Promise((r) => setTimeout(r, ms));
+async function uploadToCloud(file, type, onProgress) {
+  const CHUNK = 6 * 1024 * 1024;
+  const total = file.size;
+  const name = file.name || (type === 'video' ? 'video.mp4' : 'anh.jpg');
+  if (total <= CHUNK) {
+    let lastErr;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const d = await cloudSend(file, name, type, {}, (loaded) => onProgress(Math.round((loaded / total) * 100)));
+        if (d.secure_url) return d.secure_url;
+        throw new Error('server');
+      } catch (e) { lastErr = e; await waitMs(1200); }
+    }
+    throw friendlyUploadError(lastErr);
+  }
+  const uid = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  let start = 0;
+  let last = null;
+  while (start < total) {
+    const end = Math.min(start + CHUNK, total);
+    const blob = file.slice(start, end);
+    const headers = { 'X-Unique-Upload-Id': uid, 'Content-Range': `bytes ${start}-${end - 1}/${total}` };
+    let done = false;
+    let lastErr;
+    for (let attempt = 0; attempt < 4 && !done; attempt++) {
+      try {
+        last = await cloudSend(blob, name, type, headers, (loaded) => onProgress(Math.round(((start + loaded) / total) * 100)));
+        done = true;
+      } catch (e) { lastErr = e; await waitMs(1500); }
+    }
+    if (!done) throw friendlyUploadError(lastErr);
+    start = end;
+  }
+  if (!last || !last.secure_url) throw friendlyUploadError(new Error('server'));
+  return last.secure_url;
+}
+function friendlyUploadError(e) {
+  if (e && e.message === 'network') return new Error('Tải lên bị đứt mạng giữa chừng — em bắt wifi (hoặc mở trang bằng Chrome nếu đang mở trong Zalo) rồi gửi lại nhé.');
+  return new Error('Tải lên không thành công — em thử lại giúp thầy.');
 }
 
 document.querySelectorAll('#catChips .catchip').forEach((chip) => {
