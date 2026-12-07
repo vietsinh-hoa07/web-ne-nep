@@ -1125,15 +1125,18 @@ const handler = async (req, res) => {
         if (nImg > 3 || nVid > 1 || total > 6500000) return send(res, 400, { error: 'Đính kèm quá nhiều hoặc quá nặng — tối đa 3 ảnh và 1 video ngắn' });
         const reports = await loadReports();
         let code = '';
-        do { code = 'PA-' + String(Math.floor(100000 + Math.random() * 900000)); } while (reports.some((r) => r.code === code));
+        do { code = 'PA' + String(Math.floor(100000 + Math.random() * 900000)); } while (reports.some((r) => r.code === code));
         const report = { id: crypto.randomUUID(), code, at: new Date().toISOString(), truong, name, lop, category, content, videoLink, media, status: 'new', reply: '', replyAt: null };
         await upsertReport(report);
         hits.push(now); reportHits.set(ip, hits);
         return send(res, 200, { ok: true, code });
       }
       if (p === '/api/public/report-status' && req.method === 'GET') {
-        const code = String(url.searchParams.get('code') || '').trim().toUpperCase();
-        const r = (await loadReports()).find((x) => x.code === code);
+        // Mã ghi liền không gạch (PA123456) cho dễ nhập; khi tra vẫn chấp
+        // nhận cả cách gõ có gạch/khoảng trắng để mã cũ còn dùng được.
+        const norm = (s) => String(s || '').replace(/[\s-]/g, '').toUpperCase();
+        const code = norm(url.searchParams.get('code'));
+        const r = (await loadReports()).find((x) => norm(x.code) === code);
         if (!r) return send(res, 200, { found: false });
         return send(res, 200, { found: true, at: r.at, category: r.category, truong: r.truong, content: r.content, status: r.status, reply: r.reply, replyAt: r.replyAt });
       }
