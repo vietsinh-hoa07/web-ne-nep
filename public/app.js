@@ -8,6 +8,7 @@ const state = {
   source: 'TNXK', lop: null, violationId: null, editingId: null, reviewMode: false, reviewLop: null, violListOpen: false,
   classYearFilter: '',
   drafts: [], zaloImages: [], zaloSnapshot: null,
+  reports: [], reportNew: 0,
 };
 
 async function api(path, opts = {}) {
@@ -42,6 +43,7 @@ async function boot() {
   state.me = b.user; state.classes = b.classes; state.allClasses = b.allClasses || [];
   state.violations = b.violations; state.weeks = b.weeks || {};
   state.currentNamHoc = b.currentNamHoc || '';
+  state.reportNew = b.reportNew || 0;
   $('loginView').hidden = true;
   $('appView').hidden = false;
   $('meName').textContent = state.me.displayName || state.me.username;
@@ -63,15 +65,25 @@ const TAB_ICONS = {
   users: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4.2" fill="#F59E0B"/><path d="M3.5 21v-1.2c0-4.3 3.8-6.8 8.5-6.8s8.5 2.5 8.5 6.8V21h-17z" fill="#8B5CF6"/></svg>',
   classes: '<svg viewBox="0 0 24 24"><circle cx="4" cy="6.2" r="1.7" fill="#EF4444"/><circle cx="4" cy="12" r="1.7" fill="#F59E0B"/><circle cx="4" cy="17.8" r="1.7" fill="#22C55E"/><rect x="8" y="5" width="13" height="2.4" rx="1.2" fill="#64748B"/><rect x="8" y="10.8" width="13" height="2.4" rx="1.2" fill="#64748B"/><rect x="8" y="16.6" width="13" height="2.4" rx="1.2" fill="#64748B"/></svg>',
   violations: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" fill="#fff" stroke="#0EA5E9" stroke-width="1.8"/><path d="M3 9h18M9 9v11" stroke="#0EA5E9" stroke-width="1.8" fill="none"/><circle cx="15.5" cy="14.8" r="3.4" fill="#EF4444"/><path d="M13.9 14.8h3.2" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  reports: '<svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2.5" fill="#0EA5E9"/><path d="M4 7l8 6 8-6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="19" cy="5" r="3.6" fill="#EF4444" stroke="#fff" stroke-width="1.4"/></svg>',
 };
 function buildTabs() {
   const tabs = [];
   if (['tnxk', 'admin'].includes(state.me.role)) tabs.push(['entry', 'Nhập lỗi']);
   if (state.me.role === 'admin') {
-    tabs.push(['summary', 'Tổng hợp tuần'], ['cumulative', 'Tổng điểm<small class="tabsub">HSTXVP</small>'], ['users', 'Tài khoản'], ['classes', 'Danh sách lớp'], ['violations', 'Bảng điểm trừ']);
+    tabs.push(['summary', 'Tổng hợp tuần'], ['cumulative', 'Tổng điểm<small class="tabsub">HSTXVP</small>'], ['users', 'Tài khoản'], ['classes', 'Danh sách lớp'], ['violations', 'Bảng điểm trừ'], ['reports', 'Phản ánh HS']);
   }
   $('tabbar').innerHTML = tabs.map(([id, label]) => `<button class="tabbtn" data-tab="${id}">${TAB_ICONS[id] || ''}<span>${label}</span></button>`).join('');
   document.querySelectorAll('.tabbtn').forEach((btn) => btn.addEventListener('click', () => showTab(btn.dataset.tab)));
+  updateReportBadge();
+}
+// Chấm đỏ + số phản ánh CHƯA xử lý trên ô tab Phản ánh HS (chỉ admin có tab này)
+function updateReportBadge() {
+  const btn = document.querySelector('.tabbtn[data-tab="reports"]');
+  if (!btn) return;
+  const old = btn.querySelector('.tabbadge');
+  if (old) old.remove();
+  if (state.reportNew > 0) btn.insertAdjacentHTML('beforeend', `<span class="tabbadge">${state.reportNew}</span>`);
 }
 function showTab(id) {
   document.querySelectorAll('.tabbtn').forEach((b) => b.classList.toggle('active', b.dataset.tab === id));
@@ -79,6 +91,81 @@ function showTab(id) {
   if (id === 'summary') loadSummary();
   if (id === 'cumulative') loadCumulative();
   if (id === 'users') loadSnapshots();
+  if (id === 'reports') loadReports();
+}
+
+// ---------- Tab Phản ánh HS (chỉ quản trị) ----------
+const REP_STATUS = { new: ['Chưa xử lý', '#EF4444'], seen: ['Đã xem', '#F59E0B'], done: ['Đã xử lý', '#22C55E'] };
+const REP_TRUONG = { chinh: 'Trường chính', 'phan-hieu': 'Phân hiệu', '': 'Không ghi trường' };
+async function loadReports() {
+  if (!state.me || state.me.role !== 'admin') return;
+  if (!state.repBound) {
+    state.repBound = true;
+    $('repFilterStatus').addEventListener('change', renderReports);
+    $('repFilterTruong').addEventListener('change', renderReports);
+    $('btnReloadReports').addEventListener('click', loadReports);
+  }
+  $('reportErr').textContent = '';
+  try {
+    const data = await api('/api/admin/reports');
+    state.reports = data.reports || [];
+    state.reportNew = state.reports.filter((r) => r.status === 'new').length;
+    updateReportBadge();
+    renderReports();
+  } catch (e) { $('reportErr').textContent = e.message; }
+}
+function renderReports() {
+  const fs = $('repFilterStatus').value;
+  const ft = $('repFilterTruong').value;
+  const list = (state.reports || []).filter((r) =>
+    (!fs || r.status === fs) && (!ft || (ft === 'none' ? !r.truong : r.truong === ft)));
+  $('reportList').innerHTML = list.length ? list.map((r) => {
+    const [stText, stColor] = REP_STATUS[r.status] || REP_STATUS.new;
+    const when = new Date(r.at).toLocaleString('vi-VN');
+    const media = (r.media || []).map((m, i) => m.kind === 'image'
+      ? `<a href="/api/admin/reports/${r.id}/media/${i}" target="_blank"><img src="/api/admin/reports/${r.id}/media/${i}" alt="Ảnh đính kèm" loading="lazy"></a>`
+      : `<video controls preload="metadata" src="/api/admin/reports/${r.id}/media/${i}"></video>`).join('');
+    return `<div class="repitem">
+      <div class="flex" style="justify-content:space-between">
+        <strong>${esc(r.code)}</strong>
+        <span class="repstatus" style="background:${stColor}">${stText}</span>
+      </div>
+      <p class="muted" style="margin:4px 0">${when} · ${REP_TRUONG[r.truong] ?? ''}${r.category ? ' · ' + esc(r.category) : ''}</p>
+      <p style="margin:4px 0">${(r.name || r.lop) ? `<strong>${esc(r.name || 'Không ghi tên')}</strong>${r.lop ? ' — lớp ' + esc(r.lop) : ''}` : '<span class="muted">Học sinh ẩn danh (không ghi tên, lớp)</span>'}</p>
+      <p style="margin:6px 0; white-space:pre-wrap">${esc(r.content)}</p>
+      ${media ? `<div class="repmedia">${media}</div>` : ''}
+      ${r.videoLink ? `<p style="margin:4px 0">🎬 Video: <a href="${esc(r.videoLink)}" target="_blank" rel="noopener">${esc(r.videoLink)}</a></p>` : ''}
+      <label>Trạng thái</label>
+      <select data-rep-status="${r.id}">
+        <option value="new" ${r.status === 'new' ? 'selected' : ''}>Chưa xử lý</option>
+        <option value="seen" ${r.status === 'seen' ? 'selected' : ''}>Đã xem</option>
+        <option value="done" ${r.status === 'done' ? 'selected' : ''}>Đã xử lý</option>
+      </select>
+      <label>Trả lời học sinh (em tra bằng mã tra cứu sẽ đọc được)</label>
+      <textarea data-rep-reply="${r.id}" rows="2" placeholder="Ví dụ: Thầy đã tiếp nhận, đang xác minh...">${esc(r.reply || '')}</textarea>
+      <div class="flex">
+        <button class="btn primary" data-rep-save="${r.id}">Lưu</button>
+        <button class="btn danger" data-rep-del="${r.id}">Xoá phản ánh</button>
+      </div>
+    </div>`;
+  }).join('') : '<p class="muted">Chưa có phản ánh nào khớp bộ lọc.</p>';
+  document.querySelectorAll('[data-rep-save]').forEach((b) => b.addEventListener('click', () => saveReport(b.dataset.repSave)));
+  document.querySelectorAll('[data-rep-del]').forEach((b) => b.addEventListener('click', () => deleteReport(b.dataset.repDel)));
+}
+async function saveReport(id) {
+  const status = document.querySelector(`[data-rep-status="${id}"]`).value;
+  const reply = document.querySelector(`[data-rep-reply="${id}"]`).value;
+  try {
+    await api(`/api/admin/reports/${id}`, { method: 'PATCH', body: { status, reply } });
+    await loadReports();
+  } catch (e) { $('reportErr').textContent = e.message; }
+}
+async function deleteReport(id) {
+  if (!confirm('Xoá hẳn phản ánh này? Không khôi phục được.')) return;
+  try {
+    await api(`/api/admin/reports/${id}`, { method: 'DELETE' });
+    await loadReports();
+  } catch (e) { $('reportErr').textContent = e.message; }
 }
 
 // ---------- Form nhập phiếu ----------

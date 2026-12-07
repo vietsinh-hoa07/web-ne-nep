@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phản ánh nề nếp — THPT Cư M'gar</title>
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0369A1">
+<link rel="stylesheet" href="/style.css">
+<style>
+  .catchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+  .catchip { border: 1.5px solid #bae6fd; background: #f0f9ff; color: #0369a1; border-radius: 999px; padding: 7px 12px; font-size: .9rem; cursor: pointer; }
+  .catchip.sel { background: #0ea5e9; border-color: #0ea5e9; color: #fff; font-weight: 700; }
+  .radiorow { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 10px; }
+  .radiorow label { display: flex; align-items: center; gap: 6px; border: 1.5px solid #bae6fd; background: #f0f9ff; border-radius: 999px; padding: 7px 12px; font-size: .9rem; cursor: pointer; margin: 0; }
+  .bigcode { font-size: 2rem; font-weight: 800; letter-spacing: 2px; color: #0369a1; text-align: center; margin: 8px 0; }
+  .statusbox { border: 1.5px solid #bae6fd; background: #f0f9ff; border-radius: 10px; padding: 10px 12px; margin-top: 10px; }
+</style>
+</head>
+<body>
+<header class="brand">
+  <h1>Phản ánh nề nếp</h1>
+  <p>Trường THPT Cư M'gar (Năm học 2026–2027) — kênh phản ánh ẩn danh dành cho học sinh</p>
+</header>
+<div class="wrap">
+  <div class="card">
+    <p style="margin:0">🔒 <strong>Em không cần ghi tên.</strong> Phản ánh chỉ thầy quản trị nề nếp của trường xem được, không hiện công khai ở bất cứ đâu. Cứ mạnh dạn nói thật sự việc em biết.</p>
+  </div>
+
+  <div class="card" id="formCard">
+    <h3>Gửi phản ánh</h3>
+    <label>Em học ở</label>
+    <div class="radiorow">
+      <label><input type="radio" name="truong" value="chinh"> Trường chính</label>
+      <label><input type="radio" name="truong" value="phan-hieu"> Phân hiệu</label>
+      <label><input type="radio" name="truong" value="" checked> Không chọn</label>
+    </div>
+    <label>Họ tên (không bắt buộc)</label>
+    <input id="fName" type="text" maxlength="60" placeholder="Có thể bỏ trống">
+    <label>Lớp (không bắt buộc)</label>
+    <input id="fLop" type="text" maxlength="20" placeholder="Ví dụ: 11A2 — có thể bỏ trống">
+    <label>Loại sự việc</label>
+    <div class="catchips" id="catChips">
+      <button type="button" class="catchip">Bạo lực học đường</button>
+      <button type="button" class="catchip">Hút thuốc</button>
+      <button type="button" class="catchip">Trốn học, cúp tiết</button>
+      <button type="button" class="catchip">Phá hoại tài sản</button>
+      <button type="button" class="catchip">Quay lén, chụp lén</button>
+      <button type="button" class="catchip">Việc khác</button>
+    </div>
+    <label>Sự việc cần phản ánh *</label>
+    <textarea id="fContent" rows="6" maxlength="3000" placeholder="Em ghi rõ: việc gì, xảy ra ở đâu, khi nào, những ai liên quan... Ghi càng rõ thầy càng dễ xử lý."></textarea>
+    <label>Đính kèm ảnh (tối đa 3 ảnh, nếu có)</label>
+    <input id="fImages" type="file" accept="image/*" multiple>
+    <label>Đính kèm video ngắn — dưới 4MB (nếu có)</label>
+    <input id="fVideo" type="file" accept="video/*">
+    <label>Hoặc dán link video (Drive, Zalo... nếu video nặng)</label>
+    <input id="fVideoLink" type="url" placeholder="https://...">
+    <input id="fHp" type="text" name="website" autocomplete="off" tabindex="-1" style="display:none">
+    <button class="btn primary" id="btnSend" style="margin-top:12px">Gửi phản ánh</button>
+    <p class="err" id="formErr"></p>
+  </div>
+
+  <div class="card" id="successCard" hidden>
+    <h3>✅ Đã gửi thành công</h3>
+    <p>Mã tra cứu của em là:</p>
+    <div class="bigcode" id="theCode"></div>
+    <p><strong>Chụp màn hình lưu lại mã này.</strong> Sau này quay lại trang này, nhập mã vào ô tra cứu bên dưới để xem thầy đã xử lý tới đâu và đọc trả lời của thầy — vẫn hoàn toàn ẩn danh.</p>
+    <button class="btn" id="btnAgain">Gửi thêm phản ánh khác</button>
+  </div>
+
+  <div class="card">
+    <h3>Tra cứu phản ánh đã gửi</h3>
+    <label>Nhập mã tra cứu (ví dụ PA-123456)</label>
+    <input id="lookupCode" type="text" placeholder="PA-______" style="text-transform:uppercase">
+    <button class="btn primary" id="btnLookup" style="margin-top:10px">Tra cứu</button>
+    <p class="err" id="lookupErr"></p>
+    <div id="lookupResult"></div>
+  </div>
+
+  <p class="muted" style="text-align:center">Nguyễn Viết Sinh - Quản trị - THPT Cư M'gar Đắk Lắk</p>
+</div>
+<script src="/phan-anh.js"></script>
+</body>
+</html>

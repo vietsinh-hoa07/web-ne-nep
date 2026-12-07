@@ -149,3 +149,11 @@ code { background: #f1f5f9; padding: 1px 5px; border-radius: 5px; }
 #btnReviewClass { background: #22c55e; border-color: #16a34a; color: #fff; font-weight: 700; }
 #btnReviewClass:hover { background: #16a34a; }
 #btnReviewClass.active { background: #15803d; border-color: #14532d; box-shadow: inset 0 0 0 2px #bbf7d0; }
+
+/* Tab Phản ánh HS (tab thứ 7, chỉ quản trị — bạn chốt 07/12/2026) */
+#tabbar .tabbtn { position: relative; }
+.tabbadge { position: absolute; top: 5px; right: 7px; background: #ef4444; color: #fff; border-radius: 999px; font-size: .66rem; font-weight: 700; padding: 1px 6px; line-height: 1.5; }
+.repitem { border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; margin-top: 10px; }
+.repstatus { color: #fff; border-radius: 999px; font-size: .75rem; font-weight: 700; padding: 2px 9px; }
+.repmedia img { width: 31%; max-width: 150px; border-radius: 8px; margin: 4px 4px 0 0; vertical-align: top; }
+.repmedia video { width: 100%; max-width: 340px; border-radius: 8px; margin-top: 4px; display: block; }

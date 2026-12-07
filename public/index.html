@@ -301,6 +301,40 @@
         <p class="err" id="violErr"></p>
       </div>
     </div>
+    <div class="tabpage" id="tab-reports" hidden>
+      <div class="card">
+        <h3>📮 Mã QR phản ánh nề nếp</h3>
+        <p class="muted">Học sinh quét mã này để gửi phản ánh ẩn danh — không cần đăng nhập, không bắt buộc ghi tên. Chỉ tài khoản quản trị xem được các phản ánh, TNXK không xem được.</p>
+        <div class="flex" style="align-items:flex-start">
+          <img src="/qr-phan-anh.png" alt="Mã QR trang phản ánh" style="width:150px;height:150px;border:1px solid #e2e8f0;border-radius:8px">
+          <div>
+            <p style="margin:4px 0">Trang phản ánh: <strong>ne-nep-cu-mgar.vercel.app/phan-anh</strong></p>
+            <p style="margin:8px 0"><a class="btn" href="/ap-phich" target="_blank">🖨 Mở tờ áp phích để in</a></p>
+            <p style="margin:8px 0"><a class="btn" href="/qr-phan-anh.png" download>⬇ Tải ảnh mã QR</a></p>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Phản ánh học sinh gửi về</h3>
+        <div class="flex">
+          <select id="repFilterStatus">
+            <option value="">Tất cả trạng thái</option>
+            <option value="new">Chưa xử lý</option>
+            <option value="seen">Đã xem</option>
+            <option value="done">Đã xử lý</option>
+          </select>
+          <select id="repFilterTruong">
+            <option value="">Trường chính + phân hiệu</option>
+            <option value="chinh">Trường chính</option>
+            <option value="phan-hieu">Phân hiệu</option>
+            <option value="none">(Không ghi trường)</option>
+          </select>
+          <button class="btn" id="btnReloadReports">↻ Tải lại</button>
+        </div>
+        <div id="reportList"></div>
+        <p class="err" id="reportErr"></p>
+      </div>
+    </div>
     <button id="btnTop" class="btn-top" title="Lên đầu trang" hidden>⬆</button>
   </section>
 </div>
