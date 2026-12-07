@@ -229,6 +229,40 @@ async function deleteEntryById(id) {
   removeEntryFile(id);
 }
 
+// ---------- Kho phản ánh ẩn danh của học sinh (tab thứ 7: Phản ánh HS) ----------
+// Học sinh gửi qua trang công khai /phan-anh (quét mã QR dán khắp trường),
+// CHỈ quản trị xem được (bạn chốt 07/12/2026: TNXK cũng là học sinh nên
+// không cho xem — tránh đúng nỗi sợ lộ thông tin của người phản ánh).
+// Lưu riêng như kho phiếu: Redis hash field = id, hoặc file JSON local.
+const REDIS_REPORTS_HASH_KEY = 'web-ne-nep:reports';
+const REPORTS_FILE = path.join(DATA_DIR, 'reports.json');
+const reportHits = new Map(); // chống gửi rác: đếm lượt gửi theo IP (bộ nhớ)
+function readReportsFile() { return readJSONFile(REPORTS_FILE, []); }
+function sortReports(list) { return list.sort((a, b) => String(b.at).localeCompare(String(a.at))); }
+async function loadReports() {
+  if (USE_REDIS) return sortReports(await redisHGetAllJSON(REDIS_REPORTS_HASH_KEY));
+  return sortReports(readReportsFile());
+}
+async function upsertReport(r) {
+  if (USE_REDIS) { await redisHSetJSON(REDIS_REPORTS_HASH_KEY, r.id, r); return; }
+  const arr = readReportsFile();
+  const idx = arr.findIndex((x) => x.id === r.id);
+  if (idx >= 0) arr[idx] = r; else arr.push(r);
+  writeJSONFile(REPORTS_FILE, arr);
+}
+async function deleteReportById(id) {
+  if (USE_REDIS) { await redisHDel(REDIS_REPORTS_HASH_KEY, [id]); return; }
+  writeJSONFile(REPORTS_FILE, readReportsFile().filter((x) => x.id !== id));
+}
+async function replaceReports(list) {
+  if (USE_REDIS) {
+    await redisCmd('DEL', REDIS_REPORTS_HASH_KEY);
+    for (const r of list) await redisHSetJSON(REDIS_REPORTS_HASH_KEY, r.id, r);
+    return;
+  }
+  writeJSONFile(REPORTS_FILE, list);
+}
+
 async function loadDB() {
   let db;
   if (USE_REDIS) {
@@ -348,6 +382,7 @@ async function readSnapshots() {
 }
 async function createSnapshot(db, label) {
   const payload = backupPayload(db, label);
+  payload.reports = await loadReports();
   if (USE_REDIS) {
     await redisCmd('HSET', REDIS_SNAPSHOTS_KEY, payload.at, JSON.stringify(payload));
     const snaps = await readSnapshots();
@@ -381,6 +416,9 @@ async function applyBackup(payload) {
   await createSnapshot(current, 'Trước khi khôi phục');
   const meta = metaOf({ ...defaultDB(), ...payload.meta });
   const entries = payload.entries.filter((e) => e && e.id);
+  if (Array.isArray(payload.reports)) {
+    await replaceReports(payload.reports.filter((r) => r && r.id));
+  }
   if (USE_REDIS) {
     await redisCmd('SET', REDIS_DB_KEY, JSON.stringify(meta));
     await redisCmd('DEL', REDIS_ENTRIES_HASH_KEY);
@@ -1048,6 +1086,58 @@ const handler = async (req, res) => {
         return send(res, 200, { week, locked: weekLocked(db, week), rows: out });
       }
 
+      // ----- Phản ánh ẩn danh của học sinh (công khai, không đăng nhập) -----
+      // Gửi qua trang /phan-anh (quét QR). Chỉ quản trị xem được ở tab
+      // Phản ánh HS; học sinh tra lại bằng MÃ TRA CỨU nhận khi gửi xong.
+      if (p === '/api/public/report' && req.method === 'POST') {
+        const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || (req.socket && req.socket.remoteAddress) || '';
+        const now = Date.now();
+        const hits = (reportHits.get(ip) || []).filter((t) => now - t < 10 * 60 * 1000);
+        if (hits.length >= 5) return send(res, 429, { error: 'Em gửi hơi nhanh, đợi ít phút rồi gửi lại nhé.' });
+        const body = await readBody(req, 9 * 1024 * 1024);
+        if (body.hp) return send(res, 400, { error: 'Gửi không thành công' }); // ô bẫy spam — HS thật không nhìn thấy
+        const content = String(body.content || '').trim();
+        if (content.length < 5) return send(res, 400, { error: 'Em chưa ghi sự việc cần phản ánh' });
+        if (content.length > 3000) return send(res, 400, { error: 'Nội dung hơi dài, em tóm tắt lại giúp thầy' });
+        const truong = ['chinh', 'phan-hieu'].includes(body.truong) ? body.truong : '';
+        const CATS = ['Bạo lực học đường', 'Hút thuốc', 'Trốn học, cúp tiết', 'Phá hoại tài sản', 'Quay lén, chụp lén', 'Việc khác'];
+        const category = CATS.includes(body.category) ? body.category : '';
+        const name = String(body.name || '').trim().slice(0, 60);
+        const lop = String(body.lop || '').trim().slice(0, 20);
+        const videoLink = String(body.videoLink || '').trim().slice(0, 500);
+        if (videoLink && !/^https?:\/\//i.test(videoLink)) return send(res, 400, { error: 'Link video chưa đúng (phải bắt đầu bằng http)' });
+        // Đính kèm: tối đa 3 ảnh (mỗi ảnh <= 1MB) + 1 video (<= 4,3MB)
+        const media = [];
+        let total = 0, nImg = 0, nVid = 0;
+        for (const m of Array.isArray(body.media) ? body.media : []) {
+          if (!m || typeof m.data !== 'string') continue;
+          const size = Math.floor(m.data.length * 3 / 4);
+          if (m.kind === 'image' && ['image/jpeg', 'image/png', 'image/webp'].includes(m.mime)) {
+            if (size > 1000000) return send(res, 400, { error: 'Có ảnh nặng quá 1MB, em chọn ảnh nhẹ hơn nhé' });
+            nImg++;
+          } else if (m.kind === 'video' && ['video/mp4', 'video/webm', 'video/quicktime'].includes(m.mime)) {
+            if (size > 4300000) return send(res, 400, { error: 'Video nặng quá 4MB — em dán link video vào ô link giúp thầy' });
+            nVid++;
+          } else continue;
+          total += size;
+          media.push({ kind: m.kind, mime: m.mime, data: m.data });
+        }
+        if (nImg > 3 || nVid > 1 || total > 6500000) return send(res, 400, { error: 'Đính kèm quá nhiều hoặc quá nặng — tối đa 3 ảnh và 1 video ngắn' });
+        const reports = await loadReports();
+        let code = '';
+        do { code = 'PA-' + String(Math.floor(100000 + Math.random() * 900000)); } while (reports.some((r) => r.code === code));
+        const report = { id: crypto.randomUUID(), code, at: new Date().toISOString(), truong, name, lop, category, content, videoLink, media, status: 'new', reply: '', replyAt: null };
+        await upsertReport(report);
+        hits.push(now); reportHits.set(ip, hits);
+        return send(res, 200, { ok: true, code });
+      }
+      if (p === '/api/public/report-status' && req.method === 'GET') {
+        const code = String(url.searchParams.get('code') || '').trim().toUpperCase();
+        const r = (await loadReports()).find((x) => x.code === code);
+        if (!r) return send(res, 200, { found: false });
+        return send(res, 200, { found: true, at: r.at, category: r.category, truong: r.truong, content: r.content, status: r.status, reply: r.reply, replyAt: r.replyAt });
+      }
+
       const me = await currentUser(req, db);
       if (!me) return send(res, 401, { error: 'Chưa đăng nhập' });
       const isAdmin = me.role === 'admin';
@@ -1065,6 +1155,7 @@ const handler = async (req, res) => {
           user: me, classes: entryClasses, violations: db.violations,
           weeks: db.weeks || {}, currentNamHoc: db.currentNamHoc || DEFAULT_NAM_HOC,
           allClasses: isAdmin ? db.classes : undefined,
+          reportNew: isAdmin ? (await loadReports()).filter((r) => r.status === 'new').length : undefined,
         });
       }
 
@@ -1542,7 +1633,9 @@ const handler = async (req, res) => {
           return send(res, 200, { ok: true, locked: weekMatch[2] === 'lock' });
         }
         if (p === '/api/admin/backup' && req.method === 'GET') {
-          const txt = JSON.stringify(backupPayload(db, 'Tải về thủ công'), null, 2);
+          const payload = backupPayload(db, 'Tải về thủ công');
+          payload.reports = await loadReports();
+          const txt = JSON.stringify(payload, null, 2);
           const d = new Date();
           const pad = (n) => String(n).padStart(2, '0');
           res.writeHead(200, {
@@ -1578,6 +1671,38 @@ const handler = async (req, res) => {
             const r = await applyBackup(snap);
             return send(res, 200, { ok: true, ...r });
           } catch (e) { return send(res, 400, { error: e.message }); }
+        }
+        // ----- Phản ánh ẩn danh của học sinh (khối /api/admin/* đã chặn
+        // TNXK ở đầu khối — chỉ quản trị xem/xử lý được) -----
+        if (p === '/api/admin/reports' && req.method === 'GET') {
+          const list = (await loadReports()).map((r) => ({
+            ...r,
+            media: (r.media || []).map((m) => ({ kind: m.kind, mime: m.mime, size: Math.floor((m.data || '').length * 3 / 4) })),
+          }));
+          return send(res, 200, { reports: list });
+        }
+        const reportMediaMatch = p.match(/^\/api\/admin\/reports\/([0-9a-f-]+)\/media\/(\d+)$/i);
+        if (reportMediaMatch && req.method === 'GET') {
+          const r = (await loadReports()).find((x) => x.id === reportMediaMatch[1]);
+          const m = r && (r.media || [])[Number(reportMediaMatch[2])];
+          if (!m) return send(res, 404, { error: 'Không tìm thấy tệp đính kèm' });
+          const buf = Buffer.from(m.data, 'base64');
+          res.writeHead(200, { 'Content-Type': m.mime, 'Content-Length': buf.length, 'Cache-Control': 'private, no-store' });
+          return res.end(buf);
+        }
+        const reportMatch = p.match(/^\/api\/admin\/reports\/([0-9a-f-]+)$/i);
+        if (reportMatch && req.method === 'PATCH') {
+          const body = await readBody(req);
+          const r = (await loadReports()).find((x) => x.id === reportMatch[1]);
+          if (!r) return send(res, 404, { error: 'Không tìm thấy phản ánh' });
+          if (['new', 'seen', 'done'].includes(body.status)) r.status = body.status;
+          if (typeof body.reply === 'string') { r.reply = body.reply.trim().slice(0, 2000); r.replyAt = r.reply ? new Date().toISOString() : null; }
+          await upsertReport(r);
+          return send(res, 200, { ok: true });
+        }
+        if (reportMatch && req.method === 'DELETE') {
+          await deleteReportById(reportMatch[1]);
+          return send(res, 200, { ok: true });
         }
         if (p === '/api/admin/violations' && req.method === 'PUT') {
           const body = await readBody(req);
@@ -1718,6 +1843,8 @@ const handler = async (req, res) => {
     // ----- Trang tĩnh -----
     if (p === '/' || p === '/index.html') return serveFile(res, path.join(PUBLIC_DIR, 'index.html'));
     if (p === '/tra-cuu') return serveFile(res, path.join(PUBLIC_DIR, 'tra-cuu.html'));
+    if (p === '/phan-anh') return serveFile(res, path.join(PUBLIC_DIR, 'phan-anh.html'));
+    if (p === '/ap-phich') return serveFile(res, path.join(PUBLIC_DIR, 'ap-phich.html'));
     const file = path.join(PUBLIC_DIR, path.normalize(p).replace(/^([/\\])+/, ''));
     if (!file.startsWith(PUBLIC_DIR)) return send(res, 403, 'Forbidden', 'text/plain; charset=utf-8');
     return serveFile(res, file);
