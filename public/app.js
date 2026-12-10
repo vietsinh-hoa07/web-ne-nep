@@ -219,6 +219,16 @@ async function loadOnthiAdmin() {
     $('btnOtBulk').addEventListener('click', bulkOnthiStudents);
     $('otFilterSubject').addEventListener('change', renderOnthiRoster);
     $('btnOtDay').addEventListener('click', loadOnthiDay);
+    $('otWeek').addEventListener('input', updateOtWeekRange);
+    $('btnOtExportWeek').addEventListener('click', () => {
+      const w = Number($('otWeek').value);
+      if (w >= 1) window.location.href = `/api/admin/onthi/export-week?week=${w}`;
+    });
+    // Tuần hiện tại theo số tuần ban nề nếp (tuần 1 bắt đầu 07/09/2026,
+    // hôm 10/12/2026 là tuần 14 — bạn chốt)
+    const days = Math.floor((Date.now() - new Date('2026-09-07T00:00:00').getTime()) / 86400000);
+    $('otWeek').value = Math.max(1, Math.floor(days / 7) + 1);
+    updateOtWeekRange();
     const d = new Date(); const pad = (n) => String(n).padStart(2, '0');
     $('otDayDate').value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   }
@@ -228,21 +238,30 @@ async function loadOnthiAdmin() {
     state.onthiStudents = studs.students || [];
     state.onthiFlags = state.onthiStudents.filter((s) => s.flagQuit).length;
     updateOnthiBadge();
-    // Ô chọn lớp + ô tích môn cho form thêm HS, lọc theo môn cho DS
-    // Chỉ lớp 12 mới ôn thi tốt nghiệp (bạn chốt 10/12/2026)
-    $('otLop').innerHTML = (state.classes || []).filter((c) => String(c.lop).startsWith('12')).map((c) => `<option value="${esc(c.lop)}">${esc(c.lop)}</option>`).join('');
-    $('otSubjects').innerHTML = state.onthiSubjects.map((m) =>
-      `<label style="display:flex;align-items:center;gap:5px;margin:0"><input type="checkbox" class="ot-subj" value="${esc(m)}" style="width:18px;height:18px"> ${esc(m)}</label>`).join('');
+    // Ô chọn lớp + ô tích môn (kèm chọn nhóm ôn) cho form thêm HS.
+    // Chỉ lớp 12 mới ôn thi tốt nghiệp; gồm cả lớp phân hiệu đang có
+    // trong danh sách (bạn chốt nạp hết 10/12/2026).
+    const lopSet = new Set((state.classes || []).filter((c) => String(c.lop).startsWith('12')).map((c) => c.lop));
+    for (const s of state.onthiStudents) lopSet.add(s.lop);
+    $('otLop').innerHTML = [...lopSet].sort().map((lop) => `<option value="${esc(lop)}">${esc(lop)}</option>`).join('');
+    $('otSubjects').innerHTML = state.onthiSubjects.map((m) => {
+      const groups = [...new Set(state.onthiStudents.flatMap((s) => (s.subjects || []).filter((x) => x.subject === m).map((x) => x.group)))].sort();
+      const opts = (groups.length ? groups : [m]).map((g) => `<option value="${esc(g)}">${esc(g)}</option>`).join('');
+      return `<span style="display:flex;align-items:center;gap:5px"><label style="display:flex;align-items:center;gap:5px;margin:0"><input type="checkbox" class="ot-subj" value="${esc(m)}" style="width:18px;height:18px"> ${esc(m)}</label><select class="ot-group" data-for="${esc(m)}" style="width:auto;padding:3px 6px">${opts}</select></span>`;
+    }).join('');
     $('otFilterSubject').innerHTML = '<option value="">Tất cả các môn</option>' + state.onthiSubjects.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
     renderOnthiFlags();
     renderOnthiRoster();
   } catch (e) { $('otErr').textContent = e.message; }
 }
+function otSubjectsText(s) {
+  return (s.subjects || []).map((x) => (x.group && x.group !== x.subject ? `${x.subject} (${x.group})` : x.subject)).join(', ');
+}
 function renderOnthiFlags() {
   const flagged = state.onthiStudents.filter((s) => s.flagQuit);
   $('onthiFlagList').innerHTML = flagged.length
     ? flagged.map((s) => `<div class="entry-row" style="display:flex;align-items:center;gap:8px">
-        <div style="flex:1"><strong>${esc(s.name)}</strong> — ${esc(s.lop)} · Ôn: ${esc((s.subjects || []).join(', '))}</div>
+        <div style="flex:1"><strong>${esc(s.name)}</strong> — ${esc(s.lop)} · Ôn: ${esc(otSubjectsText(s))}</div>
         <button class="btn danger" data-ot-del="${s.id}">Xoá khỏi danh sách</button>
         <button class="btn" data-ot-unflag="${s.id}">Bỏ báo</button>
       </div>`).join('')
@@ -251,11 +270,11 @@ function renderOnthiFlags() {
 }
 function renderOnthiRoster() {
   const f = $('otFilterSubject').value;
-  const list = state.onthiStudents.filter((s) => !f || (s.subjects || []).includes(f));
+  const list = state.onthiStudents.filter((s) => !f || (s.subjects || []).some((x) => x.subject === f));
   $('otCount').textContent = `${list.length} học sinh`;
   $('otList').innerHTML = list.length
     ? list.map((s) => `<div class="entry-row" style="display:flex;align-items:center;gap:8px">
-        <div style="flex:1"><strong>${esc(s.name)}</strong> — ${esc(s.lop)} · Ôn: ${esc((s.subjects || []).join(', '))}${s.flagQuit ? ' · <span style="color:#b45309;font-weight:700">đã báo nghỉ học</span>' : ''}</div>
+        <div style="flex:1"><strong>${esc(s.name)}</strong> — ${esc(s.lop)} · Ôn: ${esc(otSubjectsText(s))}${s.flagQuit ? ' · <span style="color:#b45309;font-weight:700">đã báo nghỉ học</span>' : ''}</div>
         <button class="btn danger" data-ot-del="${s.id}">Xoá</button>
       </div>`).join('')
     : '<p class="muted">Chưa có học sinh nào trong danh sách.</p>';
@@ -279,7 +298,10 @@ function bindOnthiRowButtons(root) {
 }
 async function addOnthiStudent() {
   $('otErr').textContent = '';
-  const subjects = [...document.querySelectorAll('.ot-subj:checked')].map((c) => c.value);
+  const subjects = [...document.querySelectorAll('.ot-subj:checked')].map((c) => ({
+    subject: c.value,
+    group: (document.querySelector(`.ot-group[data-for="${CSS.escape(c.value)}"]`) || {}).value || c.value,
+  }));
   try {
     await api('/api/admin/onthi/students', { method: 'POST', body: { name: $('otName').value, lop: $('otLop').value, subjects } });
     $('otName').value = '';
@@ -291,7 +313,12 @@ async function bulkOnthiStudents() {
   const lines = $('otBulk').value.split('\n').map((x) => x.trim()).filter(Boolean);
   const students = lines.map((line) => {
     const parts = line.split(';').map((x) => x.trim());
-    return { name: parts[0] || '', lop: parts[1] || '', subjects: (parts[2] || '').split(',').map((x) => x.trim()).filter(Boolean) };
+    // Mỗi môn ghi "Môn" hoặc "Môn (Nhóm ôn)", ví dụ: Toán (Toán 1)
+    const subjects = (parts[2] || '').split(',').map((x) => x.trim()).filter(Boolean).map((tok) => {
+      const m = tok.match(/^(.+?)\s*\((.+)\)$/);
+      return m ? { subject: m[1].trim(), group: m[2].trim() } : { subject: tok, group: tok };
+    });
+    return { name: parts[0] || '', lop: parts[1] || '', subjects };
   });
   if (!students.length) { $('otBulkNote').textContent = 'Chưa có dòng nào để nạp.'; return; }
   try {
@@ -301,13 +328,21 @@ async function bulkOnthiStudents() {
     await loadOnthiAdmin();
   } catch (e) { $('otBulkNote').textContent = e.message; }
 }
+function updateOtWeekRange() {
+  const w = Number($('otWeek').value);
+  if (!(w >= 1)) { $('otWeekRange').textContent = ''; return; }
+  const from = new Date(new Date('2026-09-07T00:00:00').getTime() + (w - 1) * 7 * 86400000);
+  const to = new Date(from.getTime() + 6 * 86400000);
+  const dmy = (d) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+  $('otWeekRange').textContent = `(${dmy(from)} – ${dmy(to)})`;
+}
 async function loadOnthiDay() {
   const date = $('otDayDate').value;
   if (!date) return;
   try {
     const r = await api(`/api/admin/onthi/day?date=${encodeURIComponent(date)}`);
     $('otDayBody').innerHTML = r.sessions.length
-      ? r.sessions.map((s) => `<div class="entry-row"><div><strong>${esc(s.subject)}</strong> — buổi ${esc(s.buoi)} · vắng ${s.absent.length} HS</div><div class="meta">${s.absent.length ? s.absent.map((a) => `${esc(a.name)} (${esc(a.lop)})`).join(', ') : 'Không có học sinh vắng'}</div></div>`).join('')
+      ? r.sessions.map((s) => `<div class="entry-row"><div><strong>${esc(s.group || s.subject)}</strong> — buổi ${esc(s.buoi)} · vắng ${s.absent.length} HS</div><div class="meta">${s.absent.length ? s.absent.map((a) => `${esc(a.name)} (${esc(a.lop)})`).join(', ') : 'Không có học sinh vắng'}</div></div>`).join('')
       : '<p class="muted">Ngày này chưa có buổi ôn nào được điểm danh.</p>';
   } catch (e) { $('otDayBody').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
 }
