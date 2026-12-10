@@ -284,11 +284,19 @@ function renderOnthiRoster() {
 function bindOnthiRowButtons(root) {
   root.querySelectorAll('[data-ot-del]').forEach((b) => b.addEventListener('click', async () => {
     const s = state.onthiStudents.find((x) => x.id === b.dataset.otDel);
-    if (!s || !confirm(`Xoá học sinh ${s.name} (${s.lop}) khỏi danh sách ôn thi?`)) return;
+    if (!s) return;
+    // Xác nhận 2 bước ngay trên nút (không dùng hộp confirm của trình duyệt)
+    if (b.dataset.armed !== '1') {
+      b.dataset.armed = '1';
+      b.textContent = 'Xoá thật?';
+      setTimeout(() => { b.dataset.armed = ''; b.textContent = 'Xoá'; }, 4000);
+      return;
+    }
+    b.disabled = true;
     try {
       await api(`/api/admin/onthi/students/${s.id}`, { method: 'DELETE' });
       await loadOnthiAdmin();
-    } catch (e) { $('otErr').textContent = e.message; }
+    } catch (e) { $('otErr').textContent = e.message; b.disabled = false; }
   }));
   root.querySelectorAll('[data-ot-unflag]').forEach((b) => b.addEventListener('click', async () => {
     try {
