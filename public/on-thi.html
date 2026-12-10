@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Điểm danh ôn thi TN — THPT Cư M'gar</title>
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0369A1">
+<link rel="stylesheet" href="/style.css">
+<style>
+  .catchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+  .catchip { border: 1.5px solid #bae6fd; background: #f0f9ff; color: #0369a1; border-radius: 999px; padding: 8px 14px; font-size: .95rem; cursor: pointer; }
+  .catchip.sel { background: #0ea5e9; border-color: #0ea5e9; color: #fff; font-weight: 700; }
+  .lophead { font-weight: 800; color: #0369a1; background: #e0f2fe; border-radius: 8px; padding: 6px 10px; margin: 14px 0 4px; }
+  .srow { display: flex; align-items: center; gap: 10px; padding: 9px 6px; border-bottom: 1px solid #e0f2fe; cursor: pointer; }
+  .srow .nm { flex: 1; font-size: 1rem; }
+  .srow input[type="checkbox"] { width: 26px; height: 26px; accent-color: #dc2626; flex: none; }
+  .srow.absent .nm { color: #dc2626; font-weight: 700; }
+  .flagtag { font-size: .75rem; background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+  .btnflag { font-size: .78rem; border: 1px solid #fcd34d; background: #fffbeb; color: #92400e; border-radius: 999px; padding: 4px 9px; cursor: pointer; white-space: nowrap; }
+  .savebar { position: sticky; bottom: 0; background: #f0f9ff; border-top: 2px solid #bae6fd; padding: 10px 4px; display: flex; align-items: center; gap: 10px; }
+  .savebar .cnt { flex: 1; font-weight: 700; color: #0369a1; }
+</style>
+</head>
+<body>
+<header class="brand">
+  <h1>Điểm danh ôn thi TN</h1>
+  <p>Trường THPT Cư M'gar (Năm học 2026–2027) — điểm danh học sinh ôn thi tốt nghiệp THPT theo môn</p>
+</header>
+<div class="wrap">
+  <div class="card">
+    <p style="margin:0">Thầy/cô chọn <strong>môn — ngày — buổi</strong>, rồi <strong>tích vào ô của học sinh VẮNG</strong> và bấm Lưu. Kết quả sẽ hiện về lớp cho GVCN biết. Nếu học sinh đã <strong>nghỉ học hẳn</strong>, bấm nút "Báo nghỉ học" ở dòng của em đó — quản trị sẽ xoá khỏi danh sách.</p>
+  </div>
+
+  <div class="card">
+    <label>Môn ôn thi</label>
+    <div class="catchips" id="subjectChips"></div>
+    <div class="flex">
+      <div style="flex:1">
+        <label>Ngày</label>
+        <input id="fDate" type="date">
+      </div>
+      <div style="flex:1">
+        <label>Buổi</label>
+        <div class="catchips" id="buoiChips" style="margin:0">
+          <button type="button" class="catchip sel" data-buoi="Sáng">Sáng</button>
+          <button type="button" class="catchip" data-buoi="Chiều">Chiều</button>
+        </div>
+      </div>
+    </div>
+    <p class="muted" id="savedNote" style="margin:6px 0 0"></p>
+  </div>
+
+  <div class="card" id="listCard" hidden>
+    <h3 id="listTitle">Danh sách</h3>
+    <div id="listBody"></div>
+    <div class="savebar">
+      <span class="cnt" id="absentCount">Vắng: 0</span>
+      <button class="btn primary" id="btnSave">Lưu điểm danh</button>
+    </div>
+    <p class="err" id="formErr"></p>
+  </div>
+
+  <p class="muted" style="text-align:center">Nguyễn Viết Sinh - Quản trị - THPT Cư M'gar Đắk Lắk</p>
+</div>
+<script src="/on-thi.js"></script>
+</body>
+</html>

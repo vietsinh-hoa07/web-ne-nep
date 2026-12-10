@@ -337,6 +337,57 @@
         <p class="err" id="reportErr"></p>
       </div>
     </div>
+    <div class="tabpage" id="tab-onthi" hidden>
+      <div class="card">
+        <h3>🎓 Trang điểm danh ôn thi TN cho giáo viên</h3>
+        <p class="muted">Giáo viên dạy ôn quét mã QR (hoặc mở link) để điểm danh theo môn — <strong>không cần đăng nhập, không mật khẩu</strong>. GV tích học sinh vắng; kết quả hiện về theo lớp ở trang tra cứu GVCN. Môn Sinh và Tiếng Anh ít học sinh nên không tổ chức ôn.</p>
+        <div class="flex" style="align-items:flex-start">
+          <img src="/qr-on-thi.png" alt="Mã QR trang điểm danh ôn thi" style="width:150px;height:150px;border:1px solid #e2e8f0;border-radius:8px">
+          <div>
+            <p style="margin:4px 0">Trang điểm danh: <strong>ne-nep-cu-mgar.vercel.app/on-thi</strong></p>
+            <p style="margin:8px 0"><a class="btn" href="/on-thi" target="_blank">📋 Mở trang điểm danh</a></p>
+            <p style="margin:8px 0"><a class="btn" href="/qr-on-thi.png" download>⬇ Tải ảnh mã QR</a></p>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>🚩 Học sinh bị báo đã nghỉ học — chờ xử lý</h3>
+        <p class="muted">Giáo viên bấm "Báo nghỉ học" ở trang điểm danh thì học sinh hiện vào đây. Bạn kiểm tra rồi bấm Xoá khỏi danh sách, hoặc Bỏ báo nếu báo nhầm.</p>
+        <div id="onthiFlagList"></div>
+      </div>
+      <div class="card">
+        <h3>Danh sách học sinh ôn thi</h3>
+        <label>Họ tên học sinh</label>
+        <input id="otName" type="text" placeholder="Ví dụ: Nguyễn Văn An">
+        <label>Lớp</label>
+        <select id="otLop"></select>
+        <label>Môn ôn (tích các môn em này đăng ký)</label>
+        <div id="otSubjects" class="flex" style="flex-wrap:wrap;gap:6px 14px"></div>
+        <p style="margin:10px 0"><button class="btn primary" id="btnOtAdd">➕ Thêm học sinh</button></p>
+        <p class="err" id="otErr"></p>
+        <details>
+          <summary style="cursor:pointer;font-weight:700;color:#0369a1">Nạp nhanh cả danh sách (dán từ file)</summary>
+          <p class="muted">Mỗi dòng một học sinh theo dạng: <strong>Họ tên; Lớp; Môn 1, Môn 2</strong> — ví dụ: Nguyễn Văn An; 12A01; Toán, Hóa học. Dòng trùng (cùng tên + lớp) và dòng sai lớp/sai môn sẽ bị bỏ qua.</p>
+          <textarea id="otBulk" rows="6" placeholder="Nguyễn Văn An; 12A01; Toán, Hóa học"></textarea>
+          <p style="margin:8px 0"><button class="btn" id="btnOtBulk">⬇ Nạp danh sách</button> <span id="otBulkNote" class="muted"></span></p>
+        </details>
+        <div class="flex" style="margin-top:12px">
+          <select id="otFilterSubject">
+            <option value="">Tất cả các môn</option>
+          </select>
+          <span class="muted" id="otCount"></span>
+        </div>
+        <div id="otList"></div>
+      </div>
+      <div class="card">
+        <h3>Tổng hợp vắng theo ngày</h3>
+        <div class="flex">
+          <input id="otDayDate" type="date">
+          <button class="btn" id="btnOtDay">Xem</button>
+        </div>
+        <div id="otDayBody" style="margin-top:8px"></div>
+      </div>
+    </div>
     <button id="btnTop" class="btn-top" title="Lên đầu trang" hidden>⬆</button>
   </section>
 </div>

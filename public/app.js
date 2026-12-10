@@ -9,6 +9,7 @@ const state = {
   classYearFilter: '',
   drafts: [], zaloImages: [], zaloSnapshot: null,
   reports: [], reportNew: 0,
+  onthiStudents: [], onthiSubjects: [], onthiFlags: 0,
 };
 
 async function api(path, opts = {}) {
@@ -44,6 +45,7 @@ async function boot() {
   state.violations = b.violations; state.weeks = b.weeks || {};
   state.currentNamHoc = b.currentNamHoc || '';
   state.reportNew = b.reportNew || 0;
+  state.onthiFlags = b.onthiFlags || 0;
   $('loginView').hidden = true;
   $('appView').hidden = false;
   $('meName').textContent = state.me.displayName || state.me.username;
@@ -66,16 +68,18 @@ const TAB_ICONS = {
   classes: '<svg viewBox="0 0 24 24"><circle cx="4" cy="6.2" r="1.7" fill="#EF4444"/><circle cx="4" cy="12" r="1.7" fill="#F59E0B"/><circle cx="4" cy="17.8" r="1.7" fill="#22C55E"/><rect x="8" y="5" width="13" height="2.4" rx="1.2" fill="#64748B"/><rect x="8" y="10.8" width="13" height="2.4" rx="1.2" fill="#64748B"/><rect x="8" y="16.6" width="13" height="2.4" rx="1.2" fill="#64748B"/></svg>',
   violations: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" fill="#fff" stroke="#0EA5E9" stroke-width="1.8"/><path d="M3 9h18M9 9v11" stroke="#0EA5E9" stroke-width="1.8" fill="none"/><circle cx="15.5" cy="14.8" r="3.4" fill="#EF4444"/><path d="M13.9 14.8h3.2" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>',
   reports: '<svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2.5" fill="#0EA5E9"/><path d="M4 7l8 6 8-6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="19" cy="5" r="3.6" fill="#EF4444" stroke="#fff" stroke-width="1.4"/></svg>',
+  onthi: '<svg viewBox="0 0 24 24"><path d="M12 4 1.5 9.2 12 14.4l8-4v6.1h2V9.2L12 4z" fill="#0369A1"/><path d="M5.5 11.6v4.2c0 1.8 2.9 3.2 6.5 3.2s6.5-1.4 6.5-3.2v-4.2l-6.5 3.2-6.5-3.2z" fill="#0EA5E9"/><path d="M21 9.8v5.4" stroke="#F59E0B" stroke-width="1.8" stroke-linecap="round"/></svg>',
 };
 function buildTabs() {
   const tabs = [];
   if (['tnxk', 'admin'].includes(state.me.role)) tabs.push(['entry', 'Nhập lỗi']);
   if (state.me.role === 'admin') {
-    tabs.push(['summary', 'Tổng hợp tuần'], ['cumulative', 'Tổng điểm<small class="tabsub">HSTXVP</small>'], ['users', 'Tài khoản'], ['classes', 'Danh sách lớp'], ['violations', 'Bảng điểm trừ'], ['reports', 'Phản ánh HS']);
+    tabs.push(['summary', 'Tổng hợp tuần'], ['cumulative', 'Tổng điểm<small class="tabsub">HSTXVP</small>'], ['users', 'Tài khoản'], ['classes', 'Danh sách lớp'], ['violations', 'Bảng điểm trừ'], ['reports', 'Phản ánh HS'], ['onthi', 'Ôn thi TN']);
   }
   $('tabbar').innerHTML = tabs.map(([id, label]) => `<button class="tabbtn" data-tab="${id}">${TAB_ICONS[id] || ''}<span>${label}</span></button>`).join('');
   document.querySelectorAll('.tabbtn').forEach((btn) => btn.addEventListener('click', () => showTab(btn.dataset.tab)));
   updateReportBadge();
+  updateOnthiBadge();
 }
 // Chấm đỏ + số phản ánh CHƯA xử lý trên ô tab Phản ánh HS (chỉ admin có tab này)
 function updateReportBadge() {
@@ -85,6 +89,14 @@ function updateReportBadge() {
   if (old) old.remove();
   if (state.reportNew > 0) btn.insertAdjacentHTML('beforeend', `<span class="tabbadge">${state.reportNew}</span>`);
 }
+// Chấm đỏ + số HS bị báo nghỉ học chờ xử lý trên ô tab Ôn thi TN
+function updateOnthiBadge() {
+  const btn = document.querySelector('.tabbtn[data-tab="onthi"]');
+  if (!btn) return;
+  const old = btn.querySelector('.tabbadge');
+  if (old) old.remove();
+  if (state.onthiFlags > 0) btn.insertAdjacentHTML('beforeend', `<span class="tabbadge">${state.onthiFlags}</span>`);
+}
 function showTab(id) {
   document.querySelectorAll('.tabbtn').forEach((b) => b.classList.toggle('active', b.dataset.tab === id));
   document.querySelectorAll('.tabpage').forEach((pg) => { pg.hidden = pg.id !== `tab-${id}`; });
@@ -92,6 +104,7 @@ function showTab(id) {
   if (id === 'cumulative') loadCumulative();
   if (id === 'users') loadSnapshots();
   if (id === 'reports') loadReports();
+  if (id === 'onthi') loadOnthiAdmin();
 }
 
 // ---------- Tab Phản ánh HS (chỉ quản trị) ----------
@@ -194,6 +207,108 @@ async function deleteReport(id) {
     await api(`/api/admin/reports/${id}`, { method: 'DELETE' });
     await loadReports();
   } catch (e) { $('reportErr').textContent = e.message; }
+}
+
+// ---------- Tab Ôn thi TN (chỉ quản trị: thêm/bớt HS, xử lý báo nghỉ
+// học, tổng hợp vắng theo ngày; GV điểm danh ở trang công khai /on-thi) --
+async function loadOnthiAdmin() {
+  if (!state.me || state.me.role !== 'admin') return;
+  if (!state.onthiBound) {
+    state.onthiBound = true;
+    $('btnOtAdd').addEventListener('click', addOnthiStudent);
+    $('btnOtBulk').addEventListener('click', bulkOnthiStudents);
+    $('otFilterSubject').addEventListener('change', renderOnthiRoster);
+    $('btnOtDay').addEventListener('click', loadOnthiDay);
+    const d = new Date(); const pad = (n) => String(n).padStart(2, '0');
+    $('otDayDate').value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+  try {
+    const [subs, studs] = await Promise.all([api('/api/admin/onthi/subjects'), api('/api/admin/onthi/students')]);
+    state.onthiSubjects = subs.subjects || [];
+    state.onthiStudents = studs.students || [];
+    state.onthiFlags = state.onthiStudents.filter((s) => s.flagQuit).length;
+    updateOnthiBadge();
+    // Ô chọn lớp + ô tích môn cho form thêm HS, lọc theo môn cho DS
+    $('otLop').innerHTML = (state.classes || []).map((c) => `<option value="${esc(c.lop)}">${esc(c.lop)}</option>`).join('');
+    $('otSubjects').innerHTML = state.onthiSubjects.map((m) =>
+      `<label style="display:flex;align-items:center;gap:5px;margin:0"><input type="checkbox" class="ot-subj" value="${esc(m)}" style="width:18px;height:18px"> ${esc(m)}</label>`).join('');
+    $('otFilterSubject').innerHTML = '<option value="">Tất cả các môn</option>' + state.onthiSubjects.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
+    renderOnthiFlags();
+    renderOnthiRoster();
+  } catch (e) { $('otErr').textContent = e.message; }
+}
+function renderOnthiFlags() {
+  const flagged = state.onthiStudents.filter((s) => s.flagQuit);
+  $('onthiFlagList').innerHTML = flagged.length
+    ? flagged.map((s) => `<div class="entry-row" style="display:flex;align-items:center;gap:8px">
+        <div style="flex:1"><strong>${esc(s.name)}</strong> — ${esc(s.lop)} · Ôn: ${esc((s.subjects || []).join(', '))}</div>
+        <button class="btn danger" data-ot-del="${s.id}">Xoá khỏi danh sách</button>
+        <button class="btn" data-ot-unflag="${s.id}">Bỏ báo</button>
+      </div>`).join('')
+    : '<p class="muted">Chưa có học sinh nào bị báo nghỉ học.</p>';
+  bindOnthiRowButtons($('onthiFlagList'));
+}
+function renderOnthiRoster() {
+  const f = $('otFilterSubject').value;
+  const list = state.onthiStudents.filter((s) => !f || (s.subjects || []).includes(f));
+  $('otCount').textContent = `${list.length} học sinh`;
+  $('otList').innerHTML = list.length
+    ? list.map((s) => `<div class="entry-row" style="display:flex;align-items:center;gap:8px">
+        <div style="flex:1"><strong>${esc(s.name)}</strong> — ${esc(s.lop)} · Ôn: ${esc((s.subjects || []).join(', '))}${s.flagQuit ? ' · <span style="color:#b45309;font-weight:700">đã báo nghỉ học</span>' : ''}</div>
+        <button class="btn danger" data-ot-del="${s.id}">Xoá</button>
+      </div>`).join('')
+    : '<p class="muted">Chưa có học sinh nào trong danh sách.</p>';
+  bindOnthiRowButtons($('otList'));
+}
+function bindOnthiRowButtons(root) {
+  root.querySelectorAll('[data-ot-del]').forEach((b) => b.addEventListener('click', async () => {
+    const s = state.onthiStudents.find((x) => x.id === b.dataset.otDel);
+    if (!s || !confirm(`Xoá học sinh ${s.name} (${s.lop}) khỏi danh sách ôn thi?`)) return;
+    try {
+      await api(`/api/admin/onthi/students/${s.id}`, { method: 'DELETE' });
+      await loadOnthiAdmin();
+    } catch (e) { $('otErr').textContent = e.message; }
+  }));
+  root.querySelectorAll('[data-ot-unflag]').forEach((b) => b.addEventListener('click', async () => {
+    try {
+      await api(`/api/admin/onthi/students/${b.dataset.otUnflag}`, { method: 'PATCH', body: { clearFlag: true } });
+      await loadOnthiAdmin();
+    } catch (e) { $('otErr').textContent = e.message; }
+  }));
+}
+async function addOnthiStudent() {
+  $('otErr').textContent = '';
+  const subjects = [...document.querySelectorAll('.ot-subj:checked')].map((c) => c.value);
+  try {
+    await api('/api/admin/onthi/students', { method: 'POST', body: { name: $('otName').value, lop: $('otLop').value, subjects } });
+    $('otName').value = '';
+    document.querySelectorAll('.ot-subj:checked').forEach((c) => { c.checked = false; });
+    await loadOnthiAdmin();
+  } catch (e) { $('otErr').textContent = e.message; }
+}
+async function bulkOnthiStudents() {
+  const lines = $('otBulk').value.split('\n').map((x) => x.trim()).filter(Boolean);
+  const students = lines.map((line) => {
+    const parts = line.split(';').map((x) => x.trim());
+    return { name: parts[0] || '', lop: parts[1] || '', subjects: (parts[2] || '').split(',').map((x) => x.trim()).filter(Boolean) };
+  });
+  if (!students.length) { $('otBulkNote').textContent = 'Chưa có dòng nào để nạp.'; return; }
+  try {
+    const r = await api('/api/admin/onthi/students/bulk', { method: 'POST', body: { students } });
+    $('otBulkNote').textContent = `Đã thêm ${r.added} học sinh · bỏ qua ${r.skipped} dòng trùng · ${r.errors} dòng lỗi (sai lớp/môn hoặc thiếu môn).`;
+    if (r.added) $('otBulk').value = '';
+    await loadOnthiAdmin();
+  } catch (e) { $('otBulkNote').textContent = e.message; }
+}
+async function loadOnthiDay() {
+  const date = $('otDayDate').value;
+  if (!date) return;
+  try {
+    const r = await api(`/api/admin/onthi/day?date=${encodeURIComponent(date)}`);
+    $('otDayBody').innerHTML = r.sessions.length
+      ? r.sessions.map((s) => `<div class="entry-row"><div><strong>${esc(s.subject)}</strong> — buổi ${esc(s.buoi)} · vắng ${s.absent.length} HS</div><div class="meta">${s.absent.length ? s.absent.map((a) => `${esc(a.name)} (${esc(a.lop)})`).join(', ') : 'Không có học sinh vắng'}</div></div>`).join('')
+      : '<p class="muted">Ngày này chưa có buổi ôn nào được điểm danh.</p>';
+  } catch (e) { $('otDayBody').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
 }
 
 // ---------- Form nhập phiếu ----------

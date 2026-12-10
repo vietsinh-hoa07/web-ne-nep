@@ -66,6 +66,22 @@ async function lookup() {
     ? cluster('TNXK', data.entries.filter((e) => e.source === 'TNXK'), '', 0)
       + cluster('Sổ đầu bài', data.entries.filter((e) => e.source === 'SDB'), muc8Row, r.hasMuc8 ? (r.muc8Points || 0) : 0)
     : '<p class="muted">Tuần này lớp chưa có vi phạm nào được ghi nhận.</p>') + bonusHtml;
+  loadOnthi(lop);
+}
+// ----- Vắng ôn thi TN của lớp (30 ngày gần nhất) — GV dạy điểm danh ở
+// trang /on-thi, kết quả hiện về đây cho GVCN biết (bạn yêu cầu 10/12/2026).
+async function loadOnthi(lop) {
+  const card = $('onthiCard');
+  try {
+    const res = await fetch(`/api/public/onthi/class-absences?lop=${encodeURIComponent(lop)}`);
+    const data = await res.json();
+    const list = data.absences || [];
+    card.hidden = false;
+    $('onthiTitle').textContent = `Vắng ôn thi TN — Lớp ${lop} (30 ngày gần nhất)`;
+    $('onthiBody').innerHTML = list.length
+      ? list.map((a) => `<div class="entry-row"><div><strong>${esc(a.subject)}</strong> — buổi ${esc(a.buoi)}, ngày ${esc(a.date.split('-').reverse().join('/'))}</div><div class="meta">Vắng: <strong>${esc(a.names.join(', '))}</strong></div></div>`).join('')
+      : '<p class="muted">Không có học sinh nào của lớp vắng buổi ôn thi trong 30 ngày gần nhất.</p>';
+  } catch { card.hidden = true; }
 }
 // ----- Tab Kết quả toàn trường: bảng điểm trừ + vị thứ của tuần mới nhất -----
 async function loadSchool() {
