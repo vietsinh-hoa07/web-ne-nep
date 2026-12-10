@@ -347,6 +347,8 @@ function sanitizeOnthiStudent(db, input) {
     .map((s) => String(s).trim()).filter((s) => ONTHI_SUBJECTS.includes(s)))];
   if (!name) return { error: 'Thiếu họ tên học sinh' };
   if (!(db.classes || []).some((c) => c.lop === lop)) return { error: `Lớp ${lop || '(trống)'} không có trong danh sách lớp của web` };
+  // Chỉ lớp 12 mới ôn thi tốt nghiệp (bạn chốt 10/12/2026).
+  if (!lop.startsWith('12')) return { error: `Chỉ học sinh lớp 12 mới ôn thi tốt nghiệp (lớp ${lop} không thuộc diện ôn)` };
   if (!subjects.length) return { error: 'Chưa chọn môn ôn nào (Sinh và Tiếng Anh không tổ chức ôn)' };
   return { name, lop, subjects };
 }
