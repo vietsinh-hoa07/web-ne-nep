@@ -1443,9 +1443,25 @@ const handler = async (req, res) => {
       const me = await currentUser(req, db);
       if (!me) return send(res, 401, { error: 'Chưa đăng nhập' });
       const isAdmin = me.role === 'admin';
+      // Tài khoản "chỉ quản lý Ôn thi TN" (cấp cho hiệu phó, bạn chốt
+      // 10/12/2026): đủ quyền như quản trị NHƯNG chỉ trong tab Ôn thi TN —
+      // mọi endpoint khác đều chặn ở máy chủ.
+      if (me.role === 'onthi'
+        && p !== '/api/me' && p !== '/api/bootstrap' && p !== '/api/logout'
+        && !p.startsWith('/api/admin/onthi/')) {
+        return send(res, 403, { error: 'Tài khoản này chỉ quản lý Ôn thi TN' });
+      }
 
       if (p === '/api/me' && req.method === 'GET') return send(res, 200, { user: me });
       if (p === '/api/bootstrap' && req.method === 'GET') {
+        if (me.role === 'onthi') {
+          return send(res, 200, {
+            user: me,
+            classes: (db.classes || []).filter((c) => String(c.lop).startsWith('12')).map((c) => ({ lop: c.lop })),
+            violations: [], weeks: {}, currentNamHoc: db.currentNamHoc || DEFAULT_NAM_HOC,
+            onthiFlags: (await loadOnthiStudents()).filter((s) => s.flagQuit).length,
+          });
+        }
         // Người dùng thường chỉ nhận lớp đang dùng của năm học hiện tại (để
         // nhập phiếu); TNXK chỉ nhận lớp thuộc KHỐI được gán; admin nhận
         // thêm toàn bộ danh sách lớp để quản lý.
@@ -1837,7 +1853,9 @@ const handler = async (req, res) => {
 
       // ----- Quản trị -----
       if (p.startsWith('/api/admin/')) {
-        if (!isAdmin) return send(res, 403, { error: 'Chỉ quản trị' });
+        if (!isAdmin && !(me.role === 'onthi' && p.startsWith('/api/admin/onthi/'))) {
+          return send(res, 403, { error: 'Chỉ quản trị' });
+        }
 
         if (p === '/api/admin/users' && req.method === 'GET') {
           return send(res, 200, { users: db.users.map(publicUser) });
@@ -1847,10 +1865,10 @@ const handler = async (req, res) => {
           const displayName = String(body.displayName || '').trim();
           const role = String(body.role || 'tnxk');
           if (!displayName) return send(res, 400, { error: 'Thiếu họ tên' });
-          if (role !== 'tnxk') return send(res, 400, { error: 'Chỉ còn vai trò tnxk (không còn vai sdb/gvcn riêng)' });
-          const khoi = normalizeKhoi(body.khoi);
-          const nguon = body.nguon === undefined ? ['TNXK', 'SDB'] : normalizeNguon(body.nguon);
-          if (!nguon.length) return send(res, 400, { error: 'Phải chọn ít nhất một nguồn được nhập (TNXK hoặc SĐB)' });
+          if (role !== 'tnxk' && role !== 'onthi') return send(res, 400, { error: 'Vai trò không hợp lệ' });
+          const khoi = role === 'onthi' ? [] : normalizeKhoi(body.khoi);
+          const nguon = role === 'onthi' ? [] : (body.nguon === undefined ? ['TNXK', 'SDB'] : normalizeNguon(body.nguon));
+          if (role === 'tnxk' && !nguon.length) return send(res, 400, { error: 'Phải chọn ít nhất một nguồn được nhập (TNXK hoặc SĐB)' });
           const password = String(body.password || '');
           if (password.length < 6) return send(res, 400, { error: 'Mật khẩu phải có ít nhất 6 ký tự' });
           let username = String(body.username || '').trim().toLowerCase() || core.slugifyName(displayName);
