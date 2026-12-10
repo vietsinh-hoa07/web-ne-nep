@@ -4,7 +4,7 @@
    GV chỉ GẮN CỜ "đã nghỉ học" lên HS; quản trị mới xoá khỏi danh sách. */
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const state = { subject: '', buoi: 'Sáng', roster: [], absent: new Set() };
+const state = { subject: '', group: '', buoi: 'Sáng', roster: [], absent: new Set(), subjectsData: [] };
 
 function todayLocal() {
   const d = new Date();
@@ -30,24 +30,40 @@ async function loadSubjects() {
     $('subjectChips').innerHTML = '<span class="muted">Chưa có danh sách học sinh ôn thi. Thầy/cô báo quản trị nạp danh sách giúp.</span>';
     return;
   }
+  state.subjectsData = data.subjects;
   $('subjectChips').innerHTML = data.subjects.map((s) =>
     `<button type="button" class="catchip" data-subject="${esc(s.subject)}">${esc(s.subject)} (${s.count})</button>`).join('');
   document.querySelectorAll('#subjectChips .catchip').forEach((chip) => chip.addEventListener('click', () => {
     state.subject = chip.dataset.subject;
     document.querySelectorAll('#subjectChips .catchip').forEach((c) => c.classList.toggle('sel', c === chip));
-    loadSession();
+    renderGroupChips();
   }));
   document.querySelector('#subjectChips .catchip').click();
+}
+function renderGroupChips() {
+  const s = state.subjectsData.find((x) => x.subject === state.subject);
+  const groups = s ? s.groups : [];
+  $('groupRow').hidden = groups.length <= 1;
+  $('groupChips').innerHTML = groups.map((g) =>
+    `<button type="button" class="catchip" data-group="${esc(g.group)}">${esc(g.group)} (${g.count})</button>`).join('');
+  document.querySelectorAll('#groupChips .catchip').forEach((chip) => chip.addEventListener('click', () => {
+    state.group = chip.dataset.group;
+    document.querySelectorAll('#groupChips .catchip').forEach((c) => c.classList.toggle('sel', c === chip));
+    loadSession();
+  }));
+  const first = document.querySelector('#groupChips .catchip');
+  if (first) first.click();
+  else { state.group = state.subject; loadSession(); }
 }
 
 async function loadSession() {
   if (!state.subject) return;
   $('formErr').textContent = '';
   const date = $('fDate').value;
-  const q = `subject=${encodeURIComponent(state.subject)}&date=${encodeURIComponent(date)}&buoi=${encodeURIComponent(state.buoi)}`;
+  const q = `subject=${encodeURIComponent(state.subject)}&group=${encodeURIComponent(state.group)}&date=${encodeURIComponent(date)}&buoi=${encodeURIComponent(state.buoi)}`;
   try {
     const [roster, att] = await Promise.all([
-      getJSON(`/api/public/onthi/roster?subject=${encodeURIComponent(state.subject)}`),
+      getJSON(`/api/public/onthi/roster?subject=${encodeURIComponent(state.subject)}&group=${encodeURIComponent(state.group)}`),
       getJSON(`/api/public/onthi/attendance?${q}`),
     ]);
     state.roster = roster.students;
@@ -62,7 +78,7 @@ async function loadSession() {
 function renderList() {
   const date = $('fDate').value;
   const dstr = date ? date.split('-').reverse().join('/') : '';
-  $('listTitle').textContent = `${state.subject} — ${state.buoi} ngày ${dstr} (${state.roster.length} học sinh)`;
+  $('listTitle').textContent = `${state.group || state.subject} — ${state.buoi} ngày ${dstr} (${state.roster.length} học sinh)`;
   const groups = new Map();
   for (const s of state.roster) {
     if (!groups.has(s.lop)) groups.set(s.lop, []);
@@ -108,7 +124,7 @@ async function saveAttendance() {
   btn.textContent = 'Đang lưu…';
   try {
     const r = await postJSON('/api/public/onthi/attendance', {
-      date: $('fDate').value, subject: state.subject, buoi: state.buoi,
+      date: $('fDate').value, subject: state.subject, group: state.group, buoi: state.buoi,
       absentIds: [...state.absent],
     });
     btn.textContent = 'Đã lưu ✓';
