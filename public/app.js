@@ -229,7 +229,8 @@ async function loadOnthiAdmin() {
     state.onthiFlags = state.onthiStudents.filter((s) => s.flagQuit).length;
     updateOnthiBadge();
     // Ô chọn lớp + ô tích môn cho form thêm HS, lọc theo môn cho DS
-    $('otLop').innerHTML = (state.classes || []).map((c) => `<option value="${esc(c.lop)}">${esc(c.lop)}</option>`).join('');
+    // Chỉ lớp 12 mới ôn thi tốt nghiệp (bạn chốt 10/12/2026)
+    $('otLop').innerHTML = (state.classes || []).filter((c) => String(c.lop).startsWith('12')).map((c) => `<option value="${esc(c.lop)}">${esc(c.lop)}</option>`).join('');
     $('otSubjects').innerHTML = state.onthiSubjects.map((m) =>
       `<label style="display:flex;align-items:center;gap:5px;margin:0"><input type="checkbox" class="ot-subj" value="${esc(m)}" style="width:18px;height:18px"> ${esc(m)}</label>`).join('');
     $('otFilterSubject').innerHTML = '<option value="">Tất cả các môn</option>' + state.onthiSubjects.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
