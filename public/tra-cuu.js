@@ -79,7 +79,7 @@ async function loadOnthi(lop) {
     card.hidden = false;
     $('onthiTitle').textContent = `Vắng ôn thi TN — Lớp ${lop} (30 ngày gần nhất)`;
     $('onthiBody').innerHTML = list.length
-      ? list.map((a) => `<div class="entry-row"><div><strong>${esc(a.group || a.subject)}</strong> — buổi ${esc(a.buoi)}, ngày ${esc(a.date.split('-').reverse().join('/'))}</div><div class="meta">Vắng: <strong>${esc(a.names.join(', '))}</strong></div></div>`).join('')
+      ? list.map((a) => `<div class="entry-row"><div><strong>${esc(a.group || a.subject)}</strong> — buổi ${esc(a.buoi)}, ngày ${esc(a.date.split('-').reverse().join('/'))}</div><div class="meta">Vắng: <strong>${(a.items || []).map((x) => `${esc(x.name)} (${esc(x.loai)}${x.lyDo ? ': ' + esc(x.lyDo) : ''})`).join(', ')}</strong></div></div>`).join('')
       : '<p class="muted">Không có học sinh nào của lớp vắng buổi ôn thi trong 30 ngày gần nhất.</p>';
   } catch { card.hidden = true; }
 }

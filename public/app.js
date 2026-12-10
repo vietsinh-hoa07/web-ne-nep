@@ -376,7 +376,7 @@ async function loadOnthiDay() {
   try {
     const r = await api(`/api/admin/onthi/day?date=${encodeURIComponent(date)}`);
     $('otDayBody').innerHTML = r.sessions.length
-      ? r.sessions.map((s) => `<div class="entry-row"><div><strong>${esc(s.group || s.subject)}</strong> — buổi ${esc(s.buoi)} · vắng ${s.absent.length} HS</div><div class="meta">${s.absent.length ? s.absent.map((a) => `${esc(a.name)} (${esc(a.lop)})`).join(', ') : 'Không có học sinh vắng'}</div></div>`).join('')
+      ? r.sessions.map((s) => `<div class="entry-row"><div><strong>${esc(s.group || s.subject)}</strong> — buổi ${esc(s.buoi)} · vắng ${s.absent.length} HS (P: ${s.absent.filter((a) => a.loai === 'P').length} · KP: ${s.absent.filter((a) => a.loai !== 'P').length})</div><div class="meta">${s.absent.length ? s.absent.map((a) => `${esc(a.name)} (${esc(a.lop)}, ${esc(a.loai)}${a.lyDo ? ': ' + esc(a.lyDo) : ''})`).join(', ') : 'Không có học sinh vắng'}</div></div>`).join('')
       : '<p class="muted">Ngày này chưa có buổi ôn nào được điểm danh.</p>';
   } catch (e) { $('otDayBody').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
 }

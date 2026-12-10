@@ -4,7 +4,7 @@
    GV chỉ GẮN CỜ "đã nghỉ học" lên HS; quản trị mới xoá khỏi danh sách. */
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const state = { subject: '', group: '', buoi: 'Sáng', roster: [], absent: new Set(), subjectsData: [] };
+const state = { subject: '', group: '', buoi: 'Sáng', roster: [], absent: new Map(), subjectsData: [] };
 
 function todayLocal() {
   const d = new Date();
@@ -67,7 +67,7 @@ async function loadSession() {
       getJSON(`/api/public/onthi/attendance?${q}`),
     ]);
     state.roster = roster.students;
-    state.absent = new Set(att.absent || []);
+    state.absent = new Map((att.absent || []).map((a) => [a.id, { loai: a.loai === 'P' ? 'P' : 'KP', lyDo: a.lyDo || '' }]));
     $('savedNote').textContent = att.savedAt
       ? `Buổi này đã điểm danh lúc ${new Date(att.savedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} — tích sửa rồi bấm Lưu để cập nhật.`
       : 'Buổi này chưa điểm danh.';
@@ -84,41 +84,48 @@ function renderList() {
     if (!groups.has(s.lop)) groups.set(s.lop, []);
     groups.get(s.lop).push(s);
   }
-  // Số thứ tự chạy liên tục trong cả nhóm ôn (bạn yêu cầu 10/12/2026)
+  // Số thứ tự chạy liên tục trong cả nhóm ôn (bạn yêu cầu 10/12/2026).
+  // Vắng ghi P (có phép) / KP (không phép) + lý do bên cạnh (bạn chốt
+  // 10/12/2026). Nút "Báo nghỉ học" KHÔNG để ở từng dòng nữa (dễ ấn nhầm)
+  // mà gom xuống cuối danh sách, chọn HS rồi mới bấm.
   let stt = 0;
   $('listBody').innerHTML = [...groups.entries()].map(([lop, list]) =>
-    `<div class="lophead">Lớp ${esc(lop)} — ${list.length} HS</div>` + list.map((s) => `
-    <div class="srow ${state.absent.has(s.id) ? 'absent' : ''}" data-row="${s.id}">
+    `<div class="lophead">Lớp ${esc(lop)} — ${list.length} HS</div>` + list.map((s) => {
+      const a = state.absent.get(s.id);
+      return `
+    <div class="srow ${a ? 'absent' : ''}" data-row="${s.id}">
       <span style="flex:none;width:2em;text-align:right;color:#0369a1;font-weight:700">${++stt}.</span>
-      <span class="nm">${esc(s.name)}</span>
-      ${s.flagged ? '<span class="flagtag">Đã báo nghỉ học</span>' : `<button type="button" class="btnflag" data-flag="${s.id}">Báo nghỉ học</button>`}
-      <input type="checkbox" data-abs="${s.id}" ${state.absent.has(s.id) ? 'checked' : ''} aria-label="Vắng">
-    </div>`).join('')).join('');
+      <span class="nm">${esc(s.name)}${s.flagged ? ' <span class="flagtag">Đã báo nghỉ học</span>' : ''}</span>
+      <button type="button" class="btnpk ${a && a.loai === 'P' ? 'selP' : ''}" data-pk="P" data-id="${s.id}">P</button>
+      <button type="button" class="btnpk ${a && a.loai === 'KP' ? 'selKP' : ''}" data-pk="KP" data-id="${s.id}">KP</button>
+    </div>
+    <div class="lydorow" data-lydo-row="${s.id}" ${a ? '' : 'hidden'}>
+      <input type="text" data-lydo="${s.id}" placeholder="Lý do vắng (nếu có)" value="${esc(a ? a.lyDo : '')}">
+    </div>`;
+    }).join('')).join('');
   $('listCard').hidden = false;
-  document.querySelectorAll('[data-abs]').forEach((cb) => cb.addEventListener('change', () => {
-    if (cb.checked) state.absent.add(cb.dataset.abs); else state.absent.delete(cb.dataset.abs);
-    cb.closest('.srow').classList.toggle('absent', cb.checked);
-    updateCount();
+  // Ô chọn HS để báo nghỉ học hẳn (cuối danh sách)
+  $('flagSelect').innerHTML = '<option value="">— Chọn học sinh đã nghỉ học hẳn —</option>' +
+    state.roster.filter((s) => !s.flagged).map((s) =>
+      `<option value="${s.id}">${esc(s.name)} — ${esc(s.lop)}</option>`).join('');
+  document.querySelectorAll('[data-pk]').forEach((btn) => btn.addEventListener('click', () => {
+    const id = btn.dataset.id;
+    const cur = state.absent.get(id);
+    if (cur && cur.loai === btn.dataset.pk) state.absent.delete(id); // ấn lại = bỏ vắng
+    else state.absent.set(id, { loai: btn.dataset.pk, lyDo: cur ? cur.lyDo : '' });
+    renderList();
   }));
-  document.querySelectorAll('[data-row]').forEach((row) => row.addEventListener('click', (e) => {
-    if (e.target.matches('input,button')) return;
-    const cb = row.querySelector('[data-abs]');
-    cb.checked = !cb.checked;
-    cb.dispatchEvent(new Event('change'));
-  }));
-  document.querySelectorAll('[data-flag]').forEach((btn) => btn.addEventListener('click', async () => {
-    const s = state.roster.find((x) => x.id === btn.dataset.flag);
-    if (!s || !confirm(`Báo học sinh ${s.name} (${s.lop}) ĐÃ NGHỈ HỌC?\nQuản trị sẽ xoá em này khỏi danh sách ôn thi.`)) return;
-    btn.disabled = true;
-    try {
-      await postJSON('/api/public/onthi/flag-quit', { studentId: s.id });
-      s.flagged = true;
-      renderList();
-    } catch (e) { $('formErr').textContent = e.message; btn.disabled = false; }
+  document.querySelectorAll('[data-lydo]').forEach((inp) => inp.addEventListener('input', () => {
+    const a = state.absent.get(inp.dataset.lydo);
+    if (a) a.lyDo = inp.value;
   }));
   updateCount();
 }
-function updateCount() { $('absentCount').textContent = `Vắng: ${state.absent.size} / ${state.roster.length}`; }
+function updateCount() {
+  let p = 0, kp = 0;
+  for (const a of state.absent.values()) { if (a.loai === 'P') p++; else kp++; }
+  $('absentCount').textContent = `Vắng: ${state.absent.size} (P: ${p} · KP: ${kp}) / ${state.roster.length}`;
+}
 
 async function saveAttendance() {
   const btn = $('btnSave');
@@ -128,7 +135,7 @@ async function saveAttendance() {
   try {
     const r = await postJSON('/api/public/onthi/attendance', {
       date: $('fDate').value, subject: state.subject, group: state.group, buoi: state.buoi,
-      absentIds: [...state.absent],
+      absent: [...state.absent.entries()].map(([id, a]) => ({ id, loai: a.loai, lyDo: a.lyDo })),
     });
     btn.textContent = 'Đã lưu ✓';
     $('savedNote').textContent = `Đã lưu điểm danh: vắng ${r.count} học sinh.`;
@@ -149,5 +156,20 @@ document.addEventListener('DOMContentLoaded', () => {
     loadSession();
   }));
   $('btnSave').addEventListener('click', saveAttendance);
+  $('btnFlag').addEventListener('click', async () => {
+    const id = $('flagSelect').value;
+    const s = state.roster.find((x) => x.id === id);
+    if (!s) { $('formErr').textContent = 'Thầy/cô chọn học sinh cần báo nghỉ học trước.'; return; }
+    if (!confirm(`Báo học sinh ${s.name} (${s.lop}) ĐÃ NGHỈ HỌC HẲN?\nQuản trị sẽ xoá em này khỏi danh sách ôn thi.`)) return;
+    const btn = $('btnFlag');
+    btn.disabled = true;
+    try {
+      await postJSON('/api/public/onthi/flag-quit', { studentId: s.id });
+      s.flagged = true;
+      $('formErr').textContent = '';
+      renderList();
+    } catch (e) { $('formErr').textContent = e.message; }
+    btn.disabled = false;
+  });
   loadSubjects().catch((e) => { $('formErr').textContent = e.message; });
 });

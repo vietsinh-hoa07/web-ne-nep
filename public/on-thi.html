@@ -16,8 +16,12 @@
   .lophead { font-weight: 800; color: #0369a1; background: #e0f2fe; border-radius: 8px; padding: 6px 10px; margin: 14px 0 4px; }
   .srow { display: flex; align-items: center; gap: 10px; padding: 9px 6px; border-bottom: 1px solid #e0f2fe; cursor: pointer; }
   .srow .nm { flex: 1; font-size: 1rem; }
-  .srow input[type="checkbox"] { width: 26px; height: 26px; accent-color: #dc2626; flex: none; }
   .srow.absent .nm { color: #dc2626; font-weight: 700; }
+  .btnpk { flex: none; min-width: 52px; padding: 9px 0; border-radius: 10px; border: 1.5px solid #bae6fd; background: #f0f9ff; color: #0369a1; font-weight: 800; font-size: .95rem; cursor: pointer; }
+  .btnpk.selP { background: #f59e0b; border-color: #f59e0b; color: #fff; }
+  .btnpk.selKP { background: #dc2626; border-color: #dc2626; color: #fff; }
+  .lydorow { padding: 0 6px 10px 3.2em; }
+  .lydorow input { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #bae6fd; border-radius: 8px; font-size: .95rem; }
   .flagtag { font-size: .75rem; background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
   .btnflag { font-size: .78rem; border: 1px solid #fcd34d; background: #fffbeb; color: #92400e; border-radius: 999px; padding: 4px 9px; cursor: pointer; white-space: nowrap; }
   .savebar { position: sticky; bottom: 0; background: #f0f9ff; border-top: 2px solid #bae6fd; padding: 10px 4px; display: flex; align-items: center; gap: 10px; }
@@ -31,7 +35,7 @@
 </header>
 <div class="wrap">
   <div class="card">
-    <p style="margin:0">Thầy/cô chọn <strong>môn — ngày — buổi</strong>, rồi <strong>tích vào ô của học sinh VẮNG</strong> và bấm Lưu. Kết quả sẽ hiện về lớp cho GVCN biết. Nếu học sinh đã <strong>nghỉ học hẳn</strong>, bấm nút "Báo nghỉ học" ở dòng của em đó — quản trị sẽ xoá khỏi danh sách.</p>
+    <p style="margin:0">Thầy/cô chọn <strong>môn — nhóm — ngày — buổi</strong>, học sinh vắng thì bấm <strong>P</strong> (vắng có phép) hoặc <strong>KP</strong> (vắng không phép), ghi thêm <strong>lý do</strong> bên dưới nếu có, rồi bấm Lưu. Ấn lại nút P/KP là bỏ vắng. Kết quả sẽ hiện về lớp cho GVCN biết.</p>
   </div>
 
   <div class="card">
@@ -66,6 +70,12 @@
       <button class="btn primary" id="btnSave">Lưu điểm danh</button>
     </div>
     <p class="err" id="formErr"></p>
+    <details style="margin-top:14px">
+      <summary style="cursor:pointer;font-weight:700;color:#0369a1">Báo học sinh đã nghỉ học hẳn</summary>
+      <p class="muted">Chỉ dùng khi học sinh đã nghỉ học hẳn, không ôn thi nữa. Chọn đúng em rồi bấm nút — quản trị sẽ xoá khỏi danh sách.</p>
+      <select id="flagSelect" style="width:100%;padding:10px 12px;font-size:1rem;border:1.5px solid #bae6fd;border-radius:10px;background:#fff;margin:4px 0 10px"></select>
+      <button class="btn" id="btnFlag">Báo nghỉ học</button>
+    </details>
   </div>
 
   <p class="muted" style="text-align:center">Nguyễn Viết Sinh - Quản trị - THPT Cư M'gar Đắk Lắk</p>
