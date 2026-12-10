@@ -368,6 +368,14 @@ function sanitizeOnthiStudent(db, input) {
 function onthiHasSubject(s, subject, group) {
   return (s.subjects || []).some((x) => x && x.subject === subject && (!group || x.group === group));
 }
+// Điểm danh vắng có loại P (có phép) / KP (không phép) + lý do (bạn chốt
+// 10/12/2026). Bản ghi cũ chỉ lưu id (chuỗi) thì coi là KP.
+function onthiAbsentList(rec) {
+  return ((rec && rec.absent) || []).map((a) => (typeof a === 'string'
+    ? { id: a, loai: 'KP', lyDo: '' }
+    : { id: String(a.id || ''), loai: a.loai === 'P' ? 'P' : 'KP', lyDo: String(a.lyDo || '') }))
+    .filter((a) => a.id);
+}
 // Tuần ôn thi tính theo SỐ TUẦN CỦA BAN NỀ NẾP (bạn chốt 10/12/2026):
 // hôm đó là tuần 14, nên thứ Hai của tuần 1 là 07/09/2026. Tuần chạy
 // thứ Hai → Chủ nhật. Dữ liệu điểm danh LƯU ĐẾN KHI THI (không tự xoá,
@@ -396,22 +404,25 @@ async function exportOnthiWeek(week) {
   const font = (bold) => ({ name: 'Times New Roman', size: 12, bold: !!bold });
   // Trang 1: chi tiết từng lượt vắng
   const ws = wb.addWorksheet(`Vang tuan ${week}`);
-  ws.columns = [{ width: 13 }, { width: 10 }, { width: 16 }, { width: 30 }, { width: 10 }];
+  ws.columns = [{ width: 13 }, { width: 10 }, { width: 16 }, { width: 30 }, { width: 10 }, { width: 8 }, { width: 34 }];
   const title = ws.addRow([`HỌC SINH VẮNG ÔN THI TN — TUẦN ${week} (${dmy(from)} – ${dmy(to)})`]);
   title.font = { name: 'Times New Roman', size: 13, bold: true };
-  ws.mergeCells('A1:E1');
-  const head = ws.addRow(['Ngày', 'Buổi', 'Nhóm ôn', 'Họ và tên', 'Lớp']);
+  ws.mergeCells('A1:G1');
+  const head = ws.addRow(['Ngày', 'Buổi', 'Nhóm ôn', 'Họ và tên', 'Lớp', 'P/KP', 'Lý do']);
   head.eachCell((c) => { c.font = font(true); });
   const perStudent = new Map();
   for (const r of sessions) {
-    const absent = (r.absent || []).map((id) => byId.get(id)).filter(Boolean)
-      .sort((a, b) => a.lop.localeCompare(b.lop) || a.name.localeCompare(b.name, 'vi'));
-    for (const s of absent) {
-      const row = ws.addRow([dmy(r.date), r.buoi, r.group || r.subject, s.name, s.lop]);
+    const absent = onthiAbsentList(r)
+      .map((a) => ({ s: byId.get(a.id), loai: a.loai, lyDo: a.lyDo }))
+      .filter((x) => x.s)
+      .sort((a, b) => a.s.lop.localeCompare(b.s.lop) || a.s.name.localeCompare(b.s.name, 'vi'));
+    for (const x of absent) {
+      const s = x.s;
+      const row = ws.addRow([dmy(r.date), r.buoi, r.group || r.subject, s.name, s.lop, x.loai, x.lyDo]);
       row.eachCell((c) => { c.font = font(false); });
       const e = perStudent.get(s.id) || { name: s.name, lop: s.lop, count: 0, details: [] };
       e.count++;
-      e.details.push(`${r.group || r.subject} ${r.buoi.toLowerCase()} ${dmy(r.date).slice(0, 5)}`);
+      e.details.push(`${r.group || r.subject} ${r.buoi.toLowerCase()} ${dmy(r.date).slice(0, 5)} (${x.loai}${x.lyDo ? ': ' + x.lyDo : ''})`);
       perStudent.set(s.id, e);
     }
   }
@@ -1360,7 +1371,7 @@ const handler = async (req, res) => {
         const buoi = String(url.searchParams.get('buoi') || '');
         const att = await loadOnthiAttendance();
         const rec = att[`${date}|${subject}|${group}|${buoi}`];
-        return send(res, 200, { absent: rec ? rec.absent || [] : [], savedAt: rec ? rec.at : null });
+        return send(res, 200, { absent: onthiAbsentList(rec), savedAt: rec ? rec.at : null });
       }
       if (p === '/api/public/onthi/attendance' && req.method === 'POST') {
         const body = await readBody(req, 1024 * 1024);
@@ -1373,8 +1384,20 @@ const handler = async (req, res) => {
         if (!ONTHI_BUOI.includes(buoi)) return send(res, 400, { error: 'Buổi chưa đúng (Sáng hoặc Chiều)' });
         const rosterIds = new Set((await loadOnthiStudents())
           .filter((s) => onthiHasSubject(s, subject, group)).map((s) => s.id));
-        const absent = [...new Set((Array.isArray(body.absentIds) ? body.absentIds : []).map(String))]
-          .filter((id) => rosterIds.has(id));
+        const raw = Array.isArray(body.absent) ? body.absent
+          : (Array.isArray(body.absentIds) ? body.absentIds.map((id) => ({ id, loai: 'KP', lyDo: '' })) : []);
+        const seenIds = new Set();
+        const absent = [];
+        for (const a of raw) {
+          const id = String((a && a.id) || '');
+          if (!rosterIds.has(id) || seenIds.has(id)) continue;
+          seenIds.add(id);
+          absent.push({
+            id,
+            loai: a.loai === 'P' ? 'P' : 'KP',
+            lyDo: String(a.lyDo || '').trim().slice(0, 200),
+          });
+        }
         await saveOnthiSession({ date, subject, group, buoi, absent, at: new Date().toISOString() });
         return send(res, 200, { ok: true, count: absent.length });
       }
@@ -1402,8 +1425,11 @@ const handler = async (req, res) => {
         const out = [];
         for (const rec of Object.values(att)) {
           if (!rec || rec.date < cutoff) continue;
-          const names = (rec.absent || []).map((id) => byId.get(id)).filter((s) => s && s.lop === lop).map((s) => s.name);
-          if (names.length) out.push({ date: rec.date, buoi: rec.buoi, subject: rec.subject, group: rec.group || rec.subject, names });
+          const items = onthiAbsentList(rec)
+            .map((a) => ({ s: byId.get(a.id), loai: a.loai, lyDo: a.lyDo }))
+            .filter((x) => x.s && x.s.lop === lop)
+            .map((x) => ({ name: x.s.name, loai: x.loai, lyDo: x.lyDo }));
+          if (items.length) out.push({ date: rec.date, buoi: rec.buoi, subject: rec.subject, group: rec.group || rec.subject, items });
         }
         out.sort((a, b) => b.date.localeCompare(a.date) || String(a.buoi).localeCompare(String(b.buoi)));
         return send(res, 200, { absences: out });
@@ -2061,8 +2087,10 @@ const handler = async (req, res) => {
             .sort((a, b) => String(a.subject).localeCompare(String(b.subject)) || String(a.buoi).localeCompare(String(b.buoi)))
             .map((r) => ({
               subject: r.subject, group: r.group || r.subject, buoi: r.buoi, at: r.at,
-              absent: (r.absent || []).map((id) => byId.get(id)).filter(Boolean)
-                .map((s) => ({ name: s.name, lop: s.lop })),
+              absent: onthiAbsentList(r)
+                .map((a) => ({ s: byId.get(a.id), loai: a.loai, lyDo: a.lyDo }))
+                .filter((x) => x.s)
+                .map((x) => ({ name: x.s.name, lop: x.s.lop, loai: x.loai, lyDo: x.lyDo })),
             }));
           return send(res, 200, { sessions });
         }
