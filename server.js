@@ -2013,6 +2013,27 @@ const handler = async (req, res) => {
           }
           return send(res, 200, { ok: true, added, skipped, errors });
         }
+        if (p === '/api/admin/onthi/dedupe' && req.method === 'POST') {
+          // Khử trùng danh sách ôn thi: cùng tên + lớp chỉ giữ 1 bản ghi
+          // (gộp môn của các bản trùng, giữ cờ báo nghỉ học nếu có).
+          const all = await loadOnthiStudents();
+          const keep = new Map();
+          let removed = 0;
+          for (const s of all) {
+            const key = `${String(s.name || '').trim().toLowerCase()}|${s.lop}`;
+            const k = keep.get(key);
+            if (!k) { keep.set(key, s); continue; }
+            const have = new Set((k.subjects || []).map((x) => `${x.subject}|${x.group}`));
+            for (const x of s.subjects || []) {
+              if (!have.has(`${x.subject}|${x.group}`)) k.subjects.push(x);
+            }
+            if (!k.flagQuit && s.flagQuit) k.flagQuit = s.flagQuit;
+            await deleteOnthiStudentById(s.id);
+            removed++;
+          }
+          for (const k of keep.values()) await upsertOnthiStudent(k);
+          return send(res, 200, { ok: true, before: all.length, after: keep.size, removed });
+        }
         const onthiStudentMatch = p.match(/^\/api\/admin\/onthi\/students\/([0-9a-f-]+)$/i);
         if (onthiStudentMatch && req.method === 'PATCH') {
           const body = await readBody(req);
