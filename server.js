@@ -1416,23 +1416,28 @@ const handler = async (req, res) => {
       }
       if (p === '/api/public/onthi/class-absences' && req.method === 'GET') {
         // Cho GVCN xem ở /tra-cuu: HS của lớp mình vắng buổi ôn nào trong
-        // 30 ngày gần nhất (tính theo ngày điểm danh đã lưu).
+        // ĐÚNG TUẦN đang xem (bạn chốt 10/12/2026 — không phải 30 ngày).
         const lop = String(url.searchParams.get('lop') || '');
+        let week = parseInt(url.searchParams.get('week'), 10);
+        if (!Number.isInteger(week) || week < 1 || week > 60) {
+          const today = new Date().toISOString().slice(0, 10);
+          week = Math.max(1, Math.floor((Date.parse(today) - Date.parse(ONTHI_WEEK1_MONDAY)) / (7 * 24 * 3600 * 1000)) + 1);
+        }
+        const { from, to } = onthiWeekRange(week);
         const students = await loadOnthiStudents();
         const byId = new Map(students.map((s) => [s.id, s]));
         const att = await loadOnthiAttendance();
-        const cutoff = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString().slice(0, 10);
         const out = [];
         for (const rec of Object.values(att)) {
-          if (!rec || rec.date < cutoff) continue;
+          if (!rec || rec.date < from || rec.date > to) continue;
           const items = onthiAbsentList(rec)
             .map((a) => ({ s: byId.get(a.id), loai: a.loai, lyDo: a.lyDo }))
             .filter((x) => x.s && x.s.lop === lop)
             .map((x) => ({ name: x.s.name, loai: x.loai, lyDo: x.lyDo }));
           if (items.length) out.push({ date: rec.date, buoi: rec.buoi, subject: rec.subject, group: rec.group || rec.subject, items });
         }
-        out.sort((a, b) => b.date.localeCompare(a.date) || String(a.buoi).localeCompare(String(b.buoi)));
-        return send(res, 200, { absences: out });
+        out.sort((a, b) => a.date.localeCompare(b.date) || String(a.buoi).localeCompare(String(b.buoi)));
+        return send(res, 200, { week, from, to, absences: out });
       }
 
       const me = await currentUser(req, db);
