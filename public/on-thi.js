@@ -35,7 +35,7 @@ async function loadSubjects() {
   // Bạn chốt 10/12/2026: ấn vào ô mới mở danh sách môn, không trải nút ra.
   const sel = $('subjectSelect');
   sel.innerHTML = data.subjects.map((s) =>
-    `<option value="${esc(s.subject)}">${esc(s.subject)} (${s.count} học sinh)</option>`).join('');
+    `<option value="${esc(s.subject)}">${esc(s.subject)}</option>`).join('');
   sel.addEventListener('change', () => {
     state.subject = sel.value;
     renderGroupChips();
@@ -50,7 +50,7 @@ function renderGroupChips() {
   // Bạn chốt 10/12/2026: nhóm ôn cũng ấn vào mới mở danh sách, cho gọn.
   const sel = $('groupSelect');
   sel.innerHTML = groups.map((g) =>
-    `<option value="${esc(g.group)}">${esc(g.group)} (${g.count} học sinh)</option>`).join('');
+    `<option value="${esc(g.group)}">${esc(g.group)}</option>`).join('');
   sel.onchange = () => { state.group = sel.value; loadSession(); };
   state.group = groups.length ? sel.value : state.subject;
   loadSession();
