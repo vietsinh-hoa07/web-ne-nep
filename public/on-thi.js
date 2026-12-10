@@ -69,7 +69,7 @@ async function loadSession() {
     state.roster = roster.students;
     state.absent = new Map((att.absent || []).map((a) => [a.id, { loai: a.loai === 'P' ? 'P' : 'KP', lyDo: a.lyDo || '' }]));
     $('savedNote').textContent = att.savedAt
-      ? `Buổi này đã điểm danh lúc ${new Date(att.savedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} — tích sửa rồi bấm Lưu để cập nhật.`
+      ? `Buổi này đã điểm danh lúc ${new Date(att.savedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} — tích sửa là tự cập nhật.`
       : 'Buổi này chưa điểm danh.';
     renderList();
   } catch (e) { $('formErr').textContent = e.message; }
@@ -114,10 +114,11 @@ function renderList() {
     if (cur && cur.loai === btn.dataset.pk) state.absent.delete(id); // ấn lại = bỏ vắng
     else state.absent.set(id, { loai: btn.dataset.pk, lyDo: cur ? cur.lyDo : '' });
     renderList();
+    autoSave();
   }));
   document.querySelectorAll('[data-lydo]').forEach((inp) => inp.addEventListener('input', () => {
     const a = state.absent.get(inp.dataset.lydo);
-    if (a) a.lyDo = inp.value;
+    if (a) { a.lyDo = inp.value; autoSave(); } // ghi lý do là tự lưu, không ghi cũng được
   }));
   updateCount();
 }
@@ -127,24 +128,29 @@ function updateCount() {
   $('absentCount').textContent = `Vắng: ${state.absent.size} (P: ${p} · KP: ${kp}) / ${state.roster.length}`;
 }
 
-async function saveAttendance() {
-  const btn = $('btnSave');
-  btn.disabled = true;
-  const old = btn.textContent;
-  btn.textContent = 'Đang lưu…';
-  try {
-    const r = await postJSON('/api/public/onthi/attendance', {
-      date: $('fDate').value, subject: state.subject, group: state.group, buoi: state.buoi,
-      absent: [...state.absent.entries()].map(([id, a]) => ({ id, loai: a.loai, lyDo: a.lyDo })),
-    });
-    btn.textContent = 'Đã lưu ✓';
-    $('savedNote').textContent = `Đã lưu điểm danh: vắng ${r.count} học sinh.`;
-    setTimeout(() => { btn.textContent = old; btn.disabled = false; }, 1800);
-  } catch (e) {
-    $('formErr').textContent = e.message;
-    btn.textContent = old;
-    btn.disabled = false;
-  }
+// Tích P/KP hay ghi lý do là TỰ LƯU (bạn chốt 10/12/2026 — tránh GV không
+// lướt xuống bấm nút lưu). Gom các lần tích nhanh thành một lần gửi.
+let saveTimer = null;
+function autoSave() {
+  $('saveStatus').textContent = 'Đang lưu…';
+  $('saveStatus').style.color = '#0369a1';
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try {
+      const r = await postJSON('/api/public/onthi/attendance', {
+        date: $('fDate').value, subject: state.subject, group: state.group, buoi: state.buoi,
+        absent: [...state.absent.entries()].map(([id, a]) => ({ id, loai: a.loai, lyDo: a.lyDo })),
+      });
+      $('saveStatus').textContent = 'Đã lưu ✓';
+      $('saveStatus').style.color = '#16a34a';
+      $('savedNote').textContent = `Đã lưu điểm danh: vắng ${r.count} học sinh.`;
+      $('formErr').textContent = '';
+    } catch (e) {
+      $('saveStatus').textContent = 'Chưa lưu được!';
+      $('saveStatus').style.color = '#dc2626';
+      $('formErr').textContent = e.message + ' — thầy/cô tích lại để lưu.';
+    }
+  }, 600);
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -155,7 +161,6 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('#buoiChips .catchip').forEach((c) => c.classList.toggle('sel', c === chip));
     loadSession();
   }));
-  $('btnSave').addEventListener('click', saveAttendance);
   $('btnFlag').addEventListener('click', async () => {
     const id = $('flagSelect').value;
     const s = state.roster.find((x) => x.id === id);
