@@ -27,18 +27,21 @@ async function postJSON(url, body) {
 async function loadSubjects() {
   const data = await getJSON('/api/public/onthi/subjects');
   if (!data.subjects.length) {
-    $('subjectChips').innerHTML = '<span class="muted">Chưa có danh sách học sinh ôn thi. Thầy/cô báo quản trị nạp danh sách giúp.</span>';
+    $('subjectSelect').hidden = true;
+    $('subjectEmpty').hidden = false;
     return;
   }
   state.subjectsData = data.subjects;
-  $('subjectChips').innerHTML = data.subjects.map((s) =>
-    `<button type="button" class="catchip" data-subject="${esc(s.subject)}">${esc(s.subject)} (${s.count})</button>`).join('');
-  document.querySelectorAll('#subjectChips .catchip').forEach((chip) => chip.addEventListener('click', () => {
-    state.subject = chip.dataset.subject;
-    document.querySelectorAll('#subjectChips .catchip').forEach((c) => c.classList.toggle('sel', c === chip));
+  // Bạn chốt 10/12/2026: ấn vào ô mới mở danh sách môn, không trải nút ra.
+  const sel = $('subjectSelect');
+  sel.innerHTML = data.subjects.map((s) =>
+    `<option value="${esc(s.subject)}">${esc(s.subject)} (${s.count} học sinh)</option>`).join('');
+  sel.addEventListener('change', () => {
+    state.subject = sel.value;
     renderGroupChips();
-  }));
-  document.querySelector('#subjectChips .catchip').click();
+  });
+  state.subject = sel.value;
+  renderGroupChips();
 }
 function renderGroupChips() {
   const s = state.subjectsData.find((x) => x.subject === state.subject);
