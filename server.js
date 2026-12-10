@@ -368,6 +368,69 @@ function sanitizeOnthiStudent(db, input) {
 function onthiHasSubject(s, subject, group) {
   return (s.subjects || []).some((x) => x && x.subject === subject && (!group || x.group === group));
 }
+// Tuần ôn thi tính theo SỐ TUẦN CỦA BAN NỀ NẾP (bạn chốt 10/12/2026):
+// hôm đó là tuần 14, nên thứ Hai của tuần 1 là 07/09/2026. Tuần chạy
+// thứ Hai → Chủ nhật. Dữ liệu điểm danh LƯU ĐẾN KHI THI (không tự xoá,
+// có trong sao lưu) để xuất vắng theo từng tuần.
+const ONTHI_WEEK1_MONDAY = '2026-09-07';
+function onthiWeekRange(week) {
+  const base = new Date(ONTHI_WEEK1_MONDAY + 'T00:00:00Z');
+  const from = new Date(base.getTime() + (week - 1) * 7 * 24 * 3600 * 1000);
+  const to = new Date(from.getTime() + 6 * 24 * 3600 * 1000);
+  const iso = (d) => d.toISOString().slice(0, 10);
+  return { from: iso(from), to: iso(to) };
+}
+async function exportOnthiWeek(week) {
+  const ExcelJS = require('exceljs');
+  const { from, to } = onthiWeekRange(week);
+  const students = await loadOnthiStudents();
+  const byId = new Map(students.map((s) => [s.id, s]));
+  const att = await loadOnthiAttendance();
+  const sessions = Object.values(att)
+    .filter((r) => r && r.date >= from && r.date <= to)
+    .sort((a, b) => a.date.localeCompare(b.date)
+      || String(a.buoi).localeCompare(String(b.buoi))
+      || String(a.group || a.subject).localeCompare(String(b.group || b.subject), 'vi'));
+  const dmy = (iso) => iso.split('-').reverse().join('/');
+  const wb = new ExcelJS.Workbook();
+  const font = (bold) => ({ name: 'Times New Roman', size: 12, bold: !!bold });
+  // Trang 1: chi tiết từng lượt vắng
+  const ws = wb.addWorksheet(`Vang tuan ${week}`);
+  ws.columns = [{ width: 13 }, { width: 10 }, { width: 16 }, { width: 30 }, { width: 10 }];
+  const title = ws.addRow([`HỌC SINH VẮNG ÔN THI TN — TUẦN ${week} (${dmy(from)} – ${dmy(to)})`]);
+  title.font = { name: 'Times New Roman', size: 13, bold: true };
+  ws.mergeCells('A1:E1');
+  const head = ws.addRow(['Ngày', 'Buổi', 'Nhóm ôn', 'Họ và tên', 'Lớp']);
+  head.eachCell((c) => { c.font = font(true); });
+  const perStudent = new Map();
+  for (const r of sessions) {
+    const absent = (r.absent || []).map((id) => byId.get(id)).filter(Boolean)
+      .sort((a, b) => a.lop.localeCompare(b.lop) || a.name.localeCompare(b.name, 'vi'));
+    for (const s of absent) {
+      const row = ws.addRow([dmy(r.date), r.buoi, r.group || r.subject, s.name, s.lop]);
+      row.eachCell((c) => { c.font = font(false); });
+      const e = perStudent.get(s.id) || { name: s.name, lop: s.lop, count: 0, details: [] };
+      e.count++;
+      e.details.push(`${r.group || r.subject} ${r.buoi.toLowerCase()} ${dmy(r.date).slice(0, 5)}`);
+      perStudent.set(s.id, e);
+    }
+  }
+  if (!perStudent.size) ws.addRow(['(Tuần này không có học sinh vắng buổi ôn nào)']).eachCell((c) => { c.font = font(false); });
+  // Trang 2: tổng hợp theo học sinh
+  const ws2 = wb.addWorksheet('Tong hop theo HS');
+  ws2.columns = [{ width: 30 }, { width: 10 }, { width: 14 }, { width: 70 }];
+  const title2 = ws2.addRow([`TỔNG HỢP VẮNG ÔN THI TN THEO HỌC SINH — TUẦN ${week}`]);
+  title2.font = { name: 'Times New Roman', size: 13, bold: true };
+  ws2.mergeCells('A1:D1');
+  const head2 = ws2.addRow(['Họ và tên', 'Lớp', 'Số buổi vắng', 'Chi tiết']);
+  head2.eachCell((c) => { c.font = font(true); });
+  for (const e of [...perStudent.values()].sort((a, b) => b.count - a.count || a.lop.localeCompare(b.lop) || a.name.localeCompare(b.name, 'vi'))) {
+    const row = ws2.addRow([e.name, e.lop, e.count, e.details.join('; ')]);
+    row.eachCell((c) => { c.font = font(false); });
+    row.getCell(4).alignment = { wrapText: true, vertical: 'top' };
+  }
+  return wb.xlsx.writeBuffer();
+}
 
 async function loadDB() {
   let db;
@@ -1981,6 +2044,17 @@ const handler = async (req, res) => {
                 .map((s) => ({ name: s.name, lop: s.lop })),
             }));
           return send(res, 200, { sessions });
+        }
+        if (p === '/api/admin/onthi/export-week' && req.method === 'GET') {
+          const week = Math.max(1, Math.min(60, Number(url.searchParams.get('week')) || 0));
+          if (!week) return send(res, 400, { error: 'Chưa chọn tuần' });
+          const buf = await exportOnthiWeek(week);
+          res.writeHead(200, {
+            'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition': `attachment; filename="VANG_ON_THI_TN_TUAN_${week}.xlsx"`,
+            'Content-Length': buf.length,
+          });
+          return res.end(buf);
         }
         if (p === '/api/admin/violations' && req.method === 'PUT') {
           const body = await readBody(req);
