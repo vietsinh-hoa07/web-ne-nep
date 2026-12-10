@@ -47,16 +47,13 @@ function renderGroupChips() {
   const s = state.subjectsData.find((x) => x.subject === state.subject);
   const groups = s ? s.groups : [];
   $('groupRow').hidden = groups.length <= 1;
-  $('groupChips').innerHTML = groups.map((g) =>
-    `<button type="button" class="catchip" data-group="${esc(g.group)}">${esc(g.group)} (${g.count})</button>`).join('');
-  document.querySelectorAll('#groupChips .catchip').forEach((chip) => chip.addEventListener('click', () => {
-    state.group = chip.dataset.group;
-    document.querySelectorAll('#groupChips .catchip').forEach((c) => c.classList.toggle('sel', c === chip));
-    loadSession();
-  }));
-  const first = document.querySelector('#groupChips .catchip');
-  if (first) first.click();
-  else { state.group = state.subject; loadSession(); }
+  // Bạn chốt 10/12/2026: nhóm ôn cũng ấn vào mới mở danh sách, cho gọn.
+  const sel = $('groupSelect');
+  sel.innerHTML = groups.map((g) =>
+    `<option value="${esc(g.group)}">${esc(g.group)} (${g.count} học sinh)</option>`).join('');
+  sel.onchange = () => { state.group = sel.value; loadSession(); };
+  state.group = groups.length ? sel.value : state.subject;
+  loadSession();
 }
 
 async function loadSession() {
@@ -87,9 +84,12 @@ function renderList() {
     if (!groups.has(s.lop)) groups.set(s.lop, []);
     groups.get(s.lop).push(s);
   }
+  // Số thứ tự chạy liên tục trong cả nhóm ôn (bạn yêu cầu 10/12/2026)
+  let stt = 0;
   $('listBody').innerHTML = [...groups.entries()].map(([lop, list]) =>
     `<div class="lophead">Lớp ${esc(lop)} — ${list.length} HS</div>` + list.map((s) => `
     <div class="srow ${state.absent.has(s.id) ? 'absent' : ''}" data-row="${s.id}">
+      <span style="flex:none;width:2em;text-align:right;color:#0369a1;font-weight:700">${++stt}.</span>
       <span class="nm">${esc(s.name)}</span>
       ${s.flagged ? '<span class="flagtag">Đã báo nghỉ học</span>' : `<button type="button" class="btnflag" data-flag="${s.id}">Báo nghỉ học</button>`}
       <input type="checkbox" data-abs="${s.id}" ${state.absent.has(s.id) ? 'checked' : ''} aria-label="Vắng">
