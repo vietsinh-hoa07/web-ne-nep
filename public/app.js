@@ -217,6 +217,7 @@ async function loadOnthiAdmin() {
     state.onthiBound = true;
     $('btnOtAdd').addEventListener('click', addOnthiStudent);
     $('btnOtBulk').addEventListener('click', bulkOnthiStudents);
+    $('btnOtDedupe').addEventListener('click', dedupeOnthiStudents);
     $('otFilterSubject').addEventListener('change', renderOnthiRoster);
     $('btnOtDay').addEventListener('click', loadOnthiDay);
     $('otWeek').addEventListener('input', updateOtWeekRange);
@@ -321,12 +322,32 @@ async function bulkOnthiStudents() {
     return { name: parts[0] || '', lop: parts[1] || '', subjects };
   });
   if (!students.length) { $('otBulkNote').textContent = 'Chưa có dòng nào để nạp.'; return; }
+  const btn = $('btnOtBulk');
+  btn.disabled = true;
+  btn.textContent = 'Đang nạp…';
+  $('otBulkNote').textContent = `Đang nạp ${students.length} dòng, chờ một chút…`;
   try {
     const r = await api('/api/admin/onthi/students/bulk', { method: 'POST', body: { students } });
     $('otBulkNote').textContent = `Đã thêm ${r.added} học sinh · bỏ qua ${r.skipped} dòng trùng · ${r.errors} dòng lỗi (sai lớp/môn hoặc thiếu môn).`;
     if (r.added) $('otBulk').value = '';
     await loadOnthiAdmin();
   } catch (e) { $('otBulkNote').textContent = e.message; }
+  btn.disabled = false;
+  btn.textContent = '⬇ Nạp danh sách';
+}
+async function dedupeOnthiStudents() {
+  const btn = $('btnOtDedupe');
+  btn.disabled = true;
+  btn.textContent = 'Đang khử trùng…';
+  try {
+    const r = await api('/api/admin/onthi/dedupe', { method: 'POST', body: {} });
+    $('otBulkNote').textContent = r.removed
+      ? `Đã khử trùng: xoá ${r.removed} bản ghi trùng, danh sách còn ${r.after} học sinh.`
+      : `Danh sách không có bản ghi trùng (${r.after} học sinh).`;
+    await loadOnthiAdmin();
+  } catch (e) { $('otBulkNote').textContent = e.message; }
+  btn.disabled = false;
+  btn.textContent = '🧹 Khử trùng danh sách';
 }
 function updateOtWeekRange() {
   const w = Number($('otWeek').value);
