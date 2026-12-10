@@ -276,10 +276,15 @@ async function replaceReports(list) {
 // (bạn chốt) — không có trong ONTHI_SUBJECTS. Thêm/bớt HS chỉ QUẢN TRỊ
 // làm; GV có nút "Báo HS đã nghỉ học" gắn cờ lên HS, quản trị thấy cờ
 // thì xoá khỏi danh sách.
-// Học sinh: { id, name, lop, subjects: [], flagQuit: null | { at } }
-// Buổi điểm danh (hash field = "<date>|<subject>|<buoi>"):
-// { date, subject, buoi, absent: [studentId], at }
-const ONTHI_SUBJECTS = ['Toán', 'Ngữ văn', 'Vật lí', 'Hóa học', 'Lịch sử', 'Địa lí', 'GDCD'];
+// Học sinh: { id, name, lop, subjects: [{ subject, group }], flagQuit }
+//   group = NHÓM ÔN (Toán 1/2/3, Văn 1/2/3, Lịch sử 1/2; môn 1 nhóm thì
+//   group = tên môn) — GV điểm danh đúng lớp ôn của mình theo thời khóa
+//   biểu (bạn chốt 10/12/2026). Danh sách gồm CẢ học sinh phân hiệu
+//   (154/189 HS; lớp ôn học tại phân hiệu) — bạn chốt nạp hết 10/12/2026;
+//   chỉ riêng trang tra cứu GVCN là không hiện lớp phân hiệu.
+// Buổi điểm danh (hash field = "<date>|<subject>|<group>|<buoi>"):
+// { date, subject, group, buoi, absent: [studentId], at }
+const ONTHI_SUBJECTS = ['Toán', 'Ngữ văn', 'Vật lí', 'Hóa học', 'Lịch sử', 'Địa lí', 'GD KTPL'];
 const ONTHI_BUOI = ['Sáng', 'Chiều'];
 const REDIS_ONTHI_STUDENTS_KEY = 'web-ne-nep:onthi-students';
 const REDIS_ONTHI_ATT_KEY = 'web-ne-nep:onthi-attendance';
@@ -317,14 +322,14 @@ async function loadOnthiAttendance() {
   if (USE_REDIS) {
     const out = {};
     for (const rec of await redisHGetAllJSON(REDIS_ONTHI_ATT_KEY)) {
-      if (rec && rec.date) out[`${rec.date}|${rec.subject}|${rec.buoi}`] = rec;
+      if (rec && rec.date) out[`${rec.date}|${rec.subject}|${rec.group || rec.subject}|${rec.buoi}`] = rec;
     }
     return out;
   }
   return readOnthiAttFile();
 }
 async function saveOnthiSession(rec) {
-  const key = `${rec.date}|${rec.subject}|${rec.buoi}`;
+  const key = `${rec.date}|${rec.subject}|${rec.group || rec.subject}|${rec.buoi}`;
   if (USE_REDIS) { await redisHSetJSON(REDIS_ONTHI_ATT_KEY, key, rec); return; }
   const map = readOnthiAttFile();
   map[key] = rec;
@@ -338,19 +343,30 @@ async function replaceOnthiAttendance(map) {
   }
   writeJSONFile(ONTHI_ATT_FILE, map || {});
 }
-// Chuẩn hoá 1 dòng HS nạp vào: tên/lớp bắt buộc, lớp phải có trong danh
-// sách lớp của web (tự loại phân hiệu), môn phải thuộc ONTHI_SUBJECTS.
+// Chuẩn hoá 1 dòng HS nạp vào: tên bắt buộc; lớp phải là lớp 12 (chỉ
+// lớp 12 mới ôn thi tốt nghiệp — bạn chốt 10/12/2026), gồm cả lớp phân
+// hiệu (12A15 trở đi); lớp ghi 12A2 được chuẩn thành 12A02 cho khớp web.
+// Môn phải thuộc ONTHI_SUBJECTS, kèm nhóm ôn (thiếu thì nhóm = tên môn).
 function sanitizeOnthiStudent(db, input) {
   const name = String((input && input.name) || '').trim().replace(/\s+/g, ' ').slice(0, 80);
-  const lop = String((input && input.lop) || '').trim();
-  const subjects = [...new Set((Array.isArray(input && input.subjects) ? input.subjects : [])
-    .map((s) => String(s).trim()).filter((s) => ONTHI_SUBJECTS.includes(s)))];
+  const lopRaw = String((input && input.lop) || '').trim().toUpperCase();
+  const m = lopRaw.match(/^12A(\d{1,2})$/);
+  const lop = m ? `12A${String(Number(m[1])).padStart(2, '0')}` : lopRaw;
+  const bySubject = new Map();
+  for (const s of Array.isArray(input && input.subjects) ? input.subjects : []) {
+    const subject = typeof s === 'string' ? s.trim() : String((s && s.subject) || '').trim();
+    if (!ONTHI_SUBJECTS.includes(subject) || bySubject.has(subject)) continue;
+    const group = (typeof s === 'object' && s && String(s.group || '').trim()) || subject;
+    bySubject.set(subject, { subject, group: group.slice(0, 40) });
+  }
+  const subjects = [...bySubject.values()];
   if (!name) return { error: 'Thiếu họ tên học sinh' };
-  if (!(db.classes || []).some((c) => c.lop === lop)) return { error: `Lớp ${lop || '(trống)'} không có trong danh sách lớp của web` };
-  // Chỉ lớp 12 mới ôn thi tốt nghiệp (bạn chốt 10/12/2026).
-  if (!lop.startsWith('12')) return { error: `Chỉ học sinh lớp 12 mới ôn thi tốt nghiệp (lớp ${lop} không thuộc diện ôn)` };
+  if (!m) return { error: `Chỉ học sinh lớp 12 mới ôn thi tốt nghiệp (lớp ${lopRaw || '(trống)'} không thuộc diện ôn)` };
   if (!subjects.length) return { error: 'Chưa chọn môn ôn nào (Sinh và Tiếng Anh không tổ chức ôn)' };
   return { name, lop, subjects };
+}
+function onthiHasSubject(s, subject, group) {
+  return (s.subjects || []).some((x) => x && x.subject === subject && (!group || x.group === group));
 }
 
 async function loadDB() {
@@ -1250,39 +1266,53 @@ const handler = async (req, res) => {
       // như trang tra cứu GVCN — bạn chốt 10/12/2026) -----
       if (p === '/api/public/onthi/subjects' && req.method === 'GET') {
         const students = await loadOnthiStudents();
-        const counts = {};
-        for (const s of students) for (const m of s.subjects || []) counts[m] = (counts[m] || 0) + 1;
-        return send(res, 200, { subjects: ONTHI_SUBJECTS.filter((m) => counts[m]).map((m) => ({ subject: m, count: counts[m] })) });
+        const bySubject = {};
+        for (const s of students) for (const x of s.subjects || []) {
+          if (!x || !x.subject) continue;
+          const e = bySubject[x.subject] || (bySubject[x.subject] = { count: 0, groups: {} });
+          e.count++;
+          e.groups[x.group || x.subject] = (e.groups[x.group || x.subject] || 0) + 1;
+        }
+        return send(res, 200, {
+          subjects: ONTHI_SUBJECTS.filter((m) => bySubject[m]).map((m) => ({
+            subject: m, count: bySubject[m].count,
+            groups: Object.entries(bySubject[m].groups).sort((a, b) => a[0].localeCompare(b[0], 'vi'))
+              .map(([group, count]) => ({ group, count })),
+          })),
+        });
       }
       if (p === '/api/public/onthi/roster' && req.method === 'GET') {
         const subject = String(url.searchParams.get('subject') || '');
+        const group = String(url.searchParams.get('group') || '');
         if (!ONTHI_SUBJECTS.includes(subject)) return send(res, 400, { error: 'Môn không hợp lệ' });
         const students = (await loadOnthiStudents())
-          .filter((s) => (s.subjects || []).includes(subject))
+          .filter((s) => onthiHasSubject(s, subject, group))
           .map((s) => ({ id: s.id, name: s.name, lop: s.lop, flagged: !!s.flagQuit }));
         return send(res, 200, { students });
       }
       if (p === '/api/public/onthi/attendance' && req.method === 'GET') {
         const date = String(url.searchParams.get('date') || '');
         const subject = String(url.searchParams.get('subject') || '');
+        const group = String(url.searchParams.get('group') || '') || subject;
         const buoi = String(url.searchParams.get('buoi') || '');
         const att = await loadOnthiAttendance();
-        const rec = att[`${date}|${subject}|${buoi}`];
+        const rec = att[`${date}|${subject}|${group}|${buoi}`];
         return send(res, 200, { absent: rec ? rec.absent || [] : [], savedAt: rec ? rec.at : null });
       }
       if (p === '/api/public/onthi/attendance' && req.method === 'POST') {
         const body = await readBody(req, 1024 * 1024);
         const date = String(body.date || '');
         const subject = String(body.subject || '');
+        const group = String(body.group || '').trim() || subject;
         const buoi = String(body.buoi || '');
         if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return send(res, 400, { error: 'Ngày chưa đúng' });
         if (!ONTHI_SUBJECTS.includes(subject)) return send(res, 400, { error: 'Môn không hợp lệ' });
         if (!ONTHI_BUOI.includes(buoi)) return send(res, 400, { error: 'Buổi chưa đúng (Sáng hoặc Chiều)' });
         const rosterIds = new Set((await loadOnthiStudents())
-          .filter((s) => (s.subjects || []).includes(subject)).map((s) => s.id));
+          .filter((s) => onthiHasSubject(s, subject, group)).map((s) => s.id));
         const absent = [...new Set((Array.isArray(body.absentIds) ? body.absentIds : []).map(String))]
           .filter((id) => rosterIds.has(id));
-        await saveOnthiSession({ date, subject, buoi, absent, at: new Date().toISOString() });
+        await saveOnthiSession({ date, subject, group, buoi, absent, at: new Date().toISOString() });
         return send(res, 200, { ok: true, count: absent.length });
       }
       if (p === '/api/public/onthi/flag-quit' && req.method === 'POST') {
@@ -1310,7 +1340,7 @@ const handler = async (req, res) => {
         for (const rec of Object.values(att)) {
           if (!rec || rec.date < cutoff) continue;
           const names = (rec.absent || []).map((id) => byId.get(id)).filter((s) => s && s.lop === lop).map((s) => s.name);
-          if (names.length) out.push({ date: rec.date, buoi: rec.buoi, subject: rec.subject, names });
+          if (names.length) out.push({ date: rec.date, buoi: rec.buoi, subject: rec.subject, group: rec.group || rec.subject, names });
         }
         out.sort((a, b) => b.date.localeCompare(a.date) || String(a.buoi).localeCompare(String(b.buoi)));
         return send(res, 200, { absences: out });
@@ -1946,7 +1976,7 @@ const handler = async (req, res) => {
           const sessions = Object.values(att).filter((r) => r && r.date === date)
             .sort((a, b) => String(a.subject).localeCompare(String(b.subject)) || String(a.buoi).localeCompare(String(b.buoi)))
             .map((r) => ({
-              subject: r.subject, buoi: r.buoi, at: r.at,
+              subject: r.subject, group: r.group || r.subject, buoi: r.buoi, at: r.at,
               absent: (r.absent || []).map((id) => byId.get(id)).filter(Boolean)
                 .map((s) => ({ name: s.name, lop: s.lop })),
             }));
