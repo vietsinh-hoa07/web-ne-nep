@@ -49,13 +49,16 @@ async function boot() {
   $('loginView').hidden = true;
   $('appView').hidden = false;
   $('meName').textContent = state.me.displayName || state.me.username;
-  $('meRole').textContent = { admin: 'Quản trị', tnxk: 'TNXK' }[state.me.role] || state.me.role;
+  $('meRole').textContent = { admin: 'Quản trị', tnxk: 'TNXK', onthi: 'Quản lý Ôn thi TN' }[state.me.role] || state.me.role;
   $('meLop').textContent = state.me.role === 'tnxk' ? `· phụ trách khối: ${(state.me.khoi || []).join(', ') || 'chưa được gán'}` : '';
   $('weekInput').value = state.week;
-  buildTabs(); buildClassGrid(); buildViolations(); buildDetailClassSelect();
+  buildTabs();
+  if (state.me.role !== 'onthi') {
+    buildClassGrid(); buildViolations(); buildDetailClassSelect();
+    loadMyEntries(); updateAttPreview(); loadDrafts(); refreshReviewOverlay();
+  }
   if (state.me.role === 'admin') { buildUsersTab(); buildClassesTab(); buildViolationsTab(); }
-  loadMyEntries(); updateAttPreview(); loadDrafts(); refreshReviewOverlay();
-  showTab(state.me.role === 'admin' ? 'summary' : 'entry');
+  showTab(state.me.role === 'admin' ? 'summary' : state.me.role === 'onthi' ? 'onthi' : 'entry');
   if (state.me.role === 'admin') loadSummary();
 }
 // Icon nhiều màu cho 6 tab chính (bạn chốt 04/12/2026 — ô icon, icon ở
@@ -73,6 +76,7 @@ const TAB_ICONS = {
 function buildTabs() {
   const tabs = [];
   if (['tnxk', 'admin'].includes(state.me.role)) tabs.push(['entry', 'Nhập lỗi']);
+  if (state.me.role === 'onthi') tabs.push(['onthi', 'Ôn thi TN']);
   if (state.me.role === 'admin') {
     tabs.push(['summary', 'Tổng hợp tuần'], ['cumulative', 'Tổng điểm<small class="tabsub">HSTXVP</small>'], ['users', 'Tài khoản'], ['classes', 'Danh sách lớp'], ['violations', 'Bảng điểm trừ'], ['reports', 'Phản ánh HS'], ['onthi', 'Ôn thi TN']);
   }
@@ -237,7 +241,7 @@ function setupOnthiSections() {
   });
 }
 async function loadOnthiAdmin() {
-  if (!state.me || state.me.role !== 'admin') return;
+  if (!state.me || (state.me.role !== 'admin' && state.me.role !== 'onthi')) return;
   setupOnthiSections();
   if (!state.onthiBound) {
     state.onthiBound = true;
@@ -1119,7 +1123,7 @@ function buildUsersTab() { loadUsers(); }
 async function loadUsers() {
   const data = await api('/api/admin/users');
   $('userList').innerHTML = data.users.length ? data.users.map((u) => `
-    <div class="entry-row"><strong>${esc(u.displayName)}</strong> · ${esc(u.username)} · TNXK · khối: <strong>${(u.khoi || []).join(', ') || 'chưa gán'}</strong> · nguồn: <strong>${(u.nguon && u.nguon.length ? u.nguon : ['TNXK', 'SDB']).join(', ')}</strong> ${u.active ? '' : '· <span class="err">ĐÃ KHÓA</span>'}
+    <div class="entry-row"><strong>${esc(u.displayName)}</strong> · ${esc(u.username)} · ${u.role === 'onthi' ? '<strong>Chỉ quản lý Ôn thi TN</strong>' : `TNXK · khối: <strong>${(u.khoi || []).join(', ') || 'chưa gán'}</strong> · nguồn: <strong>${(u.nguon && u.nguon.length ? u.nguon : ['TNXK', 'SDB']).join(', ')}</strong>`} ${u.active ? '' : '· <span class="err">ĐÃ KHÓA</span>'}
       <div class="flex">
         <button class="btn small" data-toggle="${u.id}">${u.active ? 'Khóa' : 'Mở khóa'}</button>
         <button class="btn small" data-khoi="${u.id}">Sửa khối</button>
@@ -1166,9 +1170,10 @@ async function createUser() {
   try {
     const khoi = [...document.querySelectorAll('.uKhoi:checked')].map((i) => i.value);
     const nguon = [...document.querySelectorAll('.uNguon:checked')].map((i) => i.value);
+    const role = $('uOnthiOnly').checked ? 'onthi' : 'tnxk';
     const data = await api('/api/admin/users', {
       method: 'POST',
-      body: { displayName: $('uName').value, password: $('uPass').value, username: $('uUser').value, khoi, nguon },
+      body: { displayName: $('uName').value, password: $('uPass').value, username: $('uUser').value, khoi, nguon, role },
     });
     $('uName').value = '';
     $('uPass').value = '';
