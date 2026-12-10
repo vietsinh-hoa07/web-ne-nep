@@ -211,8 +211,34 @@ async function deleteReport(id) {
 
 // ---------- Tab Ôn thi TN (chỉ quản trị: thêm/bớt HS, xử lý báo nghỉ
 // học, tổng hợp vắng theo ngày; GV điểm danh ở trang công khai /on-thi) --
+// Các mục trong tab Ôn thi TN đánh số và ẩn/hiện khi cần, ấn vào tiêu đề
+// để mở/thu như web thi thử (bạn yêu cầu 10/12/2026). Mặc định thu gọn.
+function setupOnthiSections() {
+  document.querySelectorAll('#tab-onthi > .card').forEach((card, i) => {
+    const h = card.querySelector('h3');
+    if (!h || h.dataset.otsec) return;
+    h.dataset.otsec = String(i + 1);
+    h.dataset.baseTitle = `${i + 1}. ${h.textContent}`;
+    h.textContent = h.dataset.baseTitle;
+    const body = document.createElement('div');
+    body.hidden = true;
+    while (h.nextSibling) body.appendChild(h.nextSibling);
+    card.appendChild(body);
+    const arrow = document.createElement('span');
+    arrow.textContent = ' ▸';
+    arrow.style.color = '#0369a1';
+    h.appendChild(arrow);
+    h.style.cursor = 'pointer';
+    h.style.margin = '0';
+    h.addEventListener('click', () => {
+      body.hidden = !body.hidden;
+      arrow.textContent = body.hidden ? ' ▸' : ' ▾';
+    });
+  });
+}
 async function loadOnthiAdmin() {
   if (!state.me || state.me.role !== 'admin') return;
+  setupOnthiSections();
   if (!state.onthiBound) {
     state.onthiBound = true;
     $('btnOtAdd').addEventListener('click', addOnthiStudent);
@@ -260,6 +286,8 @@ function otSubjectsText(s) {
 }
 function renderOnthiFlags() {
   const flagged = state.onthiStudents.filter((s) => s.flagQuit);
+  const h = document.querySelector('#tab-onthi h3[data-otsec="2"]');
+  if (h) h.firstChild.textContent = h.dataset.baseTitle + (flagged.length ? ` (${flagged.length})` : '');
   $('onthiFlagList').innerHTML = flagged.length
     ? flagged.map((s) => `<div class="entry-row" style="display:flex;align-items:center;gap:8px">
         <div style="flex:1"><strong>${esc(s.name)}</strong> — ${esc(s.lop)} · Ôn: ${esc(otSubjectsText(s))}</div>
