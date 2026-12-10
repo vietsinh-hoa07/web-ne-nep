@@ -273,6 +273,11 @@ function renderOnthiRoster() {
   const f = $('otFilterSubject').value;
   const list = state.onthiStudents.filter((s) => !f || (s.subjects || []).some((x) => x.subject === f));
   $('otCount').textContent = `${list.length} học sinh`;
+  // Bạn chốt 10/12/2026: chưa chọn môn thì ẨN danh sách; chọn môn mới hiện để xoá.
+  if (!f) {
+    $('otList').innerHTML = '<p class="muted">Chọn một môn ở ô trên để xem danh sách học sinh của môn đó (khi cần xoá).</p>';
+    return;
+  }
   $('otList').innerHTML = list.length
     ? list.map((s) => `<div class="entry-row" style="display:flex;align-items:center;gap:8px">
         <div style="flex:1"><strong>${esc(s.name)}</strong> — ${esc(s.lop)} · Ôn: ${esc(otSubjectsText(s))}${s.flagQuit ? ' · <span style="color:#b45309;font-weight:700">đã báo nghỉ học</span>' : ''}</div>
