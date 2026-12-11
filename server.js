@@ -663,11 +663,23 @@ function sessionUser(req) {
   } catch { return null; }
 }
 const SUPER_ADMIN = { id: 'admin', username: 'admin', displayName: 'Nguyễn Viết Sinh', role: 'admin', lop: null, active: true };
+// Quyền quản lý riêng từng tab: 'onthi' = tab Ôn thi TN, 'reports' = tab
+// Phản ánh HS. Tài khoản hiệu phó tạo 10/12/2026 (role 'onthi', chưa lưu
+// perms) được bạn cấp thêm quyền Phản ánh HS cùng ngày nên mặc định cả hai.
+function normalizePerms(v) {
+  return [...new Set((Array.isArray(v) ? v : []).map(String))].filter((x) => x === 'onthi' || x === 'reports');
+}
+function userPerms(u) {
+  const p = normalizePerms(u.perms);
+  if (p.length) return p;
+  return u.role === 'onthi' || u.role === 'manager' ? ['onthi', 'reports'] : [];
+}
 function publicUser(u) {
   return {
     id: u.id, username: u.username, displayName: u.displayName, role: u.role, lop: u.lop || null,
     khoi: Array.isArray(u.khoi) ? u.khoi : [],
     nguon: Array.isArray(u.nguon) && u.nguon.length ? u.nguon : ['TNXK', 'SDB'],
+    perms: userPerms(u),
     active: u.active !== false, createdAt: u.createdAt || null,
   };
 }
@@ -1443,23 +1455,28 @@ const handler = async (req, res) => {
       const me = await currentUser(req, db);
       if (!me) return send(res, 401, { error: 'Chưa đăng nhập' });
       const isAdmin = me.role === 'admin';
-      // Tài khoản "chỉ quản lý Ôn thi TN" (cấp cho hiệu phó, bạn chốt
-      // 10/12/2026): đủ quyền như quản trị NHƯNG chỉ trong tab Ôn thi TN —
-      // mọi endpoint khác đều chặn ở máy chủ.
-      if (me.role === 'onthi'
+      // Tài khoản quản lý riêng từng tab (hiệu phó: Ôn thi TN + Phản ánh HS;
+      // bí thư: Phản ánh HS — bạn chốt 10–11/12/2026): đủ quyền như quản trị
+      // NHƯNG chỉ trong tab được cấp — mọi endpoint khác chặn ở máy chủ.
+      const myPerms = me.perms || [];
+      const isManager = me.role === 'onthi' || me.role === 'manager';
+      if (isManager
         && p !== '/api/me' && p !== '/api/bootstrap' && p !== '/api/logout'
-        && !p.startsWith('/api/admin/onthi/')) {
-        return send(res, 403, { error: 'Tài khoản này chỉ quản lý Ôn thi TN' });
+        && !(myPerms.includes('onthi') && p.startsWith('/api/admin/onthi/'))
+        && !(myPerms.includes('reports') && (p === '/api/admin/reports' || p.startsWith('/api/admin/reports/')))) {
+        return send(res, 403, { error: 'Tài khoản này chỉ quản lý tab được cấp quyền' });
       }
 
       if (p === '/api/me' && req.method === 'GET') return send(res, 200, { user: me });
       if (p === '/api/bootstrap' && req.method === 'GET') {
-        if (me.role === 'onthi') {
+        if (isManager) {
           return send(res, 200, {
             user: me,
-            classes: (db.classes || []).filter((c) => String(c.lop).startsWith('12')).map((c) => ({ lop: c.lop })),
+            classes: myPerms.includes('onthi')
+              ? (db.classes || []).filter((c) => String(c.lop).startsWith('12')).map((c) => ({ lop: c.lop })) : [],
             violations: [], weeks: {}, currentNamHoc: db.currentNamHoc || DEFAULT_NAM_HOC,
-            onthiFlags: (await loadOnthiStudents()).filter((s) => s.flagQuit).length,
+            onthiFlags: myPerms.includes('onthi') ? (await loadOnthiStudents()).filter((s) => s.flagQuit).length : undefined,
+            reportNew: myPerms.includes('reports') ? (await loadReports()).filter((r) => r.status === 'new').length : undefined,
           });
         }
         // Người dùng thường chỉ nhận lớp đang dùng của năm học hiện tại (để
@@ -1853,7 +1870,7 @@ const handler = async (req, res) => {
 
       // ----- Quản trị -----
       if (p.startsWith('/api/admin/')) {
-        if (!isAdmin && !(me.role === 'onthi' && p.startsWith('/api/admin/onthi/'))) {
+        if (!isAdmin && !isManager) {
           return send(res, 403, { error: 'Chỉ quản trị' });
         }
 
@@ -1865,10 +1882,12 @@ const handler = async (req, res) => {
           const displayName = String(body.displayName || '').trim();
           const role = String(body.role || 'tnxk');
           if (!displayName) return send(res, 400, { error: 'Thiếu họ tên' });
-          if (role !== 'tnxk' && role !== 'onthi') return send(res, 400, { error: 'Vai trò không hợp lệ' });
-          const khoi = role === 'onthi' ? [] : normalizeKhoi(body.khoi);
-          const nguon = role === 'onthi' ? [] : (body.nguon === undefined ? ['TNXK', 'SDB'] : normalizeNguon(body.nguon));
-          if (role === 'tnxk' && !nguon.length) return send(res, 400, { error: 'Phải chọn ít nhất một nguồn được nhập (TNXK hoặc SĐB)' });
+          const perms = normalizePerms(body.perms !== undefined ? body.perms : (role === 'onthi' ? ['onthi'] : []));
+          const finalRole = perms.length ? 'manager' : 'tnxk';
+          if (role !== 'tnxk' && role !== 'onthi' && role !== 'manager') return send(res, 400, { error: 'Vai trò không hợp lệ' });
+          const khoi = finalRole === 'manager' ? [] : normalizeKhoi(body.khoi);
+          const nguon = finalRole === 'manager' ? [] : (body.nguon === undefined ? ['TNXK', 'SDB'] : normalizeNguon(body.nguon));
+          if (finalRole === 'tnxk' && !nguon.length) return send(res, 400, { error: 'Phải chọn ít nhất một nguồn được nhập (TNXK hoặc SĐB)' });
           const password = String(body.password || '');
           if (password.length < 6) return send(res, 400, { error: 'Mật khẩu phải có ít nhất 6 ký tự' });
           let username = String(body.username || '').trim().toLowerCase() || core.slugifyName(displayName);
@@ -1876,7 +1895,7 @@ const handler = async (req, res) => {
           let n = 2;
           while (db.users.some((u) => u.username.toLowerCase() === username)) username = `${base}${n++}`;
           const user = {
-            id: newId(), username, displayName, role, lop: null, khoi, nguon,
+            id: newId(), username, displayName, role: finalRole, perms, lop: null, khoi, nguon,
             passwordHash: hashPassword(password), active: true, createdAt: new Date().toISOString(),
           };
           db.users.push(user);
@@ -1920,6 +1939,10 @@ const handler = async (req, res) => {
           const user = db.users.find((u) => u.id === userMatch[1]);
           if (!user) return send(res, 404, { error: 'Không tìm thấy tài khoản' });
           if (typeof body.active === 'boolean') user.active = body.active;
+          if (body.perms !== undefined) {
+            user.perms = normalizePerms(body.perms);
+            if (user.perms.length) user.role = 'manager';
+          }
           if (body.displayName) user.displayName = String(body.displayName).trim();
           if (body.lop !== undefined) user.lop = body.lop ? String(body.lop) : null;
           if (body.khoi !== undefined) user.khoi = normalizeKhoi(body.khoi);
