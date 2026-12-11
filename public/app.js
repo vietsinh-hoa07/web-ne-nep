@@ -39,6 +39,16 @@ async function doLogin() {
     await boot();
   } catch (e) { $('loginErr').textContent = e.message; }
 }
+// Tài khoản quản lý riêng từng tab (hiệu phó/bí thư): perms gồm 'onthi'
+// (tab Ôn thi TN) và/hoặc 'reports' (tab Phản ánh HS).
+function myPerms() { return (state.me && state.me.perms) || []; }
+function isManager() { return state.me && (state.me.role === 'manager' || state.me.role === 'onthi'); }
+function permLabel(perms) {
+  const parts = [];
+  if ((perms || []).includes('onthi')) parts.push('Ôn thi TN');
+  if ((perms || []).includes('reports')) parts.push('Phản ánh HS');
+  return parts.length ? `Chỉ quản lý ${parts.join(' + ')}` : '';
+}
 async function boot() {
   const b = await api('/api/bootstrap');
   state.me = b.user; state.classes = b.classes; state.allClasses = b.allClasses || [];
@@ -49,16 +59,17 @@ async function boot() {
   $('loginView').hidden = true;
   $('appView').hidden = false;
   $('meName').textContent = state.me.displayName || state.me.username;
-  $('meRole').textContent = { admin: 'Quản trị', tnxk: 'TNXK', onthi: 'Quản lý Ôn thi TN' }[state.me.role] || state.me.role;
+  $('meRole').textContent = isManager() ? permLabel(myPerms()) : ({ admin: 'Quản trị', tnxk: 'TNXK' }[state.me.role] || state.me.role);
   $('meLop').textContent = state.me.role === 'tnxk' ? `· phụ trách khối: ${(state.me.khoi || []).join(', ') || 'chưa được gán'}` : '';
   $('weekInput').value = state.week;
   buildTabs();
-  if (state.me.role !== 'onthi') {
+  if (!isManager()) {
     buildClassGrid(); buildViolations(); buildDetailClassSelect();
     loadMyEntries(); updateAttPreview(); loadDrafts(); refreshReviewOverlay();
   }
   if (state.me.role === 'admin') { buildUsersTab(); buildClassesTab(); buildViolationsTab(); }
-  showTab(state.me.role === 'admin' ? 'summary' : state.me.role === 'onthi' ? 'onthi' : 'entry');
+  showTab(state.me.role === 'admin' ? 'summary'
+    : isManager() ? (myPerms().includes('onthi') ? 'onthi' : 'reports') : 'entry');
   if (state.me.role === 'admin') loadSummary();
 }
 // Icon nhiều màu cho 6 tab chính (bạn chốt 04/12/2026 — ô icon, icon ở
@@ -76,7 +87,10 @@ const TAB_ICONS = {
 function buildTabs() {
   const tabs = [];
   if (['tnxk', 'admin'].includes(state.me.role)) tabs.push(['entry', 'Nhập lỗi']);
-  if (state.me.role === 'onthi') tabs.push(['onthi', 'Ôn thi TN']);
+  if (isManager()) {
+    if (myPerms().includes('reports')) tabs.push(['reports', 'Phản ánh HS']);
+    if (myPerms().includes('onthi')) tabs.push(['onthi', 'Ôn thi TN']);
+  }
   if (state.me.role === 'admin') {
     tabs.push(['summary', 'Tổng hợp tuần'], ['cumulative', 'Tổng điểm<small class="tabsub">HSTXVP</small>'], ['users', 'Tài khoản'], ['classes', 'Danh sách lớp'], ['violations', 'Bảng điểm trừ'], ['reports', 'Phản ánh HS'], ['onthi', 'Ôn thi TN']);
   }
@@ -115,7 +129,7 @@ function showTab(id) {
 const REP_STATUS = { new: ['Chưa xử lý', '#EF4444'], processing: ['Đang xử lý', '#F59E0B'], done: ['Đã xử lý', '#22C55E'] };
 const REP_TRUONG = { chinh: 'Trường chính', 'phan-hieu': 'Phân hiệu', '': 'Không ghi trường' };
 async function loadReports() {
-  if (!state.me || state.me.role !== 'admin') return;
+  if (!state.me || (state.me.role !== 'admin' && !myPerms().includes('reports'))) return;
   if (!state.repBound) {
     state.repBound = true;
     $('repFilterStatus').addEventListener('change', renderReports);
@@ -241,7 +255,7 @@ function setupOnthiSections() {
   });
 }
 async function loadOnthiAdmin() {
-  if (!state.me || (state.me.role !== 'admin' && state.me.role !== 'onthi')) return;
+  if (!state.me || (state.me.role !== 'admin' && !myPerms().includes('onthi'))) return;
   setupOnthiSections();
   if (!state.onthiBound) {
     state.onthiBound = true;
@@ -1123,14 +1137,24 @@ function buildUsersTab() { loadUsers(); }
 async function loadUsers() {
   const data = await api('/api/admin/users');
   $('userList').innerHTML = data.users.length ? data.users.map((u) => `
-    <div class="entry-row"><strong>${esc(u.displayName)}</strong> · ${esc(u.username)} · ${u.role === 'onthi' ? '<strong>Chỉ quản lý Ôn thi TN</strong>' : `TNXK · khối: <strong>${(u.khoi || []).join(', ') || 'chưa gán'}</strong> · nguồn: <strong>${(u.nguon && u.nguon.length ? u.nguon : ['TNXK', 'SDB']).join(', ')}</strong>`} ${u.active ? '' : '· <span class="err">ĐÃ KHÓA</span>'}
+    <div class="entry-row"><strong>${esc(u.displayName)}</strong> · ${esc(u.username)} · ${(u.perms && u.perms.length) ? `<strong>${esc(permLabel(u.perms))}</strong>` : `TNXK · khối: <strong>${(u.khoi || []).join(', ') || 'chưa gán'}</strong> · nguồn: <strong>${(u.nguon && u.nguon.length ? u.nguon : ['TNXK', 'SDB']).join(', ')}</strong>`} ${u.active ? '' : '· <span class="err">ĐÃ KHÓA</span>'}
       <div class="flex">
         <button class="btn small" data-toggle="${u.id}">${u.active ? 'Khóa' : 'Mở khóa'}</button>
+        ${(u.perms && u.perms.length) ? `<button class="btn small" data-perms="${u.id}">Sửa quyền tab</button>` : ''}
         <button class="btn small" data-khoi="${u.id}">Sửa khối</button>
         <button class="btn small" data-nguon="${u.id}">Sửa nguồn</button>
         <button class="btn small" data-reset="${u.id}">Đặt lại mật khẩu</button>
         <button class="btn small danger" data-deluser="${u.id}">Xóa</button>
       </div></div>`).join('') : '<p class="muted">Chưa có tài khoản nào.</p>';
+  document.querySelectorAll('[data-perms]').forEach((b) => b.addEventListener('click', async () => {
+    const u = data.users.find((x) => x.id === b.dataset.perms);
+    const val = prompt(`Quyền quản lý tab của ${u.displayName}: ghi "onthi" (Ôn thi TN), "reports" (Phản ánh HS) hoặc cả hai cách nhau dấu phẩy:`, (u.perms || []).join(', '));
+    if (val === null) return;
+    try {
+      await api(`/api/admin/users/${u.id}`, { method: 'PATCH', body: { perms: val.split(',').map((s) => s.trim()).filter(Boolean) } });
+    } catch (e) { alert(e.message); }
+    loadUsers();
+  }));
   document.querySelectorAll('[data-khoi]').forEach((b) => b.addEventListener('click', async () => {
     const val = prompt('Khối phụ trách, cách nhau bằng dấu phẩy (vd: 10,11). Để trống = chưa gán khối nào:');
     if (val === null) return;
@@ -1170,10 +1194,12 @@ async function createUser() {
   try {
     const khoi = [...document.querySelectorAll('.uKhoi:checked')].map((i) => i.value);
     const nguon = [...document.querySelectorAll('.uNguon:checked')].map((i) => i.value);
-    const role = $('uOnthiOnly').checked ? 'onthi' : 'tnxk';
+    const perms = [];
+    if ($('uOnthiOnly').checked) perms.push('onthi');
+    if ($('uReportsOnly').checked) perms.push('reports');
     const data = await api('/api/admin/users', {
       method: 'POST',
-      body: { displayName: $('uName').value, password: $('uPass').value, username: $('uUser').value, khoi, nguon, role },
+      body: { displayName: $('uName').value, password: $('uPass').value, username: $('uUser').value, khoi, nguon, perms },
     });
     $('uName').value = '';
     $('uPass').value = '';
