@@ -72,6 +72,8 @@ async function lookup() {
 // không phải 30 ngày). GV dạy điểm danh ở /on-thi, hiện về đây cho GVCN.
 async function loadOnthi(lop, week) {
   const card = $('onthiCard');
+  // Chỉ lớp 12 ôn thi TN — khối 10/11 không hiện thẻ này (bạn chốt 11/12/2026).
+  if (!String(lop).startsWith('12')) { card.hidden = true; return; }
   try {
     const res = await fetch(`/api/public/onthi/class-absences?lop=${encodeURIComponent(lop)}&week=${encodeURIComponent(week)}`);
     const data = await res.json();
