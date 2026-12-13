@@ -57,6 +57,7 @@ async function boot() {
   state.reportNew = b.reportNew || 0;
   state.onthiFlags = b.onthiFlags || 0;
   state.gvcnPending = b.gvcnPending || 0;
+  state.students = b.students || [];
   if (state.me.role === 'gvcn') { location.href = '/tra-cuu'; return; }
   $('loginView').hidden = true;
   $('appView').hidden = false;
@@ -541,9 +542,12 @@ function syncQtyFromNames() {
   if (!v || v.per !== 'student' || v.noName) return;
   const n = currentStudents().length;
   $('qtyInput').value = n;
-  $('studentCountHint').textContent = n
-    ? `Đã đếm: ${n} học sinh`
-    : 'Chưa đếm được tên nào — nhớ cách nhau bằng dấu phẩy, chấm phẩy hoặc dấu chấm';
+  const amb = state.lop ? ambiguousNames(state.lop, currentStudents()) : [];
+  $('studentCountHint').textContent = amb.length
+    ? `⚠ Lớp ${state.lop} có ${amb[0].hits.length} học sinh tên ${amb[0].name} (${amb[0].hits.join(', ')}) — nhập đúng tên đầy đủ mới nhận`
+    : n
+      ? `Đã đếm: ${n} học sinh`
+      : 'Chưa đếm được tên nào — nhớ cách nhau bằng dấu phẩy, chấm phẩy hoặc dấu chấm';
   updatePointsPreview();
 }
 // Dòng "Đang chọn" ở đầu mục 3: hiện to rõ lỗi đang chọn + điểm để
@@ -588,6 +592,23 @@ function refreshDetailForm() {
 }
 function currentStudents() {
   return parseStudentNames($('studentNamesText').value);
+}
+// Kiểm tra trùng tên trong lớp theo danh sách học sinh (bạn chốt
+// 13/12/2026): lớp có Văn Long và Phi Long mà nhập "Long" thì báo nhập
+// đúng tên đầy đủ mới nhận; tên khớp duy nhất hoặc chưa có trong danh
+// sách thì nhập bình thường.
+function ambiguousNames(lop, names) {
+  const roster = (state.students || []).filter((s) => s.lop === lop);
+  if (!roster.length) return [];
+  const norm = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const out = [];
+  for (const n of names) {
+    const nn = norm(n);
+    if (roster.some((s) => norm(s.name) === nn)) continue;
+    const hits = roster.filter((s) => norm(s.name).endsWith(' ' + nn));
+    if (hits.length >= 2) out.push({ name: n, hits: hits.map((s) => s.name) });
+  }
+  return out;
 }
 function updatePointsPreview() {
   const v = viol();
@@ -645,6 +666,11 @@ async function saveEntry() {
   // Số lượng tự đếm theo tên trong ô gộp; chưa có tên nào thì không cho lưu
   if (v.per === 'student' && !v.noName && !students.length) {
     $('entryErr').textContent = 'Chưa nhập tên học sinh — gõ tên vào ô Tên học sinh, cách nhau bằng dấu phẩy';
+    return;
+  }
+  const amb = ambiguousNames(state.lop, students);
+  if (amb.length) {
+    $('entryErr').textContent = amb.map((a) => `Lớp ${state.lop} có ${a.hits.length} học sinh tên ${a.name} (${a.hits.join(', ')}) — nhập đúng tên đầy đủ mới nhận`).join('. ');
     return;
   }
   const qty = v.per === 'student' && !v.noName ? students.length : Number($('qtyInput').value);
