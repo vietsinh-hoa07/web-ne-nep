@@ -203,6 +203,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     inp.type = inp.type === 'password' ? 'text' : 'password';
     b.textContent = inp.type === 'password' ? '👁' : '🙈';
   }));
+  $('btnSkipChange').addEventListener('click', () => { $('gvcnOverlay').style.display = 'none'; showTcTab('lookup'); lookup(); });
   $('btnChangePass').addEventListener('click', async () => {
     $('changePassErr').textContent = ''; $('changePassOk').textContent = '';
     const res = await fetch('/api/change-password', {
