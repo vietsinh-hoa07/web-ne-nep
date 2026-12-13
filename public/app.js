@@ -1229,7 +1229,37 @@ async function loadStudentsCount() {
     $('studentsCount').textContent = `Đang có ${data.total} học sinh trong danh sách.`;
   } catch { /* bỏ qua */ }
 }
+// Các mục đánh số trong tab Tài khoản GVCN (1-5) và Tài khoản TNXK (1-3)
+// mặc định thu gọn, chỉ hiện tiêu đề, ấn vào mới mở (bạn yêu cầu
+// 13/12/2026) — cùng kiểu mục thu gọn của tab Ôn thi TN. Mục 2-4 của
+// GVCN là h4 nằm chung thẻ với mục 1 nên gom nội dung tới tiêu đề đánh
+// số kế tiếp; phần "Cấp hàng loạt" không đánh số thuộc về mục 1.
+function setupAccountSections() {
+  const isNumbered = (el) => el && (el.tagName === 'H3' || el.tagName === 'H4')
+    && /^\s*\d+\.\s/.test(el.textContent);
+  document.querySelectorAll('#accTnxk h3, #accGvcn h3, #accGvcn h4').forEach((h) => {
+    if (!isNumbered(h) || h.dataset.accsec) return;
+    h.dataset.accsec = '1';
+    const body = document.createElement('div');
+    body.hidden = true;
+    h.after(body);
+    while (body.nextSibling && !isNumbered(body.nextSibling)) {
+      body.appendChild(body.nextSibling);
+    }
+    const arrow = document.createElement('span');
+    arrow.textContent = ' ▸';
+    arrow.style.color = '#0369a1';
+    h.appendChild(arrow);
+    h.style.cursor = 'pointer';
+    h.style.margin = '10px 0 0';
+    h.addEventListener('click', () => {
+      body.hidden = !body.hidden;
+      arrow.textContent = body.hidden ? ' ▸' : ' ▾';
+    });
+  });
+}
 function buildUsersTab() {
+  setupAccountSections();
   loadUsers();
   if (!state.studentsBound) {
     state.studentsBound = true;
