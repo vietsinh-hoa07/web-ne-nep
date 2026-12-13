@@ -15,7 +15,6 @@ async function checkMe() {
     if (data.user.role !== 'gvcn' && data.user.role !== 'admin') return setLoggedOut();
     me = data.user;
     $('loginForm').hidden = true;
-    $('registerForm').hidden = true;
     $('loggedInfo').hidden = false;
     $('lookupCard').hidden = false;
     $('lookupHint').hidden = true;
@@ -58,20 +57,6 @@ async function doLogin() {
   await loadWeeks().catch(() => {});
   await checkMe();
   if (me) { $('gvcnOverlay').style.display = 'none'; showTcTab('lookup'); }
-}
-async function doRegister() {
-  $('regErr').textContent = ''; $('regOk').textContent = '';
-  const res = await fetch('/api/public/gvcn-register', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      displayName: $('regName').value.trim(), lop: $('regClass').value,
-      username: $('regUser').value.trim().toLowerCase(), password: $('regPass').value,
-    }),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) { $('regErr').textContent = data.error || 'Đăng kí không được'; return; }
-  $('regOk').textContent = 'Đăng kí thành công. Tài khoản đang chờ Ban nề nếp duyệt — thầy/cô chờ xác nhận rồi đăng nhập bằng tên và mật khẩu vừa đặt.';
-  $('regPass').value = '';
 }
 
 async function loadWeeks() {
@@ -192,24 +177,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('weekSelect').addEventListener('change', () => { if (!me || me.role === 'admin') fillClasses(); });
   $('btnLookup').addEventListener('click', lookup);
   $('btnLogin').addEventListener('click', doLogin);
-  $('btnRegister').addEventListener('click', doRegister);
   $('btnLogout').addEventListener('click', async () => {
     await fetch('/api/logout', { method: 'POST' }).catch(() => {});
     setLoggedOut();
-  });
-  $('showRegister').addEventListener('click', async (e) => {
-    e.preventDefault();
-    $('loginForm').hidden = true;
-    $('registerForm').hidden = false;
-    try {
-      const data = await (await fetch('/api/public/classes')).json();
-      $('regClass').innerHTML = (data.classes || []).map((lop) => `<option value="${esc(lop)}">${esc(lop)}</option>`).join('');
-    } catch { /* giữ trống */ }
-  });
-  $('showLogin').addEventListener('click', (e) => {
-    e.preventDefault();
-    $('registerForm').hidden = true;
-    $('loginForm').hidden = false;
   });
   document.querySelectorAll('[data-tctab]').forEach((b) => b.addEventListener('click', () => showTcTab(b.dataset.tctab)));
   $('btnCloseGvcn').addEventListener('click', () => { $('gvcnOverlay').style.display = 'none'; });

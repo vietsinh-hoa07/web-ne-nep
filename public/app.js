@@ -1199,6 +1199,18 @@ function buildUsersTab() {
       } catch (e) { $('studentsErr').textContent = e.message; }
       btn.disabled = false; btn.textContent = '⬇ Nạp danh sách học sinh';
     });
+    $('btnGvcnCreate').addEventListener('click', async () => {
+      $('gvcnErr').textContent = ''; $('gvcnOk').textContent = '';
+      try {
+        const d = await api('/api/admin/users', { method: 'POST', body: {
+          role: 'gvcn', displayName: $('gvcnName').value.trim(), lop: $('gvcnLop').value,
+          username: $('gvcnUser').value.trim().toLowerCase(), password: $('gvcnPass').value,
+        } });
+        $('gvcnOk').textContent = `Đã cấp: ${d.user.displayName} · lớp ${d.user.lop} · tên đăng nhập ${d.user.username} · mật khẩu ${$('gvcnPass').value}`;
+        $('gvcnName').value = ''; $('gvcnUser').value = '';
+        loadUsers();
+      } catch (e) { $('gvcnErr').textContent = e.message; }
+    });
     $('btnStudentsClear').addEventListener('click', async () => {
       if (!confirm('Xoá toàn bộ danh sách học sinh?')) return;
       try { await api('/api/admin/students', { method: 'DELETE' }); loadStudentsCount(); }
@@ -1208,6 +1220,10 @@ function buildUsersTab() {
 }
 async function loadUsers() {
   const data = await api('/api/admin/users');
+  const lopSel = $('gvcnLop');
+  if (lopSel && !lopSel.options.length) {
+    lopSel.innerHTML = (state.classes || []).map((c) => `<option value="${esc(c.lop)}">${esc(c.lop)}</option>`).join('');
+  }
   const staff = data.users.filter((u) => u.role !== 'gvcn');
   const gvcns = data.users.filter((u) => u.role === 'gvcn');
   state.gvcnPending = gvcns.filter((u) => !u.approved).length;

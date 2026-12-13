@@ -249,7 +249,18 @@
       </div>
       <div class="card">
         <h3>Tài khoản GVCN (trang tra cứu)</h3>
-        <p class="muted">GVCN tự đăng kí trên trang tra cứu, chờ bạn đối chiếu phân công chủ nhiệm rồi duyệt. Mỗi lớp chỉ một tài khoản đang hoạt động; GVCN chỉ xem được lớp mình, phiên xem 15 phút.</p>
+        <p class="muted">Bạn cấp tài khoản theo tên GVCN rồi gửi tên đăng nhập + mật khẩu cho thầy/cô. Mỗi lớp chỉ một tài khoản đang hoạt động; GVCN chỉ xem được lớp mình, phiên xem 15 phút.</p>
+        <div class="flex">
+          <input id="gvcnName" placeholder="Họ tên GVCN" style="flex:2">
+          <select id="gvcnLop" style="flex:1"></select>
+        </div>
+        <div class="flex">
+          <input id="gvcnUser" placeholder="Tên đăng nhập (để trống tự tạo từ họ tên)" autocapitalize="none" style="flex:2">
+          <input id="gvcnPass" placeholder="Mật khẩu" value="123456" style="flex:1">
+          <button class="btn primary" id="btnGvcnCreate">Cấp tài khoản</button>
+        </div>
+        <p class="err" id="gvcnErr"></p>
+        <p class="muted" id="gvcnOk"></p>
         <div id="gvcnList"></div>
         <h4>Nhật kí truy cập gần đây</h4>
         <div id="accessLogList"></div>
