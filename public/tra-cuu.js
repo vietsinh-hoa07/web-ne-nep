@@ -172,8 +172,8 @@ function showTcTab(id) {
   if (id === 'school') loadSchool();
 }
 document.addEventListener('DOMContentLoaded', async () => {
-  $('weekSelect').addEventListener('change', () => { if (!me || me.role === 'admin') fillClasses(); });
-  $('btnLookup').addEventListener('click', lookup);
+  $('weekSelect').addEventListener('change', () => { if (!me || me.role === 'admin') fillClasses(); lookup(); });
+  $('classSelect').addEventListener('change', lookup);
   $('btnLogin').addEventListener('click', doLogin);
   $('btnChangePass').addEventListener('click', async () => {
     $('changePassErr').textContent = ''; $('changePassOk').textContent = '';
@@ -196,4 +196,5 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('gvcnOverlay').style.display = 'none'; });
   await loadWeeks().catch(() => { $('lookupErr').textContent = 'Không tải được danh sách tuần.'; });
   await checkMe();
+  if (weeksData.length) lookup();
 });
