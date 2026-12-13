@@ -157,3 +157,5 @@ code { background: #f1f5f9; padding: 1px 5px; border-radius: 5px; }
 .repstatus { color: #fff; border-radius: 999px; font-size: .75rem; font-weight: 700; padding: 2px 9px; }
 .repmedia img { width: 31%; max-width: 150px; border-radius: 8px; margin: 4px 4px 0 0; vertical-align: top; }
 .repmedia video { width: 100%; max-width: 340px; border-radius: 8px; margin-top: 4px; display: block; }
+/* Tab con Tài khoản TNXK/GVCN: ô đang chọn phải nổi rõ (bạn báo 13/12/2026) */
+#tab-users .tctabs .tabbtn.active { background: #e0f2fe !important; color: #075985 !important; border: 2px solid #0ea5e9 !important; font-weight: 700; }
