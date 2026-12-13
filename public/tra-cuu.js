@@ -57,7 +57,7 @@ async function doLogin() {
   $('loginPass').value = '';
   await loadWeeks().catch(() => {});
   await checkMe();
-  if (me) showTcTab('lookup');
+  if (me) { $('gvcnOverlay').style.display = 'none'; showTcTab('lookup'); }
 }
 async function doRegister() {
   $('regErr').textContent = ''; $('regOk').textContent = '';
@@ -180,10 +180,12 @@ async function loadSchool() {
   } catch { $('schoolErr').textContent = 'Không tải được kết quả toàn trường.'; }
 }
 function showTcTab(id) {
+  // Tab GVCN ở cuối: ấn vào mở CỬA SỔ riêng đăng nhập/đăng kí, giao diện
+  // còn lại giữ nguyên như mọi khi (bạn chốt 13/12/2026).
+  if (id === 'gvcn') { $('gvcnOverlay').style.display = 'flex'; return; }
   document.querySelectorAll('[data-tctab]').forEach((b) => b.classList.toggle('active', b.dataset.tctab === id));
   $('tabLookup').hidden = id !== 'lookup';
   $('tabSchool').hidden = id !== 'school';
-  $('tabGvcn').hidden = id !== 'gvcn';
   if (id === 'school') loadSchool();
 }
 document.addEventListener('DOMContentLoaded', async () => {
@@ -210,6 +212,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     $('loginForm').hidden = false;
   });
   document.querySelectorAll('[data-tctab]').forEach((b) => b.addEventListener('click', () => showTcTab(b.dataset.tctab)));
+  $('btnCloseGvcn').addEventListener('click', () => { $('gvcnOverlay').style.display = 'none'; });
+  $('gvcnOverlay').addEventListener('click', (e) => { if (e.target === $('gvcnOverlay')) $('gvcnOverlay').style.display = 'none'; });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('gvcnOverlay').style.display = 'none'; });
   await loadWeeks().catch(() => { $('lookupErr').textContent = 'Không tải được danh sách tuần.'; });
   await checkMe();
 });
