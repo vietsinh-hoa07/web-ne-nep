@@ -16,6 +16,7 @@ async function checkMe() {
     me = data.user;
     $('loginForm').hidden = true;
     $('loggedInfo').hidden = false;
+    $('btnLogout2').hidden = false;
     $('lookupCard').hidden = false;
     $('meName').textContent = me.displayName;
     $('meClass').textContent = me.role === 'admin' ? '(quản trị — mọi lớp)' : me.lop;
@@ -38,6 +39,7 @@ function setLoggedOut() {
   clearInterval(sessionTimer);
   $('loginForm').hidden = false;
   $('loggedInfo').hidden = true;
+  $('btnLogout2').hidden = true;
   $('classSelect').disabled = false;
   if (typeof fillClasses === 'function' && weeksData.length) fillClasses();
   $('resultCard').hidden = true;
@@ -212,6 +214,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     $('oldPass').value = ''; $('newPass').value = '';
     $('changePassOk').textContent = 'Đã đổi mật khẩu.';
   });
+  $('btnLogout2').addEventListener('click', () => $('btnLogout').click());
   $('btnLogout').addEventListener('click', async () => {
     await fetch('/api/logout', { method: 'POST' }).catch(() => {});
     setLoggedOut();
