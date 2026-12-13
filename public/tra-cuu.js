@@ -215,6 +215,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!res.ok) { $('changePassErr').textContent = data.error || 'Đổi mật khẩu không được'; return; }
     $('oldPass').value = ''; $('newPass').value = '';
     $('changePassOk').textContent = 'Đã đổi mật khẩu.';
+    $('changePassBox').hidden = true;
     showResultInOverlay();
   });
   $('btnLogout').addEventListener('click', async () => {
