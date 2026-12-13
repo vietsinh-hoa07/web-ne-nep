@@ -121,7 +121,7 @@
         <p class="err" id="entryErr"></p>
       </div>
       <div class="card">
-        <h3>📋 Nhập lỗi từ tin nhắn hoặc ảnh — AI tách lỗi</h3>
+        <h3>4. 📋 Nhập lỗi từ tin nhắn hoặc ảnh — AI tách lỗi</h3>
         <p class="muted">Dán tin nhắn hoặc đính kèm ảnh — ảnh chụp học sinh vi phạm, ảnh viết tay ghi lỗi, ảnh điểm danh sĩ số đều được. AI tách lỗi và phân về từng lớp, đưa vào <strong>hàng chờ duyệt</strong> dưới đây. Nên duyệt ngay: duyệt dòng nào dòng đó mới tính điểm trừ.</p>
         <textarea id="zaloText" rows="5" placeholder="Ví dụ:&#10;10A02 An, Bình đi trễ&#10;11A05 vệ sinh bẩn&#10;12A01 cộng 5 điểm vì trực nhật tốt"></textarea>
         <div class="flex">
@@ -132,12 +132,12 @@
         </div>
         <p class="err" id="zaloErr"></p>
         <p class="ok" id="zaloOk"></p>
-        <h3>Hàng chờ duyệt <span class="muted" id="draftMeta"></span></h3>
+        <h3>5. Hàng chờ duyệt <span class="muted" id="draftMeta"></span></h3>
         <div class="flex"><button class="btn" id="btnApproveSure">✓ Duyệt tất cả dòng chắc chắn</button></div>
         <div id="draftList"></div>
       </div>
       <div class="card">
-        <h3 id="myEntriesTitle">Lỗi đã nhập</h3>
+        <h3 id="myEntriesTitle">6. Lỗi đã nhập</h3>
         <div id="myEntries"></div>
       </div>
     </div>
@@ -145,6 +145,7 @@
     <!-- Tab tổng hợp (admin) -->
     <div class="tabpage" id="tab-summary" hidden>
       <div class="card">
+        <h3>1. Tổng hợp tuần</h3>
         <div class="flex" style="justify-content:center">
           <button class="btn primary" id="btnReloadSummary">Xem tổng hợp</button>
           <button class="btn" id="btnExport">⬇ Xuất Excel đầy đủ</button>
@@ -155,7 +156,7 @@
         <div class="tablewrap"><table id="summaryTable"></table></div>
       </div>
       <div class="card">
-        <h3>Nhập dữ liệu tuần từ file Excel tổng hợp</h3>
+        <h3>2. Nhập dữ liệu tuần từ file Excel tổng hợp</h3>
         <p class="muted">Dùng cho tuần đã tổng hợp bằng file Excel cũ (mỗi lớp 1 dòng, có cột mô tả + điểm TNXK/SĐB). Hệ thống tự tách thành phiếu, tổng điểm từng lớp lấy đúng theo file. Tuần đã có phiếu trên web sẽ không nhập được (tránh trùng).</p>
         <div class="flex">
           <input type="file" id="importFile" accept=".xlsx" style="width:auto">
@@ -165,7 +166,7 @@
         <div id="importResult"></div>
       </div>
       <div class="card">
-        <h3>Chi tiết theo lớp (mở cho GVCN xem khi cần)</h3>
+        <h3>3. Chi tiết theo lớp (mở cho GVCN xem khi cần)</h3>
         <div class="flex">
           <select id="detailClassSelect"></select>
           <button class="btn" id="btnClassDetail">Xem chi tiết</button>
@@ -177,7 +178,7 @@
     <!-- Tab lũy kế đến tuần hiện tại (admin) -->
     <div class="tabpage" id="tab-cumulative" hidden>
       <div class="card">
-        <h3>Tổng điểm trừ và vị thứ đến tuần hiện tại</h3>
+        <h3>1. Tổng điểm trừ và vị thứ đến tuần hiện tại</h3>
         <p class="muted">Cộng dồn tổng điểm trừ của từng lớp từ đầu năm học đến hết tuần được chọn, xếp vị thứ lại trên tổng điểm.</p>
         <div class="flex">
           <label>Đến hết tuần <select id="cumWeekSelect" style="width:auto"></select></label>
@@ -188,7 +189,7 @@
         <div class="tablewrap"><table id="cumTable"></table></div>
       </div>
       <div class="card">
-        <h3>Học sinh thường xuyên vi phạm</h3>
+        <h3>2. Học sinh thường xuyên vi phạm</h3>
         <p class="muted">Tổng hợp theo tên học sinh đã nhập, tính đến hết tuần đang chọn ở trên — để nhắc GVCN khi xếp hạnh kiểm. Web tự gộp các cách ghi khác nhau của cùng một em (không phân biệt hoa thường; tên ngắn tự dồn vào tên dài khi trong lớp chỉ có một em khớp) và hiện các dạng tên đã ghi dưới tên chính. Chỉ khi một tên ngắn khớp hai em khác nhau trong cùng lớp thì mới giữ riêng.</p>
         <div class="flex">
           <label>Từ <input type="number" id="violMin" value="3" min="1" style="width:70px; display:inline-block;"> lần vi phạm trở lên</label>
@@ -306,7 +307,7 @@
       </div>
       </div>
       <div class="card">
-        <h3>Sao lưu &amp; khôi phục dữ liệu</h3>
+        <h3>6. Sao lưu &amp; khôi phục dữ liệu</h3>
         <p class="muted">Dữ liệu phải giữ cả năm học mới tổng kết được. Hệ thống tự chụp một bản sao mỗi khi khoá tuần và 3 ngày một bản tự động (giữ 5 bản gần nhất ở danh sách dưới). Anh cũng nên thỉnh thoảng bấm "Tải file sao lưu" để giữ một bản ở máy mình, và gửi một bản qua cho em giữ hộ — có sự cố thì khôi phục lại từ các bản này.</p>
         <div class="flex">
           <button class="btn primary" id="btnSnapshotNow">📸 Chụp bản sao ngay</button>
@@ -322,7 +323,7 @@
     <!-- Tab danh sách lớp (admin) -->
     <div class="tabpage" id="tab-classes" hidden>
       <div class="card">
-        <h3>Thêm lớp mới</h3>
+        <h3>1. Thêm lớp mới</h3>
         <div class="flex">
           <label class="inline">Tên lớp <input type="text" id="cLop" class="qtyin" placeholder="10A17"></label>
           <label class="inline">GVCN <input type="text" id="cGvcn" style="width:200px"></label>
@@ -333,7 +334,7 @@
         <p class="err" id="classErr"></p>
       </div>
       <div class="card">
-        <h3>Năm học</h3>
+        <h3>2. Năm học</h3>
         <div class="flex">
           <label class="inline">Lọc theo năm học <select id="classYearFilter" style="width:140px"></select></label>
           <span class="muted">Năm học hiện hành (dùng cho tuần mới): <strong id="currentYearLabel"></strong></span>
@@ -347,7 +348,7 @@
         <p class="muted">Mỗi tuần khi được tạo sẽ lưu snapshot danh sách lớp của tuần đó — sửa lớp ở đây không làm đổi số liệu các tuần cũ.</p>
       </div>
       <div class="card">
-        <h3>Danh sách lớp</h3>
+        <h3>3. Danh sách lớp</h3>
         <div id="classAdmin"></div>
       </div>
     </div>
@@ -357,7 +358,7 @@
       <div class="card">
         <h3>Bảng lỗi & điểm trừ</h3>
         <p class="muted">Sửa điểm/tên rồi bấm Lưu. Đổi điểm sẽ áp cho việc tính tổng từ thời điểm lưu (kể cả phiếu đã nhập).</p>
-        <h4>Thêm lỗi mới phát sinh</h4>
+        <h4>1. Thêm lỗi mới phát sinh</h4>
         <label>Tên lỗi</label>
         <input type="text" id="newViolName" placeholder="Ví dụ: Mang đồ ăn vào lớp">
         <label>Tên ngắn (xuất Excel)</label>
@@ -375,6 +376,7 @@
         <button class="btn primary" id="btnAddViol">➕ Thêm lỗi</button>
         <p class="err" id="addViolErr"></p>
         <p class="muted" id="addViolOk"></p>
+        <h4>2. Bảng lỗi hiện có</h4>
         <div id="violAdminList"></div>
         <button class="btn primary" id="btnSaveViol">Lưu bảng điểm trừ</button>
         <p class="err" id="violErr"></p>
@@ -382,7 +384,7 @@
     </div>
     <div class="tabpage" id="tab-reports" hidden>
       <div class="card">
-        <h3>📮 Mã QR phản ánh nề nếp</h3>
+        <h3>1. 📮 Mã QR phản ánh nề nếp</h3>
         <p class="muted">Học sinh quét mã này để gửi phản ánh ẩn danh — không cần đăng nhập, không bắt buộc ghi tên. Chỉ tài khoản quản trị xem được các phản ánh, TNXK không xem được.</p>
         <div class="flex" style="align-items:flex-start">
           <img src="/qr-phan-anh.png" alt="Mã QR trang phản ánh" style="width:150px;height:150px;border:1px solid #e2e8f0;border-radius:8px">
@@ -396,7 +398,7 @@
         </div>
       </div>
       <div class="card">
-        <h3>Phản ánh học sinh gửi về</h3>
+        <h3>2. Phản ánh học sinh gửi về</h3>
         <div class="flex">
           <select id="repFilterStatus">
             <option value="">Tất cả trạng thái</option>
@@ -418,7 +420,7 @@
     </div>
     <div class="tabpage" id="tab-onthi" hidden>
       <div class="card">
-        <h3>🎓 Trang điểm danh ôn thi TN cho giáo viên</h3>
+        <h3>1. 🎓 Trang điểm danh ôn thi TN cho giáo viên</h3>
         <p class="muted">Giáo viên dạy ôn quét mã QR (hoặc mở link) để điểm danh theo môn — <strong>không cần đăng nhập, không mật khẩu</strong>. GV tích học sinh vắng; kết quả hiện về theo lớp ở trang tra cứu GVCN. Môn Sinh và Tiếng Anh ít học sinh nên không tổ chức ôn.</p>
         <div class="flex" style="align-items:flex-start">
           <img src="/qr-on-thi.png" alt="Mã QR trang điểm danh ôn thi" style="width:150px;height:150px;border:1px solid #e2e8f0;border-radius:8px">
@@ -430,12 +432,12 @@
         </div>
       </div>
       <div class="card">
-        <h3>🚩 Học sinh bị báo đã nghỉ học — chờ xử lý</h3>
+        <h3>2. 🚩 Học sinh bị báo đã nghỉ học — chờ xử lý</h3>
         <p class="muted">Giáo viên bấm "Báo nghỉ học" ở trang điểm danh thì học sinh hiện vào đây. Bạn kiểm tra rồi bấm Xoá khỏi danh sách, hoặc Bỏ báo nếu báo nhầm.</p>
         <div id="onthiFlagList"></div>
       </div>
       <div class="card">
-        <h3>Thêm hoặc xoá học sinh</h3>
+        <h3>3. Thêm hoặc xoá học sinh</h3>
         <label>Họ tên học sinh</label>
         <input id="otName" type="text" placeholder="Ví dụ: Nguyễn Văn An">
         <label>Lớp</label>
@@ -460,7 +462,7 @@
         <div id="otList"></div>
       </div>
       <div class="card">
-        <h3>Tổng hợp vắng theo ngày</h3>
+        <h3>4. Tổng hợp vắng theo ngày</h3>
         <div class="flex">
           <input id="otDayDate" type="date">
           <button class="btn" id="btnOtDay">Xem</button>
@@ -468,7 +470,7 @@
         <div id="otDayBody" style="margin-top:8px"></div>
       </div>
       <div class="card">
-        <h3>Xuất file vắng theo tuần</h3>
+        <h3>5. Xuất file vắng theo tuần</h3>
         <p class="muted">Tuần tính theo số tuần của ban nề nếp. Dữ liệu điểm danh được lưu đến khi thi, xuất lại tuần nào cũng được.</p>
         <div class="flex" style="align-items:center">
           <label style="margin:0">Tuần</label>
