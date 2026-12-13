@@ -1584,6 +1584,11 @@ const handler = async (req, res) => {
           reportNew: isAdmin ? (await loadReports()).filter((r) => r.status === 'new').length : undefined,
           onthiFlags: isAdmin ? (await loadOnthiStudents()).filter((s) => s.flagQuit).length : undefined,
           gvcnPending: isAdmin ? db.users.filter((u) => u.role === 'gvcn' && u.approved !== true).length : undefined,
+          // Danh sách HS để form nhập lỗi kiểm tra trùng tên trong lớp
+          // (bạn chốt 13/12/2026): TNXK chỉ nhận lớp thuộc khối mình.
+          students: (db.students || [])
+            .filter((s) => isAdmin || canAccessClass(me, s.lop))
+            .map((s) => ({ name: s.name, lop: s.lop })),
         });
       }
 
