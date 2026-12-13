@@ -639,7 +639,10 @@ function verifyPassword(pw, stored) {
 }
 const SESSION_SECRET = crypto.createHash('sha256').update('web-ne-nep:' + ADMIN_PASSWORD).digest();
 function issueSession(user) {
-  const payload = Buffer.from(JSON.stringify({ uid: user.id, username: user.username, role: user.role, lop: user.lop || null }), 'utf8').toString('base64url');
+  // Phiên GVCN chỉ 15 phút (bạn chốt 13/12/2026): hết giờ tự khóa,
+  // muốn xem tiếp đăng nhập lại — tránh để máy/link lộ chi tiết vi phạm.
+  const exp = user.role === 'gvcn' ? Date.now() + 15 * 60 * 1000 : null;
+  const payload = Buffer.from(JSON.stringify({ uid: user.id, username: user.username, role: user.role, lop: user.lop || null, exp }), 'utf8').toString('base64url');
   const sig = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
   return payload + '.' + sig;
 }
@@ -659,7 +662,9 @@ function sessionUser(req) {
   if (sig.length !== expected.length || !crypto.timingSafeEqual(sig, expected)) return null;
   try {
     const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
-    return data && data.uid && data.role ? data : null;
+    if (!data || !data.uid || !data.role) return null;
+    if (data.exp && Date.now() > data.exp) return null;
+    return data;
   } catch { return null; }
 }
 const SUPER_ADMIN = { id: 'admin', username: 'admin', displayName: 'Nguyễn Viết Sinh', role: 'admin', lop: null, active: true };
@@ -680,6 +685,7 @@ function publicUser(u) {
     khoi: Array.isArray(u.khoi) ? u.khoi : [],
     nguon: Array.isArray(u.nguon) && u.nguon.length ? u.nguon : ['TNXK', 'SDB'],
     perms: userPerms(u),
+    approved: u.role !== 'gvcn' || u.approved === true,
     active: u.active !== false, createdAt: u.createdAt || null,
   };
 }
@@ -1207,6 +1213,9 @@ const handler = async (req, res) => {
         if (!user || user.active === false || !verifyPassword(password, user.passwordHash)) {
           return send(res, 401, { error: 'Sai tên đăng nhập hoặc mật khẩu (hoặc tài khoản đã bị khóa)' });
         }
+        if (user.role === 'gvcn' && user.approved !== true) {
+          return send(res, 403, { error: 'Tài khoản GVCN đang chờ quản trị duyệt. Thầy/cô vui lòng chờ Ban nề nếp xác nhận rồi đăng nhập lại.' });
+        }
         const pub = publicUser(user);
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Set-Cookie': `ne_nep_token=${issueSession(pub)}; HttpOnly; Path=/; SameSite=Lax` });
         return res.end(JSON.stringify({ ok: true, user: pub }));
@@ -1230,6 +1239,34 @@ const handler = async (req, res) => {
 
       // ----- Tra cứu CÔNG KHAI cho GVCN (không cần đăng nhập) -----
       // Chỉ trả dữ liệu của ĐÚNG lớp được chọn; không kèm lớp khác.
+      // GVCN tự đăng kí tài khoản trên trang tra cứu (bạn chốt 13/12/2026):
+      // họ tên + lớp chủ nhiệm + tên đăng nhập/mật khẩu tự đặt, không email.
+      // Tài khoản ở trạng thái CHỜ DUYỆT; quản trị đối chiếu phân công chủ
+      // nhiệm rồi duyệt và gắn cứng với lớp — chỉ xem được lớp mình.
+      if (p === '/api/public/classes' && req.method === 'GET') {
+        return send(res, 200, { classes: (db.classes || []).map((c) => c.lop) });
+      }
+      if (p === '/api/public/gvcn-register' && req.method === 'POST') {
+        const body = await readBody(req);
+        const displayName = String(body.displayName || '').trim();
+        const lop = String(body.lop || '').trim();
+        const username = String(body.username || '').trim().toLowerCase();
+        const password = String(body.password || '');
+        if (!displayName) return send(res, 400, { error: 'Thầy/cô nhập họ tên giúp em' });
+        if (!(db.classes || []).some((c) => c.lop === lop)) return send(res, 400, { error: 'Thầy/cô chọn lớp chủ nhiệm trong danh sách' });
+        if (!/^[a-z0-9.]{3,30}$/.test(username)) return send(res, 400, { error: 'Tên đăng nhập viết thường không dấu, 3–30 kí tự (chữ, số, dấu chấm)' });
+        if (password.length < 6) return send(res, 400, { error: 'Mật khẩu phải có ít nhất 6 kí tự' });
+        if (username === 'admin' || db.users.some((u) => u.username.toLowerCase() === username)) {
+          return send(res, 400, { error: 'Tên đăng nhập này đã có người dùng, thầy/cô chọn tên khác' });
+        }
+        db.users.push({
+          id: newId(), username, displayName, role: 'gvcn', lop, khoi: [], nguon: [], perms: [],
+          approved: false, passwordHash: hashPassword(password), active: true,
+          createdAt: new Date().toISOString(),
+        });
+        await saveDB(db);
+        return send(res, 200, { ok: true });
+      }
       if (p === '/api/public/weeks' && req.method === 'GET') {
         const weekNums = new Set([
           ...Object.keys(db.weeks || {}),
@@ -1249,6 +1286,22 @@ const handler = async (req, res) => {
       if (p === '/api/public/class-detail' && req.method === 'GET') {
         const week = Number(url.searchParams.get('week')) || 0;
         const lop = String(url.searchParams.get('lop') || '');
+        // Chi tiết vi phạm có tên học sinh là thông tin riêng tư (bạn chốt
+        // 13/12/2026): chỉ quản trị hoặc GVCN đã duyệt của đúng lớp đó xem
+        // được. Bảng xếp hạng theo lớp vẫn công khai ở school-week.
+        const viewer = await currentUser(req, db);
+        if (!viewer || (viewer.role !== 'admin' && viewer.role !== 'gvcn')) {
+          return send(res, 401, { error: 'Thầy/cô đăng nhập tài khoản GVCN để xem chi tiết lớp mình' });
+        }
+        if (viewer.role === 'gvcn' && viewer.lop !== lop) {
+          return send(res, 403, { error: 'Tài khoản GVCN chỉ xem được lớp chủ nhiệm của mình' });
+        }
+        if (viewer.role === 'gvcn') {
+          db.accessLog = db.accessLog || [];
+          db.accessLog.push({ username: viewer.username, displayName: viewer.displayName, lop, week, at: new Date().toISOString() });
+          if (db.accessLog.length > 500) db.accessLog = db.accessLog.slice(-500);
+          await saveDB(db);
+        }
         const classes = weekClasses(db, week);
         const cls = classes.find((c) => c.lop === lop);
         if (!week || !cls) return send(res, 404, { error: 'Không thấy tuần/lớp này' });
@@ -1270,7 +1323,31 @@ const handler = async (req, res) => {
         const bonus = (db.bonus || [])
           .filter((b) => Number(b.week) === week && b.lop === lop)
           .map((b) => ({ points: b.points, reason: b.reason }));
-        return send(res, 200, { week, gvcn: cls.gvcn, row, entries, cumulative, bonus });
+        // Lỗi đẩy về đúng học sinh theo danh sách toàn trường (bạn chốt
+        // 13/12/2026) để GVCN xếp hạnh kiểm: khớp tên trong phiếu với danh
+        // sách lớp, lũy kế các tuần đã khoá. Dữ liệu tối thiểu: họ tên, lớp,
+        // lỗi, tuần — không căn cước/điện thoại/gia đình.
+        const roster = (db.students || []).filter((s) => s.lop === lop);
+        const normName = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        const lockedWeeks = new Set(weeksWithData(db).filter((w) => weekLocked(db, w)));
+        const classEntries = db.entries.filter((e) => e.lop === lop && lockedWeeks.has(Number(e.week)));
+        const students = roster.map((s) => {
+          const items = [];
+          for (const e of classEntries) {
+            const names = [...(e.students || []), ...namesFromNote(e.note || '')];
+            const hit = names.some((n) => {
+              const nn = normName(n); const sn = normName(s.name);
+              return nn === sn || sn.endsWith(' ' + nn);
+            });
+            if (!hit) continue;
+            const v = (db.violations || []).find((x) => x.id === e.violationId);
+            const perStudent = names.length ? Math.round((core.entryPoints(e, db.violations) || 0) / names.length * 10) / 10 : 0;
+            items.push({ week: Number(e.week), violation: v ? v.name : (e.note || 'Lỗi khác'), points: perStudent });
+          }
+          items.sort((a, b) => a.week - b.week);
+          return { name: s.name, count: items.length, points: items.reduce((t, i) => t + i.points, 0), items };
+        }).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'vi'));
+        return send(res, 200, { week, gvcn: cls.gvcn, row, entries, cumulative, bonus, students });
       }
       if (p === '/api/public/school-week' && req.method === 'GET') {
         // Kết quả TOÀN TRƯỜNG của tuần mới nhất có phiếu — cho GVCN đối chiếu
@@ -1430,6 +1507,13 @@ const handler = async (req, res) => {
         // Cho GVCN xem ở /tra-cuu: HS của lớp mình vắng buổi ôn nào trong
         // ĐÚNG TUẦN đang xem (bạn chốt 10/12/2026 — không phải 30 ngày).
         const lop = String(url.searchParams.get('lop') || '');
+        const viewer = await currentUser(req, db);
+        if (!viewer || (viewer.role !== 'admin' && viewer.role !== 'gvcn' && !(viewer.perms || []).includes('onthi'))) {
+          return send(res, 401, { error: 'Thầy/cô đăng nhập tài khoản GVCN để xem vắng ôn thi của lớp mình' });
+        }
+        if (viewer.role === 'gvcn' && viewer.lop !== lop) {
+          return send(res, 403, { error: 'Tài khoản GVCN chỉ xem được lớp chủ nhiệm của mình' });
+        }
         let week = parseInt(url.searchParams.get('week'), 10);
         if (!Number.isInteger(week) || week < 1 || week > 60) {
           const today = new Date().toISOString().slice(0, 10);
@@ -1467,8 +1551,15 @@ const handler = async (req, res) => {
         return send(res, 403, { error: 'Tài khoản này chỉ quản lý tab được cấp quyền' });
       }
 
+      // GVCN chỉ dùng trang tra cứu: chặn mọi endpoint quản trị/nhập liệu.
+      if (me.role === 'gvcn' && p !== '/api/me' && p !== '/api/bootstrap' && p !== '/api/logout') {
+        return send(res, 403, { error: 'Tài khoản GVCN chỉ xem tra cứu lớp mình' });
+      }
       if (p === '/api/me' && req.method === 'GET') return send(res, 200, { user: me });
       if (p === '/api/bootstrap' && req.method === 'GET') {
+        if (me.role === 'gvcn') {
+          return send(res, 200, { user: me, classes: [], violations: [], weeks: {}, currentNamHoc: db.currentNamHoc || DEFAULT_NAM_HOC });
+        }
         if (isManager) {
           return send(res, 200, {
             user: me,
@@ -1492,6 +1583,7 @@ const handler = async (req, res) => {
           allClasses: isAdmin ? db.classes : undefined,
           reportNew: isAdmin ? (await loadReports()).filter((r) => r.status === 'new').length : undefined,
           onthiFlags: isAdmin ? (await loadOnthiStudents()).filter((s) => s.flagQuit).length : undefined,
+          gvcnPending: isAdmin ? db.users.filter((u) => u.role === 'gvcn' && u.approved !== true).length : undefined,
         });
       }
 
@@ -1877,6 +1969,45 @@ const handler = async (req, res) => {
         if (p === '/api/admin/users' && req.method === 'GET') {
           return send(res, 200, { users: db.users.map(publicUser) });
         }
+        // Danh sách học sinh toàn trường (tối thiểu: họ tên + lớp) để lỗi
+        // gắn đúng học sinh cho GVCN xếp hạnh kiểm (bạn chốt 13/12/2026).
+        if (p === '/api/admin/students' && req.method === 'GET') {
+          const byClass = {};
+          for (const s of db.students || []) byClass[s.lop] = (byClass[s.lop] || 0) + 1;
+          return send(res, 200, { total: (db.students || []).length, byClass });
+        }
+        if (p === '/api/admin/students/bulk' && req.method === 'POST') {
+          const body = await readBody(req);
+          const lines = String(body.text || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+          if (!lines.length) return send(res, 400, { error: 'Chưa dán danh sách' });
+          db.students = db.students || [];
+          const seen = new Set(db.students.map((s) => `${s.lop}|${s.name.toLowerCase()}`));
+          let added = 0; let skipped = 0; let errors = 0;
+          for (const line of lines) {
+            const parts = line.split(/[;\t]/).map((s) => s.trim()).filter(Boolean);
+            if (parts.length < 2) { errors++; continue; }
+            const name = parts[0];
+            const lopRaw = parts[1].toUpperCase().replace(/\s+/g, '');
+            const m = lopRaw.match(/^(10|11|12)A(\d{1,2})$/);
+            const lop = m ? `${m[1]}A${m[2].padStart(2, '0')}` : lopRaw;
+            if (!(db.classes || []).some((c) => c.lop === lop)) { errors++; continue; }
+            const key = `${lop}|${name.toLowerCase()}`;
+            if (seen.has(key)) { skipped++; continue; }
+            seen.add(key);
+            db.students.push({ id: newId(), name, lop });
+            added++;
+          }
+          await saveDB(db);
+          return send(res, 200, { ok: true, added, skipped, errors, total: db.students.length });
+        }
+        if (p === '/api/admin/students' && req.method === 'DELETE') {
+          db.students = [];
+          await saveDB(db);
+          return send(res, 200, { ok: true });
+        }
+        if (p === '/api/admin/access-log' && req.method === 'GET') {
+          return send(res, 200, { log: (db.accessLog || []).slice(-100).reverse() });
+        }
         if (p === '/api/admin/users' && req.method === 'POST') {
           const body = await readBody(req);
           const displayName = String(body.displayName || '').trim();
@@ -1942,6 +2073,13 @@ const handler = async (req, res) => {
           if (body.perms !== undefined) {
             user.perms = normalizePerms(body.perms);
             if (user.perms.length) user.role = 'manager';
+          }
+          if (body.approved !== undefined && user.role === 'gvcn') {
+            if (body.approved === true) {
+              const other = db.users.find((u) => u.id !== user.id && u.role === 'gvcn' && u.approved === true && u.active !== false && u.lop === user.lop);
+              if (other) return send(res, 400, { error: `Lớp ${user.lop} đã có tài khoản GVCN đang hoạt động (${other.displayName} · ${other.username}). Thu hồi tài khoản cũ trước khi duyệt tài khoản này.` });
+            }
+            user.approved = body.approved === true;
           }
           if (body.displayName) user.displayName = String(body.displayName).trim();
           if (body.lop !== undefined) user.lop = body.lop ? String(body.lop) : null;
