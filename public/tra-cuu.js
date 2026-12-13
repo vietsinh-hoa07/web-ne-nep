@@ -80,7 +80,7 @@ async function lookup() {
   $('lookupLoading').hidden = false;
   const week = $('weekSelect').value;
   const lop = $('classSelect').value;
-  if (!lop) { $('resultCard').hidden = true; $('studentsCard').hidden = true; $('onthiCard').hidden = true; return; }
+  if (!lop) { $('lookupLoading').hidden = true; $('resultCard').hidden = true; $('studentsCard').hidden = true; $('onthiCard').hidden = true; return; }
   const res = await fetch(`/api/public/class-detail?week=${encodeURIComponent(week)}&lop=${encodeURIComponent(lop)}`);
   const data = await res.json().catch(() => ({}));
   $('lookupLoading').hidden = true;
