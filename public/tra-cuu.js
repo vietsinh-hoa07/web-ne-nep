@@ -16,6 +16,7 @@ async function checkMe() {
     me = data.user;
     $('loginForm').hidden = true;
     $('loggedInfo').hidden = false;
+    $('authTitle').textContent = 'Đổi mật khẩu';
     $('btnLogout2').hidden = false;
     $('lookupCard').hidden = false;
     $('meName').textContent = me.displayName;
@@ -39,6 +40,8 @@ function setLoggedOut() {
   clearInterval(sessionTimer);
   $('loginForm').hidden = false;
   $('loggedInfo').hidden = true;
+  $('authTitle').textContent = 'Đăng nhập GVCN';
+  $('overlayResult').innerHTML = '';
   $('btnLogout2').hidden = true;
   $('classSelect').disabled = false;
   if (typeof fillClasses === 'function' && weeksData.length) fillClasses();
@@ -64,7 +67,7 @@ async function doLogin() {
     $('loginPass').value = '';
     await loadWeeks().catch(() => {});
     await checkMe();
-    if (me) { $('gvcnOverlay').style.display = 'none'; showTcTab('lookup'); lookup(); }
+    if (me) { showTcTab('lookup'); lookup(); }
   } catch { $('loginErr').textContent = 'Không kết nối được máy chủ, thầy/cô thử lại giúp em.'; }
   finally {
     loginBusy = false;
@@ -90,6 +93,14 @@ function fillClasses() {
   const cur = $('classSelect').value;
   $('classSelect').innerHTML = '<option value="">Chọn lớp</option>' + (w ? w.classes : []).map((lop) => `<option value="${esc(lop)}">${esc(lop)}</option>`).join('');
   if (cur) $('classSelect').value = cur;
+}
+async function showResultInOverlay() {
+  await lookup();
+  const parts = ['resultCard', 'studentsCard', 'onthiCard']
+    .filter((id) => !$(id).hidden)
+    .map((id) => `<div class="card" style="margin-top:12px">${$(id).innerHTML}</div>`);
+  $('overlayResult').innerHTML = parts.join('') || '<p class="muted">Chưa có kết quả để hiện.</p>';
+  $('overlayResult').scrollIntoView({ behavior: 'smooth' });
 }
 async function lookup() {
   $('lookupErr').textContent = '';
@@ -203,7 +214,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     inp.type = inp.type === 'password' ? 'text' : 'password';
     b.textContent = inp.type === 'password' ? '👁' : '🙈';
   }));
-  $('btnSkipChange').addEventListener('click', () => { $('gvcnOverlay').style.display = 'none'; showTcTab('lookup'); lookup(); });
+  $('btnSkipChange').addEventListener('click', showResultInOverlay);
   $('btnChangePass').addEventListener('click', async () => {
     $('changePassErr').textContent = ''; $('changePassOk').textContent = '';
     const res = await fetch('/api/change-password', {
@@ -214,6 +225,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!res.ok) { $('changePassErr').textContent = data.error || 'Đổi mật khẩu không được'; return; }
     $('oldPass').value = ''; $('newPass').value = '';
     $('changePassOk').textContent = 'Đã đổi mật khẩu.';
+    showResultInOverlay();
   });
   $('btnLogout2').addEventListener('click', () => $('btnLogout').click());
   $('btnLogout').addEventListener('click', async () => {

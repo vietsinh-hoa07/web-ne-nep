@@ -61,7 +61,7 @@
   <div id="gvcnOverlay" style="display:none;position:fixed;inset:0;background:rgba(3,105,161,.45);z-index:60;align-items:flex-start;justify-content:center;padding:24px 14px;overflow:auto">
     <div class="card" id="authCard" style="width:100%;max-width:480px;position:relative">
       <button id="btnCloseGvcn" style="position:absolute;top:10px;right:12px;border:none;background:none;font-size:1.3rem;cursor:pointer;color:#0369a1" aria-label="Đóng">✕</button>
-      <h3>Đăng nhập GVCN</h3>
+      <h3 id="authTitle">Đăng nhập GVCN</h3>
       <p class="muted">Chi tiết vi phạm có tên học sinh chỉ GVCN của lớp xem được. Mỗi lần đăng nhập xem trong 15 phút, hết giờ tự khóa.</p>
       <div id="loginForm">
         <label>Tên đăng nhập</label>
@@ -84,6 +84,7 @@
         <button class="btn" id="btnLogout">Đăng xuất</button>
         <p class="err" id="changePassErr"></p>
         <p class="muted" id="changePassOk"></p>
+        <div id="overlayResult"></div>
       </div>
     </div>
   </div>
