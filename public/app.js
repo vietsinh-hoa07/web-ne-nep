@@ -98,14 +98,14 @@ function buildTabs() {
     tabs.push(['summary', 'Tổng hợp tuần'], ['cumulative', 'Tổng điểm<small class="tabsub">HSTXVP</small>'], ['users', 'Tài khoản'], ['classes', 'Danh sách lớp'], ['violations', 'Bảng điểm trừ'], ['reports', 'Phản ánh HS'], ['onthi', 'Ôn thi TN']);
   }
   $('tabbar').innerHTML = tabs.map(([id, label]) => `<button class="tabbtn" data-tab="${id}">${TAB_ICONS[id] || ''}<span>${label}</span></button>`).join('');
-  document.querySelectorAll('.tabbtn').forEach((btn) => btn.addEventListener('click', () => showTab(btn.dataset.tab)));
+  document.querySelectorAll('#tabbar .tabbtn').forEach((btn) => btn.addEventListener('click', () => showTab(btn.dataset.tab)));
   updateReportBadge();
   updateOnthiBadge();
   updateGvcnBadge();
 }
 // Chấm đỏ + số phản ánh CHƯA xử lý trên ô tab Phản ánh HS (chỉ admin có tab này)
 function updateReportBadge() {
-  const btn = document.querySelector('.tabbtn[data-tab="reports"]');
+  const btn = document.querySelector('#tabbar .tabbtn[data-tab="reports"]');
   if (!btn) return;
   const old = btn.querySelector('.tabbadge');
   if (old) old.remove();
@@ -113,7 +113,7 @@ function updateReportBadge() {
 }
 // Chấm đỏ + số HS bị báo nghỉ học chờ xử lý trên ô tab Ôn thi TN
 function updateOnthiBadge() {
-  const btn = document.querySelector('.tabbtn[data-tab="onthi"]');
+  const btn = document.querySelector('#tabbar .tabbtn[data-tab="onthi"]');
   if (!btn) return;
   const old = btn.querySelector('.tabbadge');
   if (old) old.remove();
@@ -1163,7 +1163,7 @@ async function importExcel() {
 
 // ---------- Tài khoản (admin) ----------
 function updateGvcnBadge() {
-  const btn = document.querySelector('.tabbtn[data-tab="users"]');
+  const btn = document.querySelector('#tabbar .tabbtn[data-tab="users"]');
   if (!btn) return;
   const old = btn.querySelector('.tabbadge');
   if (old) old.remove();
@@ -1204,6 +1204,21 @@ function buildUsersTab() {
       $('accTnxk').hidden = b.dataset.acctab !== 'tnxk';
       $('accGvcn').hidden = b.dataset.acctab !== 'gvcn';
     }));
+    $('btnMgrCreate').addEventListener('click', async () => {
+      $('mgrErr').textContent = ''; $('mgrOk').textContent = '';
+      const perms = [];
+      if ($('mgrOnthi').checked) perms.push('onthi');
+      if ($('mgrReports').checked) perms.push('reports');
+      if (!perms.length) { $('mgrErr').textContent = 'Chọn ít nhất một tab quản lý.'; return; }
+      try {
+        const d = await api('/api/admin/users', { method: 'POST', body: {
+          displayName: $('mgrName').value.trim(), username: $('mgrUser').value.trim().toLowerCase(),
+          password: $('mgrPass').value, khoi: [], nguon: [], perms } });
+        $('mgrOk').textContent = `✅ Đã tạo tài khoản ${d.user.username}.`;
+        $('mgrName').value = ''; $('mgrUser').value = '';
+        loadUsers();
+      } catch (e) { $('mgrErr').textContent = e.message; }
+    });
     $('btnGvcnCreate').addEventListener('click', async () => {
       $('gvcnErr').textContent = ''; $('gvcnOk').textContent = '';
       try {
@@ -1338,8 +1353,6 @@ async function createUser() {
     const khoi = [...document.querySelectorAll('.uKhoi:checked')].map((i) => i.value);
     const nguon = [...document.querySelectorAll('.uNguon:checked')].map((i) => i.value);
     const perms = [];
-    if ($('uOnthiOnly').checked) perms.push('onthi');
-    if ($('uReportsOnly').checked) perms.push('reports');
     const data = await api('/api/admin/users', {
       method: 'POST',
       body: { displayName: $('uName').value, password: $('uPass').value, username: $('uUser').value, khoi, nguon, perms },
