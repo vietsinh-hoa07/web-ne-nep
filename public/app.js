@@ -1198,12 +1198,24 @@ function updateGvcnBadge() {
   if (old) old.remove();
   if (state.gvcnPending > 0) btn.insertAdjacentHTML('beforeend', `<span class="tabbadge">${state.gvcnPending}</span>`);
 }
+let accessLogData = [];
+function renderAccessLog() {
+  const f = $('accessLogFilter').value;
+  const rows = accessLogData.filter((x) => !f || x.username === f).slice(0, 50);
+  $('accessLogList').innerHTML = rows.length
+    ? rows.map((x) => `<div class="entry-row"><div><strong>${esc(x.displayName || '')}</strong> (${esc(x.username)}) ${x.type === 'login' ? 'đăng nhập' : `xem lớp <strong>${esc(x.lop || '')}</strong> tuần ${x.week}`}</div><div class="meta">${new Date(x.at).toLocaleString('vi-VN')}${x.device ? ` · ${esc(x.device)}` : ''}${x.ip ? ` · IP ${esc(x.ip)}` : ''}</div></div>`).join('')
+    : '<p class="muted">Chưa có lịch sử.</p>';
+}
 async function loadAccessLog() {
   try {
     const data = await api('/api/admin/access-log');
-    $('accessLogList').innerHTML = data.log.length
-      ? data.log.slice(0, 30).map((x) => `<div class="entry-row"><div><strong>${esc(x.displayName)}</strong> (${esc(x.username)}) xem lớp <strong>${esc(x.lop)}</strong> tuần ${x.week}</div><div class="meta">${new Date(x.at).toLocaleString('vi-VN')}</div></div>`).join('')
-      : '<p class="muted">Chưa có lượt xem nào.</p>';
+    accessLogData = data.log || [];
+    const users = [...new Map(accessLogData.map((x) => [x.username, x.displayName])).entries()];
+    const cur = $('accessLogFilter').value;
+    $('accessLogFilter').innerHTML = '<option value="">Tất cả tài khoản</option>' + users.map(([u, n]) => `<option value="${esc(u)}">${esc(n || u)} (${esc(u)})</option>`).join('');
+    $('accessLogFilter').value = cur;
+    if (!$('accessLogFilter').dataset.bound) { $('accessLogFilter').dataset.bound = '1'; $('accessLogFilter').addEventListener('change', renderAccessLog); }
+    renderAccessLog();
   } catch { /* bỏ qua */ }
 }
 async function loadStudentsCount() {
