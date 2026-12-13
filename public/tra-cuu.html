@@ -48,7 +48,6 @@
     <nav class="tabbar tctabs" style="grid-template-columns:1fr;margin-top:12px">
       <button class="tabbtn" data-tctab="gvcn"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="#F59E0B"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" fill="#0284C7"/></svg><span>GVCN</span><span style="font-size:.82rem;font-weight:400;color:#475569">Xem tất cả lỗi vi phạm của học sinh lớp mình</span></button>
     </nav>
-    <button class="btn" id="btnLogout2" hidden style="width:100%;margin-top:8px">Đăng xuất GVCN</button>
   </div>
   <div id="tabSchool" hidden>
     <div class="card">
@@ -67,7 +66,7 @@
         <label>Tên đăng nhập</label>
         <input id="loginUser" autocomplete="username" autocapitalize="none">
         <label>Mật khẩu</label>
-        <div class="flex" style="flex-wrap:nowrap"><input id="loginPass" type="password" autocomplete="current-password"><button type="button" class="btn" data-eye="loginPass" aria-label="Hiện mật khẩu" style="padding:4px 8px;font-size:.85rem;line-height:1">👁</button></div>
+        <div class="flex" style="flex-wrap:nowrap;align-items:center;margin:4px 0 12px"><input id="loginPass" type="password" autocomplete="current-password" style="margin:0"><button type="button" class="btn" data-eye="loginPass" aria-label="Hiện mật khẩu" style="padding:4px 8px;font-size:.85rem;line-height:1">👁</button></div>
         <button class="btn primary" id="btnLogin">Đăng nhập</button>
         <p class="err" id="loginErr"></p>
         <p class="muted">Chưa có tài khoản? Thầy/cô liên hệ Ban nề nếp để được cấp.</p>
@@ -76,9 +75,9 @@
         <p>Xin chào <strong id="meName"></strong> — lớp <strong id="meClass"></strong>. Phiên xem còn <strong id="sessionLeft">15:00</strong>.</p>
         <p class="muted">Đổi mật khẩu không bắt buộc — thầy/cô đóng cửa sổ này (✕) là xem được luôn. Muốn đổi thì nhập ở dưới.</p>
         <label>Mật khẩu hiện tại</label>
-        <div class="flex" style="flex-wrap:nowrap"><input id="oldPass" type="password" autocomplete="current-password"><button type="button" class="btn" data-eye="oldPass" aria-label="Hiện mật khẩu" style="padding:4px 8px;font-size:.85rem;line-height:1">👁</button></div>
+        <div class="flex" style="flex-wrap:nowrap;align-items:center;margin:4px 0 12px"><input id="oldPass" type="password" autocomplete="current-password" style="margin:0"><button type="button" class="btn" data-eye="oldPass" aria-label="Hiện mật khẩu" style="padding:4px 8px;font-size:.85rem;line-height:1">👁</button></div>
         <label>Mật khẩu mới (ít nhất 5 ký tự)</label>
-        <div class="flex" style="flex-wrap:nowrap"><input id="newPass" type="password" autocomplete="new-password"><button type="button" class="btn" data-eye="newPass" aria-label="Hiện mật khẩu" style="padding:4px 8px;font-size:.85rem;line-height:1">👁</button></div>
+        <div class="flex" style="flex-wrap:nowrap;align-items:center;margin:4px 0 12px"><input id="newPass" type="password" autocomplete="new-password" style="margin:0"><button type="button" class="btn" data-eye="newPass" aria-label="Hiện mật khẩu" style="padding:4px 8px;font-size:.85rem;line-height:1">👁</button></div>
         <button class="btn primary" id="btnSkipChange">Bỏ qua — xem lớp mình</button>
         <button class="btn" id="btnChangePass">Đổi mật khẩu</button>
         <button class="btn" id="btnLogout">Đăng xuất</button>

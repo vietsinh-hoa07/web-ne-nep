@@ -17,7 +17,6 @@ async function checkMe() {
     $('loginForm').hidden = true;
     $('loggedInfo').hidden = false;
     $('authTitle').textContent = 'Đổi mật khẩu';
-    $('btnLogout2').hidden = false;
     $('lookupCard').hidden = false;
     $('meName').textContent = me.displayName;
     $('meClass').textContent = me.role === 'admin' ? '(quản trị — mọi lớp)' : me.lop;
@@ -42,7 +41,6 @@ function setLoggedOut() {
   $('loggedInfo').hidden = true;
   $('authTitle').textContent = 'Đăng nhập GVCN';
   $('overlayResult').innerHTML = '';
-  $('btnLogout2').hidden = true;
   $('classSelect').disabled = false;
   if (typeof fillClasses === 'function' && weeksData.length) fillClasses();
   $('resultCard').hidden = true;
@@ -227,7 +225,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     $('changePassOk').textContent = 'Đã đổi mật khẩu.';
     showResultInOverlay();
   });
-  $('btnLogout2').addEventListener('click', () => $('btnLogout').click());
   $('btnLogout').addEventListener('click', async () => {
     await fetch('/api/logout', { method: 'POST' }).catch(() => {});
     setLoggedOut();
