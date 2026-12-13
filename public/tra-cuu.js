@@ -85,6 +85,14 @@ function fillClasses() {
   if (cur) $('classSelect').value = cur;
 }
 async function showResultInOverlay() {
+  if (me && me.role === 'admin') {
+    $('overlayClassBox').hidden = false;
+    const w = weeksData[weeksData.length - 1];
+    const cur = $('overlayClass').value || $('classSelect').value;
+    $('overlayClass').innerHTML = '<option value="">Chọn lớp</option>' + (w ? w.classes : []).map((lop) => `<option value="${esc(lop)}">${esc(lop)}</option>`).join('');
+    if (cur) { $('overlayClass').value = cur; $('classSelect').value = cur; }
+    if (!$('overlayClass').value) { $('overlayResult').innerHTML = '<p class="muted">Quản trị chọn lớp ở trên để xem lỗi lũy kế của lớp đó.</p>'; return; }
+  }
   await lookup();
   const parts = ['studentsCard']
     .filter((id) => !$(id).hidden)
@@ -204,6 +212,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     inp.type = inp.type === 'password' ? 'text' : 'password';
     b.textContent = inp.type === 'password' ? '👁' : '🙈';
   }));
+  $('overlayClass').addEventListener('change', () => { $('classSelect').value = $('overlayClass').value; showResultInOverlay(); });
   $('btnToggleChange').addEventListener('click', () => { $('changePassBox').hidden = !$('changePassBox').hidden; });
   $('btnChangePass').addEventListener('click', async () => {
     $('changePassErr').textContent = ''; $('changePassOk').textContent = '';
