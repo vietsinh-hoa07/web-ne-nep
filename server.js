@@ -1218,7 +1218,7 @@ const handler = async (req, res) => {
         const username = String(body.username || '').trim();
         const password = String(body.password || '');
         if ((username === '' || username.toLowerCase() === 'admin') && password === ADMIN_PASSWORD) {
-          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Set-Cookie': `ne_nep_token=${issueSession(SUPER_ADMIN)}; HttpOnly; Path=/; SameSite=Lax` });
+          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Set-Cookie': `ne_nep_token=${issueSession(SUPER_ADMIN)}; HttpOnly; Path=/; SameSite=Lax${req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''}` });
           return res.end(JSON.stringify({ ok: true, user: SUPER_ADMIN }));
         }
         const user = db.users.find((u) => u.username.toLowerCase() === username.toLowerCase());
@@ -1231,7 +1231,7 @@ const handler = async (req, res) => {
         const pub = publicUser(user);
         logAccess(db, req, { type: 'login', username: user.username, displayName: user.displayName, role: user.role, lop: user.lop || null });
         await saveDB(db);
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Set-Cookie': `ne_nep_token=${issueSession(pub)}; HttpOnly; Path=/; SameSite=Lax` });
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Set-Cookie': `ne_nep_token=${issueSession(pub)}; HttpOnly; Path=/; SameSite=Lax${req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''}` });
         return res.end(JSON.stringify({ ok: true, user: pub }));
       }
       if (p === '/api/logout' && req.method === 'POST') {
@@ -1276,25 +1276,9 @@ const handler = async (req, res) => {
         return send(res, 200, { classes: (db.classes || []).map((c) => c.lop) });
       }
       if (p === '/api/public/gvcn-register' && req.method === 'POST') {
-        const body = await readBody(req);
-        const displayName = String(body.displayName || '').trim();
-        const lop = String(body.lop || '').trim();
-        const username = String(body.username || '').trim().toLowerCase();
-        const password = String(body.password || '');
-        if (!displayName) return send(res, 400, { error: 'Thầy/cô nhập họ tên giúp em' });
-        if (!(db.classes || []).some((c) => c.lop === lop)) return send(res, 400, { error: 'Thầy/cô chọn lớp chủ nhiệm trong danh sách' });
-        if (!/^[a-z0-9.]{3,30}$/.test(username)) return send(res, 400, { error: 'Tên đăng nhập viết thường không dấu, 3–30 kí tự (chữ, số, dấu chấm)' });
-        if (password.length < 6) return send(res, 400, { error: 'Mật khẩu phải có ít nhất 6 kí tự' });
-        if (username === 'admin' || db.users.some((u) => u.username.toLowerCase() === username)) {
-          return send(res, 400, { error: 'Tên đăng nhập này đã có người dùng, thầy/cô chọn tên khác' });
-        }
-        db.users.push({
-          id: newId(), username, displayName, role: 'gvcn', lop, khoi: [], nguon: [], perms: [],
-          approved: false, passwordHash: hashPassword(password), active: true,
-          createdAt: new Date().toISOString(),
-        });
-        await saveDB(db);
-        return send(res, 200, { ok: true });
+        // Đã bỏ tự đăng kí (bạn chốt 13/12/2026: học sinh mạo danh được);
+        // quản trị cấp tài khoản GVCN trong tab Tài khoản.
+        return send(res, 403, { error: 'Tài khoản GVCN do Ban nề nếp cấp, thầy/cô liên hệ Ban nề nếp giúp em.' });
       }
       if (p === '/api/public/weeks' && req.method === 'GET') {
         const weekNums = new Set([
@@ -1723,7 +1707,10 @@ const handler = async (req, res) => {
       }
       if (p === '/api/attendance' && req.method === 'GET') {
         const week = Number(url.searchParams.get('week'));
-        return send(res, 200, { attendance: weekAttendance(db, week) });
+        const all = weekAttendance(db, week);
+        const attendance = isAdmin ? all
+          : Object.fromEntries(Object.entries(all).filter(([lop]) => canAccessClass(me, lop)));
+        return send(res, 200, { attendance });
       }
 
       // ----- Tổng hợp + chi tiết theo lớp -----
@@ -1771,7 +1758,7 @@ const handler = async (req, res) => {
         const item = {
           id: 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
           week, lop, points, reason,
-          createdBy: me.id, createdByName: me.name, createdAt: new Date().toISOString(),
+          createdBy: me.id, createdByName: me.displayName || me.username, createdAt: new Date().toISOString(),
         };
         db.bonus.push(item);
         await saveDB(db);
