@@ -356,8 +356,6 @@
     <!-- Tab bảng điểm trừ (admin) -->
     <div class="tabpage" id="tab-violations" hidden>
       <div class="card">
-        <h3>Bảng lỗi & điểm trừ</h3>
-        <p class="muted">Sửa điểm/tên rồi bấm Lưu. Đổi điểm sẽ áp cho việc tính tổng từ thời điểm lưu (kể cả phiếu đã nhập).</p>
         <h4>1. Thêm lỗi mới phát sinh</h4>
         <label>Tên lỗi</label>
         <input type="text" id="newViolName" placeholder="Ví dụ: Mang đồ ăn vào lớp">
@@ -377,8 +375,9 @@
         <p class="err" id="addViolErr"></p>
         <p class="muted" id="addViolOk"></p>
         <h4>2. Bảng lỗi hiện có</h4>
+        <p class="muted">Sửa điểm/tên rồi bấm Lưu. Đổi điểm sẽ áp cho việc tính tổng từ thời điểm lưu (kể cả phiếu đã nhập).</p>
         <div id="violAdminList"></div>
-        <button class="btn primary" id="btnSaveViol">Lưu bảng điểm trừ</button>
+        <button class="btn primary" id="btnSaveViol" style="position:sticky;bottom:12px;width:100%;box-shadow:0 4px 14px rgba(3,105,161,.35)">Lưu bảng điểm trừ</button>
         <p class="err" id="violErr"></p>
       </div>
     </div>
