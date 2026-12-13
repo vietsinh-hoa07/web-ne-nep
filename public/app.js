@@ -1199,6 +1199,11 @@ function buildUsersTab() {
       } catch (e) { $('studentsErr').textContent = e.message; }
       btn.disabled = false; btn.textContent = '⬇ Nạp danh sách học sinh';
     });
+    document.querySelectorAll('[data-acctab]').forEach((b) => b.addEventListener('click', () => {
+      document.querySelectorAll('[data-acctab]').forEach((x) => x.classList.toggle('active', x === b));
+      $('accTnxk').hidden = b.dataset.acctab !== 'tnxk';
+      $('accGvcn').hidden = b.dataset.acctab !== 'gvcn';
+    }));
     $('btnGvcnCreate').addEventListener('click', async () => {
       $('gvcnErr').textContent = ''; $('gvcnOk').textContent = '';
       try {

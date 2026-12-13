@@ -202,6 +202,11 @@
 
     <!-- Tab tài khoản (admin) -->
     <div class="tabpage" id="tab-users" hidden>
+      <nav class="tabbar tctabs" style="margin-bottom:12px">
+        <button class="tabbtn active" data-acctab="tnxk"><span>Tài khoản TNXK</span></button>
+        <button class="tabbtn" data-acctab="gvcn"><span>Tài khoản GVCN</span></button>
+      </nav>
+      <div id="accTnxk">
       <div class="card">
         <h3>Tạo tài khoản TNXK</h3>
         <p class="muted">Anh tự tạo từng tài khoản tại đây (TNXK thay đổi theo thời gian). Đặt tên đăng nhập + mật khẩu rồi phát cho bạn đó.</p>
@@ -247,6 +252,8 @@
         <h3>Danh sách tài khoản</h3>
         <div id="userList"></div>
       </div>
+      </div>
+      <div id="accGvcn" hidden>
       <div class="card">
         <h3>Tài khoản GVCN (trang tra cứu)</h3>
         <p class="muted">Bạn cấp tài khoản theo tên GVCN rồi gửi tên đăng nhập + mật khẩu cho thầy/cô. Mỗi lớp chỉ một tài khoản đang hoạt động; GVCN chỉ xem được lớp mình, phiên xem 15 phút.</p>
@@ -282,6 +289,7 @@
         </div>
         <p class="err" id="studentsErr"></p>
         <p class="muted" id="studentsOk"></p>
+      </div>
       </div>
       <div class="card">
         <h3>Sao lưu &amp; khôi phục dữ liệu</h3>
