@@ -16,7 +16,7 @@ async function checkMe() {
     me = data.user;
     $('loginForm').hidden = true;
     $('loggedInfo').hidden = false;
-    $('authTitle').textContent = 'Đổi mật khẩu';
+    $('authTitle').textContent = me.role === 'gvcn' ? `Lỗi lũy kế của học sinh — Lớp ${me.lop}` : 'Lỗi lũy kế của học sinh';
     $('lookupCard').hidden = false;
     $('meName').textContent = me.displayName;
     $('meClass').textContent = me.role === 'admin' ? '(quản trị — mọi lớp)' : me.lop;
@@ -24,7 +24,7 @@ async function checkMe() {
     if (me.role === 'gvcn') {
       $('classSelect').innerHTML = `<option value="${esc(me.lop)}">${esc(me.lop)}</option>`;
       $('classSelect').disabled = true;
-      let left = 15 * 60;
+      let left = me.exp ? Math.max(0, Math.round((me.exp - Date.now()) / 1000)) : 15 * 60;
       clearInterval(sessionTimer);
       const tick = () => {
         $('sessionLeft').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
@@ -66,7 +66,7 @@ async function doLogin() {
     $('loginPass').value = '';
     await loadWeeks().catch(() => {});
     await checkMe();
-    if (me) { showTcTab('lookup'); lookup(); }
+    if (me) { showResultInOverlay(); }
   } catch { $('loginErr').textContent = 'Không kết nối được máy chủ, thầy/cô thử lại giúp em.'; }
   finally {
     loginBusy = false;
@@ -198,7 +198,7 @@ async function loadSchool() {
 function showTcTab(id) {
   // Tab GVCN ở cuối: ấn vào mở CỬA SỔ riêng đăng nhập/đăng kí, giao diện
   // còn lại giữ nguyên như mọi khi (bạn chốt 13/12/2026).
-  if (id === 'gvcn') { $('gvcnOverlay').style.display = 'flex'; return; }
+  if (id === 'gvcn') { $('gvcnOverlay').style.display = 'flex'; if (me) showResultInOverlay(); return; }
   document.querySelectorAll('[data-tctab]').forEach((b) => b.classList.toggle('active', b.dataset.tctab === id));
   $('tabLookup').hidden = id !== 'lookup';
   $('tabSchool').hidden = id !== 'school';
@@ -213,7 +213,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     inp.type = inp.type === 'password' ? 'text' : 'password';
     b.textContent = inp.type === 'password' ? '👁' : '🙈';
   }));
-  $('btnSkipChange').addEventListener('click', showResultInOverlay);
+  $('btnToggleChange').addEventListener('click', () => { $('changePassBox').hidden = !$('changePassBox').hidden; });
   $('btnChangePass').addEventListener('click', async () => {
     $('changePassErr').textContent = ''; $('changePassOk').textContent = '';
     const res = await fetch('/api/change-password', {
