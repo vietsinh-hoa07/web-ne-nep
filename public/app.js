@@ -120,7 +120,7 @@ function updateOnthiBadge() {
   if (state.onthiFlags > 0) btn.insertAdjacentHTML('beforeend', `<span class="tabbadge">${state.onthiFlags}</span>`);
 }
 function showTab(id) {
-  document.querySelectorAll('.tabbtn').forEach((b) => b.classList.toggle('active', b.dataset.tab === id));
+  document.querySelectorAll('#tabbar .tabbtn').forEach((b) => b.classList.toggle('active', b.dataset.tab === id));
   document.querySelectorAll('.tabpage').forEach((pg) => { pg.hidden = pg.id !== `tab-${id}`; });
   if (id === 'summary') loadSummary();
   if (id === 'cumulative') loadCumulative();
