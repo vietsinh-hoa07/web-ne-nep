@@ -17,7 +17,6 @@ async function checkMe() {
     $('loginForm').hidden = true;
     $('loggedInfo').hidden = false;
     $('lookupCard').hidden = false;
-    $('lookupHint').hidden = true;
     $('meName').textContent = me.displayName;
     $('meClass').textContent = me.role === 'admin' ? '(quản trị — mọi lớp)' : me.lop;
     if (me.role === 'gvcn') {
@@ -39,8 +38,7 @@ function setLoggedOut() {
   clearInterval(sessionTimer);
   $('loginForm').hidden = false;
   $('loggedInfo').hidden = true;
-  $('lookupCard').hidden = true;
-  $('lookupHint').hidden = false;
+  $('classSelect').disabled = false;
   $('resultCard').hidden = true;
   $('studentsCard').hidden = true;
   $('onthiCard').hidden = true;
@@ -81,7 +79,7 @@ async function lookup() {
   const lop = $('classSelect').value;
   const res = await fetch(`/api/public/class-detail?week=${encodeURIComponent(week)}&lop=${encodeURIComponent(lop)}`);
   const data = await res.json().catch(() => ({}));
-  if (res.status === 401) { setLoggedOut(); $('loginErr').textContent = 'Phiên xem đã hết, thầy/cô đăng nhập lại giúp em.'; return; }
+  if (res.status === 401) { setLoggedOut(); $('gvcnOverlay').style.display = 'flex'; $('loginErr').textContent = 'Chi tiết vi phạm chỉ GVCN của lớp xem được — thầy/cô đăng nhập giúp em.'; return; }
   if (!res.ok) { $('lookupErr').textContent = data.error || 'Không tra cứu được'; return; }
   const r = data.row;
   const sdbTotal = r.sdbPoints + (r.hasMuc8 ? (r.muc8Points ?? 0) : 0);

@@ -21,11 +21,9 @@
   <nav class="tabbar tctabs">
     <button class="tabbtn active" data-tctab="lookup"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.2" fill="#fff" stroke="#0284C7" stroke-width="2.4"/><path d="M15.2 15.2 20.8 20.8" stroke="#F59E0B" stroke-width="3.2" stroke-linecap="round"/><circle cx="10.5" cy="8.6" r="1.9" fill="#F59E0B"/><path d="M6.9 14.6c.7-1.9 2-2.8 3.6-2.8s2.9.9 3.6 2.8c-1 .7-2.2 1-3.6 1s-2.6-.3-3.6-1z" fill="#0284C7"/></svg><span>Tra cứu lớp</span></button>
     <button class="tabbtn" data-tctab="school"><svg viewBox="0 0 24 24"><path d="M12 3.2 2.8 8h18.4L12 3.2z" fill="#EF4444"/><rect x="5" y="8" width="14" height="8.6" fill="#FDE68A"/><rect x="10.2" y="11.8" width="3.6" height="4.8" fill="#F59E0B"/><circle cx="12" cy="9.9" r="1.3" fill="#0284C7"/><rect x="3" y="16.6" width="18" height="2.1" rx="1" fill="#0EA5E9"/><path d="M12 3.2V1.2" stroke="#B45309" stroke-width="1.6"/><path d="M12 1.2h3l-1 1.2 1 1.2h-3z" fill="#22C55E"/></svg><span>Kết quả toàn trường</span></button>
-    <button class="tabbtn" data-tctab="gvcn"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="#F59E0B"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" fill="#0284C7"/></svg><span>GVCN</span></button>
   </nav>
   <div id="tabLookup">
-    <div class="card" id="lookupHint"><p class="muted">Chi tiết vi phạm của lớp chỉ GVCN xem được. Thầy/cô vào tab <strong>GVCN</strong> ở cuối để đăng nhập.</p></div>
-    <div class="card" id="lookupCard" hidden>
+    <div class="card" id="lookupCard">
       <label>Chọn tuần</label>
       <select id="weekSelect"></select>
       <label>Chọn lớp</label>
@@ -47,6 +45,9 @@
       <h3 id="onthiTitle">Vắng ôn thi TN</h3>
       <div id="onthiBody"></div>
     </div>
+    <nav class="tabbar tctabs" style="grid-template-columns:1fr;margin-top:12px">
+      <button class="tabbtn" data-tctab="gvcn"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="#F59E0B"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" fill="#0284C7"/></svg><span>GVCN</span></button>
+    </nav>
   </div>
   <div id="tabSchool" hidden>
     <div class="card">
@@ -55,7 +56,7 @@
       <p class="err" id="schoolErr"></p>
     </div>
   </div>
-  <div id="gvcnOverlay" style="display:none;"position:fixed;inset:0;background:rgba(3,105,161,.45);z-index:60;align-items:flex-start;justify-content:center;padding:24px 14px;overflow:auto">
+  <div id="gvcnOverlay" style="display:none;position:fixed;inset:0;background:rgba(3,105,161,.45);z-index:60;align-items:flex-start;justify-content:center;padding:24px 14px;overflow:auto">
     <div class="card" id="authCard" style="width:100%;max-width:480px;position:relative">
       <button id="btnCloseGvcn" style="position:absolute;top:10px;right:12px;border:none;background:none;font-size:1.3rem;cursor:pointer;color:#0369a1" aria-label="Đóng">✕</button>
       <h3>Đăng nhập GVCN</h3>
