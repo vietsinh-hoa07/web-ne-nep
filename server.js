@@ -641,7 +641,7 @@ const SESSION_SECRET = crypto.createHash('sha256').update('web-ne-nep:' + ADMIN_
 function issueSession(user) {
   // Phiên GVCN chỉ 15 phút (bạn chốt 13/12/2026): hết giờ tự khóa,
   // muốn xem tiếp đăng nhập lại — tránh để máy/link lộ chi tiết vi phạm.
-  const exp = user.role === 'gvcn' ? Date.now() + 15 * 60 * 1000 : null;
+  const exp = null; // GVCN không giới hạn thời gian phiên (bạn chốt 13/12/2026)
   const payload = Buffer.from(JSON.stringify({ uid: user.id, username: user.username, role: user.role, lop: user.lop || null, exp }), 'utf8').toString('base64url');
   const sig = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
   return payload + '.' + sig;
