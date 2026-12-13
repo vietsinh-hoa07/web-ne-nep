@@ -64,7 +64,7 @@ async function doLogin() {
     $('loginPass').value = '';
     await loadWeeks().catch(() => {});
     await checkMe();
-    if (me) { $('gvcnOverlay').style.display = 'none'; showTcTab('lookup'); }
+    if (me) { $('gvcnOverlay').style.display = 'none'; showTcTab('lookup'); lookup(); }
   } catch { $('loginErr').textContent = 'Không kết nối được máy chủ, thầy/cô thử lại giúp em.'; }
   finally {
     loginBusy = false;
