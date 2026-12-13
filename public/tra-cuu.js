@@ -20,18 +20,9 @@ async function checkMe() {
     $('lookupCard').hidden = false;
     $('meName').textContent = me.displayName;
     $('meClass').textContent = me.role === 'admin' ? '(quản trị — mọi lớp)' : me.lop;
-    if (me.role === 'admin') $('sessionLeft').textContent = 'không giới hạn (quản trị)';
     if (me.role === 'gvcn') {
       $('classSelect').innerHTML = `<option value="${esc(me.lop)}">${esc(me.lop)}</option>`;
       $('classSelect').disabled = true;
-      let left = me.exp ? Math.max(0, Math.round((me.exp - Date.now()) / 1000)) : 15 * 60;
-      clearInterval(sessionTimer);
-      const tick = () => {
-        $('sessionLeft').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
-        if (left-- <= 0) { clearInterval(sessionTimer); setLoggedOut(); $('loginErr').textContent = 'Phiên xem 15 phút đã hết, thầy/cô đăng nhập lại giúp em.'; }
-      };
-      tick();
-      sessionTimer = setInterval(tick, 1000);
     }
   } catch { setLoggedOut(); }
 }
