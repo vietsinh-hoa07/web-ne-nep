@@ -1305,7 +1305,7 @@ const handler = async (req, res) => {
         // chi tiết vi phạm của lớp xem công khai như trước. Chỉ thẻ Vi phạm
         // theo từng học sinh mới cần tài khoản GVCN của đúng lớp.
         const viewer = await currentUser(req, db);
-        const canSeeStudents = !!viewer && (viewer.role === 'admin' || (viewer.role === 'gvcn' && viewer.lop === lop));
+        const canSeeStudents = !!viewer && viewer.role === 'gvcn' && viewer.lop === lop; // quản trị cũng không xem lũy kế nếu không có TK GVCN (bạn chốt 13/12/2026)
         if (viewer && viewer.role === 'gvcn') {
           db.accessLog = db.accessLog || [];
           db.accessLog.push({ username: viewer.username, displayName: viewer.displayName, lop, week, at: new Date().toISOString() });
