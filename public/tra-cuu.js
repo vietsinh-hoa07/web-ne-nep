@@ -39,6 +39,7 @@ function setLoggedOut() {
   $('loginForm').hidden = false;
   $('loggedInfo').hidden = true;
   $('classSelect').disabled = false;
+  if (typeof fillClasses === 'function' && weeksData.length) fillClasses();
   $('resultCard').hidden = true;
   $('studentsCard').hidden = true;
   $('onthiCard').hidden = true;
