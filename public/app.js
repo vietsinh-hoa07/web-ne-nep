@@ -1242,7 +1242,8 @@ async function loadUsers() {
   if (lopSel && !lopSel.options.length) {
     lopSel.innerHTML = (state.classes || []).map((c) => `<option value="${esc(c.lop)}">${esc(c.lop)}</option>`).join('');
   }
-  const staff = data.users.filter((u) => u.role !== 'gvcn');
+  const staff = data.users.filter((u) => u.role !== 'gvcn' && !(u.perms && u.perms.length));
+  const managers = data.users.filter((u) => u.role !== 'gvcn' && u.perms && u.perms.length);
   const gvcns = data.users.filter((u) => u.role === 'gvcn');
   state.gvcnPending = gvcns.filter((u) => !u.approved).length;
   updateGvcnBadge();
@@ -1269,6 +1270,15 @@ async function loadUsers() {
     loadUsers();
   }));
   loadAccessLog(); loadStudentsCount();
+  // Tài khoản giáo viên quản lý tab gom chung chỗ với GVCN (bạn chốt 13/12/2026)
+  $('managerList').innerHTML = managers.length ? managers.map((u) => `
+    <div class="entry-row"><strong>${esc(u.displayName)}</strong> · ${esc(u.username)} · <strong>${esc(permLabel(u.perms))}</strong> ${u.active ? '' : '· <span class="err">ĐÃ KHÓA</span>'}
+      <div class="flex">
+        <button class="btn small" data-toggle="${u.id}">${u.active ? 'Khóa' : 'Mở khóa'}</button>
+        <button class="btn small" data-perms="${u.id}">Sửa quyền tab</button>
+        <button class="btn small" data-reset="${u.id}">Đặt lại mật khẩu</button>
+        <button class="btn small danger" data-deluser="${u.id}">Xóa</button>
+      </div></div>`).join('') : '<p class="muted">Chưa có tài khoản giáo viên quản lý tab nào.</p>';
   $('userList').innerHTML = staff.length ? staff.map((u) => `
     <div class="entry-row"><strong>${esc(u.displayName)}</strong> · ${esc(u.username)} · ${(u.perms && u.perms.length) ? `<strong>${esc(permLabel(u.perms))}</strong>` : `TNXK · khối: <strong>${(u.khoi || []).join(', ') || 'chưa gán'}</strong> · nguồn: <strong>${(u.nguon && u.nguon.length ? u.nguon : ['TNXK', 'SDB']).join(', ')}</strong>`} ${u.active ? '' : '· <span class="err">ĐÃ KHÓA</span>'}
       <div class="flex">
