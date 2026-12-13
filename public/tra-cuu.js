@@ -71,13 +71,16 @@ async function loadWeeks() {
 }
 function fillClasses() {
   const w = weeksData.find((x) => x.week === Number($('weekSelect').value));
-  $('classSelect').innerHTML = (w ? w.classes : []).map((lop) => `<option value="${esc(lop)}">${esc(lop)}</option>`).join('');
+  const cur = $('classSelect').value;
+  $('classSelect').innerHTML = '<option value="">Chọn lớp</option>' + (w ? w.classes : []).map((lop) => `<option value="${esc(lop)}">${esc(lop)}</option>`).join('');
+  if (cur) $('classSelect').value = cur;
 }
 async function lookup() {
   $('lookupErr').textContent = '';
   $('lookupLoading').hidden = false;
   const week = $('weekSelect').value;
   const lop = $('classSelect').value;
+  if (!lop) { $('resultCard').hidden = true; $('studentsCard').hidden = true; $('onthiCard').hidden = true; return; }
   const res = await fetch(`/api/public/class-detail?week=${encodeURIComponent(week)}&lop=${encodeURIComponent(lop)}`);
   const data = await res.json().catch(() => ({}));
   $('lookupLoading').hidden = true;
