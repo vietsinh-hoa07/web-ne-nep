@@ -20,10 +20,8 @@ async function checkMe() {
     $('lookupCard').hidden = false;
     $('meName').textContent = me.displayName;
     $('meClass').textContent = me.role === 'admin' ? '(quản trị — mọi lớp)' : me.lop;
-    if (me.role === 'gvcn') {
-      $('classSelect').innerHTML = `<option value="${esc(me.lop)}">${esc(me.lop)}</option>`;
-      $('classSelect').disabled = true;
-    }
+    // Ô chọn lớp ở ngoài vẫn chọn lớp khác xem điểm trừ như khách;
+    // chỉ lỗi lũy kế trong ô GVCN mới khóa lớp mình.
   } catch { setLoggedOut(); }
 }
 function setLoggedOut() {
@@ -85,7 +83,10 @@ function fillClasses() {
   if (cur) $('classSelect').value = cur;
 }
 async function showResultInOverlay() {
+  const keep = $('classSelect').value;
+  if (me && me.lop) $('classSelect').value = me.lop;
   await lookup();
+  if (keep) $('classSelect').value = keep;
   const parts = ['studentsCard']
     .filter((id) => !$(id).hidden)
     .map((id) => `<div class="card" style="margin-top:12px">${$(id).innerHTML}</div>`);
