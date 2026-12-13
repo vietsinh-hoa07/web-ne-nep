@@ -69,7 +69,12 @@ async function boot() {
   state.onthiFlags = b.onthiFlags || 0;
   state.gvcnPending = b.gvcnPending || 0;
   state.students = b.students || [];
-  if (state.me.role === 'gvcn') { location.href = '/tra-cuu'; return; }
+  if (state.me.role === 'gvcn') {
+    // Đang giữ phiên GVCN: hiện ô đăng nhập quản trị/TNXK, không đá sang tra cứu.
+    $('loginView').hidden = false; $('appView').hidden = true;
+    $('loginErr').textContent = `Đang đăng nhập GVCN (${state.me.username}). Đăng nhập quản trị/TNXK ở đây sẽ thay phiên GVCN. Xem lỗi lũy kế thì vào trang tra cứu.`;
+    return;
+  }
   $('loginView').hidden = true;
   $('appView').hidden = false;
   $('meName').textContent = state.me.displayName || state.me.username;
