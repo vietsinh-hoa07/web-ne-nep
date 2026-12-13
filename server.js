@@ -2030,10 +2030,18 @@ const handler = async (req, res) => {
           if (!displayName) return send(res, 400, { error: 'Thiếu họ tên' });
           const perms = normalizePerms(body.perms !== undefined ? body.perms : (role === 'onthi' ? ['onthi'] : []));
           const finalRole = perms.length ? 'manager' : 'tnxk';
-          if (role !== 'tnxk' && role !== 'onthi' && role !== 'manager') return send(res, 400, { error: 'Vai trò không hợp lệ' });
-          const khoi = finalRole === 'manager' ? [] : normalizeKhoi(body.khoi);
-          const nguon = finalRole === 'manager' ? [] : (body.nguon === undefined ? ['TNXK', 'SDB'] : normalizeNguon(body.nguon));
-          if (finalRole === 'tnxk' && !nguon.length) return send(res, 400, { error: 'Phải chọn ít nhất một nguồn được nhập (TNXK hoặc SĐB)' });
+          if (role !== 'tnxk' && role !== 'onthi' && role !== 'manager' && role !== 'gvcn') return send(res, 400, { error: 'Vai trò không hợp lệ' });
+          // Quản trị CẤP tài khoản GVCN theo tên + mật khẩu (bạn chốt
+          // 13/12/2026) để học sinh không mạo danh đăng kí được.
+          const gvcnLop = role === 'gvcn' ? String(body.lop || '').trim().toUpperCase() : null;
+          if (role === 'gvcn') {
+            if (!(db.classes || []).some((c) => c.lop === gvcnLop)) return send(res, 400, { error: 'Lớp chủ nhiệm không hợp lệ' });
+            const dup = db.users.find((u) => u.role === 'gvcn' && u.approved === true && u.active !== false && u.lop === gvcnLop);
+            if (dup) return send(res, 400, { error: `Lớp ${gvcnLop} đã có tài khoản GVCN đang hoạt động (${dup.username})` });
+          }
+          const khoi = finalRole === 'manager' || role === 'gvcn' ? [] : normalizeKhoi(body.khoi);
+          const nguon = finalRole === 'manager' || role === 'gvcn' ? [] : (body.nguon === undefined ? ['TNXK', 'SDB'] : normalizeNguon(body.nguon));
+          if (finalRole === 'tnxk' && role !== 'gvcn' && !nguon.length) return send(res, 400, { error: 'Phải chọn ít nhất một nguồn được nhập (TNXK hoặc SĐB)' });
           const password = String(body.password || '');
           if (password.length < 6) return send(res, 400, { error: 'Mật khẩu phải có ít nhất 6 ký tự' });
           let username = String(body.username || '').trim().toLowerCase() || core.slugifyName(displayName);
@@ -2041,7 +2049,8 @@ const handler = async (req, res) => {
           let n = 2;
           while (db.users.some((u) => u.username.toLowerCase() === username)) username = `${base}${n++}`;
           const user = {
-            id: newId(), username, displayName, role: finalRole, perms, lop: null, khoi, nguon,
+            id: newId(), username, displayName, role: role === 'gvcn' ? 'gvcn' : finalRole, perms,
+            lop: gvcnLop, khoi, nguon, approved: role === 'gvcn' ? true : undefined,
             passwordHash: hashPassword(password), active: true, createdAt: new Date().toISOString(),
           };
           db.users.push(user);
