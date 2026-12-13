@@ -71,7 +71,14 @@
       </div>
       <div id="loggedInfo" hidden>
         <p>Xin chào <strong id="meName"></strong> — lớp <strong id="meClass"></strong>. Phiên xem còn <strong id="sessionLeft">15:00</strong>.</p>
+        <label>Mật khẩu hiện tại</label>
+        <input id="oldPass" type="password" autocomplete="current-password">
+        <label>Mật khẩu mới (ít nhất 5 ký tự)</label>
+        <input id="newPass" type="password" autocomplete="new-password">
+        <button class="btn" id="btnChangePass">Đổi mật khẩu</button>
         <button class="btn" id="btnLogout">Đăng xuất</button>
+        <p class="err" id="changePassErr"></p>
+        <p class="muted" id="changePassOk"></p>
       </div>
     </div>
   </div>

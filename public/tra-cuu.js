@@ -177,6 +177,17 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('weekSelect').addEventListener('change', () => { if (!me || me.role === 'admin') fillClasses(); });
   $('btnLookup').addEventListener('click', lookup);
   $('btnLogin').addEventListener('click', doLogin);
+  $('btnChangePass').addEventListener('click', async () => {
+    $('changePassErr').textContent = ''; $('changePassOk').textContent = '';
+    const res = await fetch('/api/change-password', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ oldPassword: $('oldPass').value, newPassword: $('newPass').value }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { $('changePassErr').textContent = data.error || 'Đổi mật khẩu không được'; return; }
+    $('oldPass').value = ''; $('newPass').value = '';
+    $('changePassOk').textContent = 'Đã đổi mật khẩu.';
+  });
   $('btnLogout').addEventListener('click', async () => {
     await fetch('/api/logout', { method: 'POST' }).catch(() => {});
     setLoggedOut();

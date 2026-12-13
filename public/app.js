@@ -1211,6 +1211,19 @@ function buildUsersTab() {
         loadUsers();
       } catch (e) { $('gvcnErr').textContent = e.message; }
     });
+    $('btnGvcnBulk').addEventListener('click', async () => {
+      const btn = $('btnGvcnBulk');
+      if (btn.disabled) return;
+      btn.disabled = true; btn.textContent = 'Đang cấp…';
+      $('gvcnBulkErr').textContent = ''; $('gvcnBulkOk').textContent = '';
+      try {
+        const d = await api('/api/admin/gvcn-bulk', { method: 'POST', body: { text: $('gvcnBulkText').value } });
+        $('gvcnBulkOk').textContent = `Đã cấp ${d.added} tài khoản${d.skipped.length ? ` · bỏ qua ${d.skipped.length} dòng: ${d.skipped.join(' | ')}` : ''}`;
+        if (!d.skipped.length) $('gvcnBulkText').value = '';
+        loadUsers();
+      } catch (e) { $('gvcnBulkErr').textContent = e.message; }
+      btn.disabled = false; btn.textContent = '⬇ Cấp hàng loạt';
+    });
     $('btnStudentsClear').addEventListener('click', async () => {
       if (!confirm('Xoá toàn bộ danh sách học sinh?')) return;
       try { await api('/api/admin/students', { method: 'DELETE' }); loadStudentsCount(); }
