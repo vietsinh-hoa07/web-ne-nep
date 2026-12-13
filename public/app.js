@@ -138,6 +138,7 @@ function updateOnthiBadge() {
 function showTab(id) {
   document.querySelectorAll('#tabbar .tabbtn').forEach((b) => b.classList.toggle('active', b.dataset.tab === id));
   document.querySelectorAll('.tabpage').forEach((pg) => { pg.hidden = pg.id !== `tab-${id}`; });
+  setupTabSections();
   if (id === 'summary') loadSummary();
   if (id === 'cumulative') loadCumulative();
   if (id === 'users') loadSnapshots();
@@ -1234,14 +1235,15 @@ async function loadStudentsCount() {
 // 13/12/2026) — cùng kiểu mục thu gọn của tab Ôn thi TN. Mục 2-4 của
 // GVCN là h4 nằm chung thẻ với mục 1 nên gom nội dung tới tiêu đề đánh
 // số kế tiếp; phần "Cấp hàng loạt" không đánh số thuộc về mục 1.
-function setupAccountSections() {
+function collapseNumberedHeadings(selector) {
   const isNumbered = (el) => el && (el.tagName === 'H3' || el.tagName === 'H4')
     && /^\s*\d+\.\s/.test(el.textContent);
-  document.querySelectorAll('#accTnxk h3, #accGvcn h3, #accGvcn h4').forEach((h) => {
+  document.querySelectorAll(selector).forEach((h) => {
     if (!isNumbered(h) || h.dataset.accsec) return;
     h.dataset.accsec = '1';
     const body = document.createElement('div');
     body.hidden = true;
+    body.style.marginTop = '8px';
     h.after(body);
     while (body.nextSibling && !isNumbered(body.nextSibling)) {
       body.appendChild(body.nextSibling);
@@ -1251,12 +1253,26 @@ function setupAccountSections() {
     arrow.style.color = '#0369a1';
     h.appendChild(arrow);
     h.style.cursor = 'pointer';
-    h.style.margin = '10px 0 0';
+    h.style.margin = (h.parentElement && h.parentElement.classList.contains('card')
+      && h.parentElement.firstElementChild === h) ? '0' : '10px 0 0';
     h.addEventListener('click', () => {
       body.hidden = !body.hidden;
       arrow.textContent = body.hidden ? ' ▸' : ' ▾';
     });
   });
+}
+function setupAccountSections() {
+  collapseNumberedHeadings('#accTnxk h3, #accGvcn h3, #accGvcn h4');
+}
+// Mọi tab còn lại (trừ Nhập lỗi — để mở hết cho dễ cuộn khi nhập, và
+// Ôn thi TN đã thu gọn riêng) các mục đánh số cũng mặc định thu gọn,
+// ấn tiêu đề mới mở (bạn yêu cầu 13/12/2026). Gồm cả mục 6 Sao lưu
+// của tab Tài khoản (h3 trực tiếp trong thẻ ngoài cùng).
+function setupTabSections() {
+  collapseNumberedHeadings(
+    '#tab-summary h3, #tab-summary h4, #tab-cumulative h3, #tab-cumulative h4,'
+    + ' #tab-classes h3, #tab-classes h4, #tab-violations h3, #tab-violations h4,'
+    + ' #tab-reports h3, #tab-reports h4, #tab-users > .card > h3');
 }
 function buildUsersTab() {
   setupAccountSections();
