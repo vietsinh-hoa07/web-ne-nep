@@ -1301,17 +1301,12 @@ const handler = async (req, res) => {
       if (p === '/api/public/class-detail' && req.method === 'GET') {
         const week = Number(url.searchParams.get('week')) || 0;
         const lop = String(url.searchParams.get('lop') || '');
-        // Chi tiết vi phạm có tên học sinh là thông tin riêng tư (bạn chốt
-        // 13/12/2026): chỉ quản trị hoặc GVCN đã duyệt của đúng lớp đó xem
-        // được. Bảng xếp hạng theo lớp vẫn công khai ở school-week.
+        // Hai tab tra cứu giữ NGUYÊN như mọi khi (bạn chốt lại 13/12/2026):
+        // chi tiết vi phạm của lớp xem công khai như trước. Chỉ thẻ Vi phạm
+        // theo từng học sinh mới cần tài khoản GVCN của đúng lớp.
         const viewer = await currentUser(req, db);
-        if (!viewer || (viewer.role !== 'admin' && viewer.role !== 'gvcn')) {
-          return send(res, 401, { error: 'Thầy/cô đăng nhập tài khoản GVCN để xem chi tiết lớp mình' });
-        }
-        if (viewer.role === 'gvcn' && viewer.lop !== lop) {
-          return send(res, 403, { error: 'Tài khoản GVCN chỉ xem được lớp chủ nhiệm của mình' });
-        }
-        if (viewer.role === 'gvcn') {
+        const canSeeStudents = !!viewer && (viewer.role === 'admin' || (viewer.role === 'gvcn' && viewer.lop === lop));
+        if (viewer && viewer.role === 'gvcn') {
           db.accessLog = db.accessLog || [];
           db.accessLog.push({ username: viewer.username, displayName: viewer.displayName, lop, week, at: new Date().toISOString() });
           if (db.accessLog.length > 500) db.accessLog = db.accessLog.slice(-500);
@@ -1372,7 +1367,7 @@ const handler = async (req, res) => {
               name: r.name, count: r.count, points: Math.round(r.points * 10) / 10,
               items: (r.weekDetails || []).map((d) => ({ week: d.week, violation: d.names.join(', '), points: null })),
             }));
-        return send(res, 200, { week, gvcn: cls.gvcn, row, entries, cumulative, bonus, students: studentsOut });
+        return send(res, 200, { week, gvcn: cls.gvcn, row, entries, cumulative, bonus, students: canSeeStudents ? studentsOut : [] });
       }
       if (p === '/api/public/school-week' && req.method === 'GET') {
         // Kết quả TOÀN TRƯỜNG của tuần mới nhất có phiếu — cho GVCN đối chiếu
@@ -1532,13 +1527,6 @@ const handler = async (req, res) => {
         // Cho GVCN xem ở /tra-cuu: HS của lớp mình vắng buổi ôn nào trong
         // ĐÚNG TUẦN đang xem (bạn chốt 10/12/2026 — không phải 30 ngày).
         const lop = String(url.searchParams.get('lop') || '');
-        const viewer = await currentUser(req, db);
-        if (!viewer || (viewer.role !== 'admin' && viewer.role !== 'gvcn' && !(viewer.perms || []).includes('onthi'))) {
-          return send(res, 401, { error: 'Thầy/cô đăng nhập tài khoản GVCN để xem vắng ôn thi của lớp mình' });
-        }
-        if (viewer.role === 'gvcn' && viewer.lop !== lop) {
-          return send(res, 403, { error: 'Tài khoản GVCN chỉ xem được lớp chủ nhiệm của mình' });
-        }
         let week = parseInt(url.searchParams.get('week'), 10);
         if (!Number.isInteger(week) || week < 1 || week > 60) {
           const today = new Date().toISOString().slice(0, 10);
