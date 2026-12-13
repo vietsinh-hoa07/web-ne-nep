@@ -31,13 +31,24 @@ const viol = () => state.violationId === '__bonus__'
 const week = () => state.week;
 
 // ---------- Đăng nhập ----------
+let loginBusy = false;
 async function doLogin() {
+  if (loginBusy) return;
+  loginBusy = true;
+  const btn = $('btnLogin');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Đang đăng nhập…';
   $('loginErr').textContent = '';
   try {
     const data = await api('/api/login', { method: 'POST', body: { username: $('loginUser').value, password: $('loginPass').value } });
     state.me = data.user;
     await boot();
   } catch (e) { $('loginErr').textContent = e.message; }
+  finally {
+    loginBusy = false;
+    btn.disabled = false;
+    btn.textContent = 'Đăng nhập';
+  }
 }
 // Tài khoản quản lý riêng từng tab (hiệu phó/bí thư): perms gồm 'onthi'
 // (tab Ôn thi TN) và/hoặc 'reports' (tab Phản ánh HS).

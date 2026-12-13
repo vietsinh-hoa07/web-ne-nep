@@ -43,18 +43,31 @@ function setLoggedOut() {
   $('studentsCard').hidden = true;
   $('onthiCard').hidden = true;
 }
+let loginBusy = false;
 async function doLogin() {
+  if (loginBusy) return;
+  loginBusy = true;
+  const btn = $('btnLogin');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Đang đăng nhập…';
   $('loginErr').textContent = '';
-  const res = await fetch('/api/login', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: $('loginUser').value.trim(), password: $('loginPass').value }),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) { $('loginErr').textContent = data.error || 'Đăng nhập không được'; return; }
-  $('loginPass').value = '';
-  await loadWeeks().catch(() => {});
-  await checkMe();
-  if (me) { $('gvcnOverlay').style.display = 'none'; showTcTab('lookup'); }
+  try {
+    const res = await fetch('/api/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: $('loginUser').value.trim(), password: $('loginPass').value }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { $('loginErr').textContent = data.error || 'Đăng nhập không được'; return; }
+    $('loginPass').value = '';
+    await loadWeeks().catch(() => {});
+    await checkMe();
+    if (me) { $('gvcnOverlay').style.display = 'none'; showTcTab('lookup'); }
+  } catch { $('loginErr').textContent = 'Không kết nối được máy chủ, thầy/cô thử lại giúp em.'; }
+  finally {
+    loginBusy = false;
+    btn.disabled = false;
+    btn.textContent = 'Đăng nhập';
+  }
 }
 
 async function loadWeeks() {
