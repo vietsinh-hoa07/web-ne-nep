@@ -29,6 +29,7 @@
       <label>Chọn lớp</label>
       <select id="classSelect"></select>
       <p class="err" id="lookupErr"></p>
+      <p class="muted" id="lookupLoading" hidden><span class="spinner" style="border-color:rgba(3,105,161,.3);border-top-color:#0369a1"></span>Đang tải, thầy/cô chờ một chút…</p>
     </div>
     <div class="card" id="resultCard" hidden>
       <h3 id="resultTitle"></h3>
@@ -51,6 +52,7 @@
   <div id="tabSchool" hidden>
     <div class="card">
       <h3 id="schoolTitle">Kết quả toàn trường</h3>
+      <p class="muted" id="schoolLoading" hidden><span class="spinner" style="border-color:rgba(3,105,161,.3);border-top-color:#0369a1"></span>Đang tải, thầy/cô chờ một chút…</p>
       <div class="tablewrap"><table id="schoolTable"></table></div>
       <p class="err" id="schoolErr"></p>
     </div>

@@ -75,10 +75,12 @@ function fillClasses() {
 }
 async function lookup() {
   $('lookupErr').textContent = '';
+  $('lookupLoading').hidden = false;
   const week = $('weekSelect').value;
   const lop = $('classSelect').value;
   const res = await fetch(`/api/public/class-detail?week=${encodeURIComponent(week)}&lop=${encodeURIComponent(lop)}`);
   const data = await res.json().catch(() => ({}));
+  $('lookupLoading').hidden = true;
   if (res.status === 401) { setLoggedOut(); $('gvcnOverlay').style.display = 'flex'; $('loginErr').textContent = 'Chi tiết vi phạm chỉ GVCN của lớp xem được — thầy/cô đăng nhập giúp em.'; return; }
   if (!res.ok) { $('lookupErr').textContent = data.error || 'Không tra cứu được'; return; }
   const r = data.row;
@@ -147,6 +149,7 @@ async function loadOnthi(lop, week) {
 // ----- Tab Kết quả toàn trường: bảng điểm trừ + vị thứ của tuần mới nhất -----
 async function loadSchool() {
   $('schoolErr').textContent = '';
+  $('schoolLoading').hidden = false;
   try {
     const res = await fetch('/api/public/school-week');
     const data = await res.json();
@@ -154,12 +157,14 @@ async function loadSchool() {
       $('schoolTitle').textContent = 'Kết quả toàn trường';
       $('schoolTable').innerHTML = '';
       $('schoolErr').textContent = 'Chưa có tuần nào đã khoá.';
+      $('schoolLoading').hidden = true;
       return;
     }
     $('schoolTitle').textContent = `Kết quả toàn trường — Tuần ${data.week}${data.locked ? ' (đã khoá)' : ''} — tuần mới nhất`;
     $('schoolTable').innerHTML = '<tr><th>Lớp</th><th>Điểm trừ</th><th>Vị thứ</th></tr>' +
       data.rows.map((r) => `<tr class="${r.rank <= 3 ? 'top3' : ''}"><td><strong>${esc(r.lop)}</strong></td><td>${r.total}</td><td>${r.rank}</td></tr>`).join('');
   } catch { $('schoolErr').textContent = 'Không tải được kết quả toàn trường.'; }
+  $('schoolLoading').hidden = true;
 }
 function showTcTab(id) {
   // Tab GVCN ở cuối: ấn vào mở CỬA SỔ riêng đăng nhập/đăng kí, giao diện
