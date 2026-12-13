@@ -1224,6 +1224,21 @@ const handler = async (req, res) => {
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Set-Cookie': 'ne_nep_token=; HttpOnly; Path=/; Max-Age=0' });
         return res.end(JSON.stringify({ ok: true }));
       }
+      // GVCN tự đổi mật khẩu sau khi được cấp (bạn chốt 13/12/2026).
+      if (p === '/api/change-password' && req.method === 'POST') {
+        const viewer = await currentUser(req, db);
+        if (!viewer) return send(res, 401, { error: 'Chưa đăng nhập' });
+        const body = await readBody(req);
+        const user = db.users.find((u) => u.id === viewer.id);
+        if (!user || !verifyPassword(String(body.oldPassword || ''), user.passwordHash)) {
+          return send(res, 400, { error: 'Mật khẩu hiện tại không đúng' });
+        }
+        const np = String(body.newPassword || '');
+        if (np.length < 5) return send(res, 400, { error: 'Mật khẩu mới phải có ít nhất 5 ký tự' });
+        user.passwordHash = hashPassword(np);
+        await saveDB(db);
+        return send(res, 200, { ok: true });
+      }
       // Vercel Cron gọi mỗi ngày nhưng chỉ CHỤP khi bản gần nhất đã cũ
       // hơn 3 ngày — nhịp tự động là 3 ngày 1 bản (bạn chốt 05/12/2026).
       // Lượt gọi này giữ cho kho Upstash luôn có hoạt động, không đọc/ghi
@@ -1562,7 +1577,7 @@ const handler = async (req, res) => {
       }
 
       // GVCN chỉ dùng trang tra cứu: chặn mọi endpoint quản trị/nhập liệu.
-      if (me.role === 'gvcn' && p !== '/api/me' && p !== '/api/bootstrap' && p !== '/api/logout') {
+      if (me.role === 'gvcn' && p !== '/api/me' && p !== '/api/bootstrap' && p !== '/api/logout' && p !== '/api/change-password') {
         return send(res, 403, { error: 'Tài khoản GVCN chỉ xem tra cứu lớp mình' });
       }
       if (p === '/api/me' && req.method === 'GET') return send(res, 200, { user: me });
@@ -2056,6 +2071,30 @@ const handler = async (req, res) => {
           db.users.push(user);
           await saveDB(db);
           return send(res, 200, { ok: true, user: publicUser(user) });
+        }
+        // Cấp hàng loạt tài khoản GVCN: mỗi dòng "Họ tên; Lớp; tên đăng
+        // nhập; mật khẩu" (bạn chốt 13/12/2026 — cấp đủ 42 lớp trường chính).
+        if (p === '/api/admin/gvcn-bulk' && req.method === 'POST') {
+          const body = await readBody(req, 512 * 1024);
+          const lines = String(body.text || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+          let added = 0; const skipped = [];
+          for (const line of lines) {
+            const parts = line.split(/[;\t]/).map((s) => s.trim());
+            const [displayName, lopRaw, usernameRaw, password] = parts;
+            const lop = String(lopRaw || '').toUpperCase();
+            const username = String(usernameRaw || '').toLowerCase();
+            if (!displayName || !username || !password || password.length < 5) { skipped.push(line); continue; }
+            if (!(db.classes || []).some((c) => c.lop === lop)) { skipped.push(line); continue; }
+            if (db.users.some((u) => u.username.toLowerCase() === username)) { skipped.push(line); continue; }
+            if (db.users.some((u) => u.role === 'gvcn' && u.approved === true && u.active !== false && u.lop === lop)) { skipped.push(line); continue; }
+            db.users.push({
+              id: newId(), username, displayName, role: 'gvcn', perms: [], lop, khoi: [], nguon: [],
+              approved: true, passwordHash: hashPassword(password), active: true, createdAt: new Date().toISOString(),
+            });
+            added++;
+          }
+          await saveDB(db);
+          return send(res, 200, { ok: true, added, skipped });
         }
         if (p === '/api/admin/users/bulk' && req.method === 'POST') {
           const body = await readBody(req);
