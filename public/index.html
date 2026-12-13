@@ -353,6 +353,24 @@
       <div class="card">
         <h3>Bảng lỗi & điểm trừ</h3>
         <p class="muted">Sửa điểm/tên rồi bấm Lưu. Đổi điểm sẽ áp cho việc tính tổng từ thời điểm lưu (kể cả phiếu đã nhập).</p>
+        <h4>Thêm lỗi mới phát sinh</h4>
+        <label>Tên lỗi</label>
+        <input type="text" id="newViolName" placeholder="Ví dụ: Mang đồ ăn vào lớp">
+        <label>Tên ngắn (xuất Excel)</label>
+        <input type="text" id="newViolShort" placeholder="Ví dụ: mang đồ ăn vào lớp">
+        <div class="flex">
+          <span><label>Mục</label>
+            <select id="newViolMuc"><option>1</option><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option><option>7</option></select></span>
+          <span><label>Nguồn</label>
+            <select id="newViolSource"><option value="BOTH">TNXK + SĐB</option><option value="TNXK">TNXK</option><option value="SDB">SĐB</option></select></span>
+          <span><label>Tính theo</label>
+            <select id="newViolPer"><option value="student">học sinh</option><option value="lan">lần/lớp</option><option value="tiet">tiết</option></select></span>
+          <span><label>Điểm trừ</label>
+            <input type="number" id="newViolPoints" value="-5" style="width:90px"></span>
+        </div>
+        <button class="btn primary" id="btnAddViol">➕ Thêm lỗi</button>
+        <p class="err" id="addViolErr"></p>
+        <p class="muted" id="addViolOk"></p>
         <div id="violAdminList"></div>
         <button class="btn primary" id="btnSaveViol">Lưu bảng điểm trừ</button>
         <p class="err" id="violErr"></p>
