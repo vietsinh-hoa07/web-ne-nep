@@ -251,7 +251,9 @@ function setupOnthiSections() {
     const h = card.querySelector('h3');
     if (!h || h.dataset.otsec) return;
     h.dataset.otsec = String(i + 1);
-    h.dataset.baseTitle = `${i + 1}. ${h.textContent}`;
+    // Tiêu đề trong HTML đã có số sẵn (vd "1. 🎓 ...") — bỏ số cũ trước
+    // khi gắn số theo thứ tự thẻ, tránh đánh số hai lần "1. 1. ...".
+    h.dataset.baseTitle = `${i + 1}. ${h.textContent.replace(/^\s*\d+\.\s*/, '')}`;
     h.textContent = h.dataset.baseTitle;
     const body = document.createElement('div');
     body.hidden = true;
