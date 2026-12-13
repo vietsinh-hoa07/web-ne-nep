@@ -1347,7 +1347,17 @@ const handler = async (req, res) => {
           items.sort((a, b) => a.week - b.week);
           return { name: s.name, count: items.length, points: items.reduce((t, i) => t + i.points, 0), items };
         }).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'vi'));
-        return send(res, 200, { week, gvcn: cls.gvcn, row, entries, cumulative, bonus, students });
+        // Chưa có danh sách toàn trường (chờ BGH đồng ý) thì hiện tên +
+        // số lần vi phạm tổng hợp từ phiếu như mục HS vi phạm nhiều lần
+        // (bạn chốt 13/12/2026) — GVCN đăng kí tài khoản mới xem được.
+        const studentsOut = roster.length ? students
+          : frequentViolators(db, latestWeek, 1)
+            .filter((r) => r.lop === lop)
+            .map((r) => ({
+              name: r.name, count: r.count, points: Math.round(r.points * 10) / 10,
+              items: (r.weekDetails || []).map((d) => ({ week: d.week, violation: d.names.join(', '), points: null })),
+            }));
+        return send(res, 200, { week, gvcn: cls.gvcn, row, entries, cumulative, bonus, students: studentsOut });
       }
       if (p === '/api/public/school-week' && req.method === 'GET') {
         // Kết quả TOÀN TRƯỜNG của tuần mới nhất có phiếu — cho GVCN đối chiếu
