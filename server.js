@@ -679,6 +679,18 @@ function userPerms(u) {
   if (p.length) return p;
   return u.role === 'onthi' || u.role === 'manager' ? ['onthi', 'reports'] : [];
 }
+function deviceOf(req) {
+  const ua = String(req.headers['user-agent'] || '');
+  const os = /Android/i.test(ua) ? 'Android' : /iPhone|iPad/i.test(ua) ? 'iPhone/iPad' : /Windows/i.test(ua) ? 'Windows' : /Macintosh/i.test(ua) ? 'Mac' : 'Thiết bị khác';
+  const br = /Edg\//i.test(ua) ? 'Edge' : /Chrome\//i.test(ua) ? 'Chrome' : /Safari\//i.test(ua) ? 'Safari' : /Firefox\//i.test(ua) ? 'Firefox' : '';
+  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+  return { device: br ? `${os} · ${br}` : os, ip, ua: ua.slice(0, 200) };
+}
+function logAccess(db, req, entry) {
+  db.accessLog = db.accessLog || [];
+  db.accessLog.push({ ...entry, ...deviceOf(req), at: new Date().toISOString() });
+  if (db.accessLog.length > 1000) db.accessLog = db.accessLog.slice(-1000);
+}
 function publicUser(u) {
   return {
     id: u.id, username: u.username, displayName: u.displayName, role: u.role, lop: u.lop || null,
@@ -1217,6 +1229,8 @@ const handler = async (req, res) => {
           return send(res, 403, { error: 'Tài khoản GVCN đang chờ quản trị duyệt. Thầy/cô vui lòng chờ Ban nề nếp xác nhận rồi đăng nhập lại.' });
         }
         const pub = publicUser(user);
+        logAccess(db, req, { type: 'login', username: user.username, displayName: user.displayName, role: user.role, lop: user.lop || null });
+        await saveDB(db);
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Set-Cookie': `ne_nep_token=${issueSession(pub)}; HttpOnly; Path=/; SameSite=Lax` });
         return res.end(JSON.stringify({ ok: true, user: pub }));
       }
@@ -1307,9 +1321,7 @@ const handler = async (req, res) => {
         const viewer = await currentUser(req, db);
         const canSeeStudents = !!viewer && viewer.role === 'gvcn' && viewer.lop === lop; // quản trị cũng không xem lũy kế nếu không có TK GVCN (bạn chốt 13/12/2026)
         if (viewer && viewer.role === 'gvcn') {
-          db.accessLog = db.accessLog || [];
-          db.accessLog.push({ username: viewer.username, displayName: viewer.displayName, lop, week, at: new Date().toISOString() });
-          if (db.accessLog.length > 500) db.accessLog = db.accessLog.slice(-500);
+          logAccess(db, req, { type: 'view', username: viewer.username, displayName: viewer.displayName, role: 'gvcn', lop, week });
           await saveDB(db);
         }
         const classes = weekClasses(db, week);
@@ -2024,7 +2036,7 @@ const handler = async (req, res) => {
           return send(res, 200, { ok: true });
         }
         if (p === '/api/admin/access-log' && req.method === 'GET') {
-          return send(res, 200, { log: (db.accessLog || []).slice(-100).reverse() });
+          return send(res, 200, { log: (db.accessLog || []).slice(-300).reverse() });
         }
         if (p === '/api/admin/users' && req.method === 'POST') {
           const body = await readBody(req);
