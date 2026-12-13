@@ -141,7 +141,7 @@ async function lookup() {
   const studs = (data.students || []).filter((s) => s.count > 0);
   $('studentsCard').hidden = !(data.students || []).length;
   $('studentsBody').innerHTML = studs.length
-    ? studs.map((s) => `<div class="entry-row"><div><strong>${esc(s.name)}</strong> <span class="badge">${s.count} lần · ${s.points} điểm</span></div><div class="meta">${s.items.map((i) => `Tuần ${i.week}: ${esc(i.violation)} (${i.points})`).join(' · ')}</div></div>`).join('')
+    ? studs.map((s) => `<div class="entry-row"><div><strong>${esc(s.name)}</strong> <span class="badge">${s.count} lần · ${s.points} điểm</span></div><div class="meta">${s.items.map((i) => `Tuần ${i.week}: ${esc(i.violation)}${i.points == null ? '' : ` (${i.points})`}`).join(' · ')}</div></div>`).join('')
     : '<p class="muted">Chưa học sinh nào của lớp có vi phạm trong các tuần đã khoá.</p>';
   loadOnthi(lop, week);
 }
