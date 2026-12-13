@@ -248,6 +248,25 @@
         <div id="userList"></div>
       </div>
       <div class="card">
+        <h3>Tài khoản GVCN (trang tra cứu)</h3>
+        <p class="muted">GVCN tự đăng kí trên trang tra cứu, chờ bạn đối chiếu phân công chủ nhiệm rồi duyệt. Mỗi lớp chỉ một tài khoản đang hoạt động; GVCN chỉ xem được lớp mình, phiên xem 15 phút.</p>
+        <div id="gvcnList"></div>
+        <h4>Nhật kí truy cập gần đây</h4>
+        <div id="accessLogList"></div>
+      </div>
+      <div class="card">
+        <h3>Danh sách học sinh toàn trường</h3>
+        <p class="muted">Để lỗi gắn đúng học sinh cho GVCN xếp hạnh kiểm. Chỉ họ tên + lớp, mỗi dòng một em: <strong>Họ tên; Lớp</strong> (dán từ Excel hai cột cũng được).</p>
+        <p id="studentsCount" class="muted"></p>
+        <textarea id="studentsText" rows="6" placeholder="Nguyễn Văn An; 10A01&#10;Trần Thị Bình; 10A01"></textarea>
+        <div class="flex">
+          <button class="btn primary" id="btnStudentsBulk">⬇ Nạp danh sách học sinh</button>
+          <button class="btn" id="btnStudentsClear">Xoá toàn bộ danh sách</button>
+        </div>
+        <p class="err" id="studentsErr"></p>
+        <p class="muted" id="studentsOk"></p>
+      </div>
+      <div class="card">
         <h3>Sao lưu &amp; khôi phục dữ liệu</h3>
         <p class="muted">Dữ liệu phải giữ cả năm học mới tổng kết được. Hệ thống tự chụp một bản sao mỗi khi khoá tuần và 3 ngày một bản tự động (giữ 5 bản gần nhất ở danh sách dưới). Anh cũng nên thỉnh thoảng bấm "Tải file sao lưu" để giữ một bản ở máy mình, và gửi một bản qua cho em giữ hộ — có sự cố thì khôi phục lại từ các bản này.</p>
         <div class="flex">

@@ -3,6 +3,73 @@
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let weeksData = [];
+let me = null;
+let sessionTimer = null;
+
+// ----- Đăng nhập / đăng kí GVCN (bạn chốt 13/12/2026) -----
+async function checkMe() {
+  try {
+    const res = await fetch('/api/me');
+    if (!res.ok) return setLoggedOut();
+    const data = await res.json();
+    if (data.user.role !== 'gvcn' && data.user.role !== 'admin') return setLoggedOut();
+    me = data.user;
+    $('loginForm').hidden = true;
+    $('registerForm').hidden = true;
+    $('loggedInfo').hidden = false;
+    $('lookupCard').hidden = false;
+    $('meName').textContent = me.displayName;
+    $('meClass').textContent = me.role === 'admin' ? '(quản trị — mọi lớp)' : me.lop;
+    if (me.role === 'gvcn') {
+      $('classSelect').innerHTML = `<option value="${esc(me.lop)}">${esc(me.lop)}</option>`;
+      $('classSelect').disabled = true;
+      let left = 15 * 60;
+      clearInterval(sessionTimer);
+      const tick = () => {
+        $('sessionLeft').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+        if (left-- <= 0) { clearInterval(sessionTimer); setLoggedOut(); $('loginErr').textContent = 'Phiên xem 15 phút đã hết, thầy/cô đăng nhập lại giúp em.'; }
+      };
+      tick();
+      sessionTimer = setInterval(tick, 1000);
+    }
+  } catch { setLoggedOut(); }
+}
+function setLoggedOut() {
+  me = null;
+  clearInterval(sessionTimer);
+  $('loginForm').hidden = false;
+  $('loggedInfo').hidden = true;
+  $('lookupCard').hidden = true;
+  $('resultCard').hidden = true;
+  $('studentsCard').hidden = true;
+  $('onthiCard').hidden = true;
+}
+async function doLogin() {
+  $('loginErr').textContent = '';
+  const res = await fetch('/api/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: $('loginUser').value.trim(), password: $('loginPass').value }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { $('loginErr').textContent = data.error || 'Đăng nhập không được'; return; }
+  $('loginPass').value = '';
+  await loadWeeks().catch(() => {});
+  await checkMe();
+}
+async function doRegister() {
+  $('regErr').textContent = ''; $('regOk').textContent = '';
+  const res = await fetch('/api/public/gvcn-register', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      displayName: $('regName').value.trim(), lop: $('regClass').value,
+      username: $('regUser').value.trim().toLowerCase(), password: $('regPass').value,
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { $('regErr').textContent = data.error || 'Đăng kí không được'; return; }
+  $('regOk').textContent = 'Đăng kí thành công. Tài khoản đang chờ Ban nề nếp duyệt — thầy/cô chờ xác nhận rồi đăng nhập bằng tên và mật khẩu vừa đặt.';
+  $('regPass').value = '';
+}
 
 async function loadWeeks() {
   const res = await fetch('/api/public/weeks');
@@ -26,6 +93,7 @@ async function lookup() {
   const lop = $('classSelect').value;
   const res = await fetch(`/api/public/class-detail?week=${encodeURIComponent(week)}&lop=${encodeURIComponent(lop)}`);
   const data = await res.json().catch(() => ({}));
+  if (res.status === 401) { setLoggedOut(); $('loginErr').textContent = 'Phiên xem đã hết, thầy/cô đăng nhập lại giúp em.'; return; }
   if (!res.ok) { $('lookupErr').textContent = data.error || 'Không tra cứu được'; return; }
   const r = data.row;
   const sdbTotal = r.sdbPoints + (r.hasMuc8 ? (r.muc8Points ?? 0) : 0);
@@ -66,6 +134,12 @@ async function lookup() {
     ? cluster('TNXK', data.entries.filter((e) => e.source === 'TNXK'), '', 0)
       + cluster('Sổ đầu bài', data.entries.filter((e) => e.source === 'SDB'), muc8Row, r.hasMuc8 ? (r.muc8Points || 0) : 0)
     : '<p class="muted">Tuần này lớp chưa có vi phạm nào được ghi nhận.</p>') + bonusHtml;
+  // Vi phạm theo từng học sinh để xếp hạnh kiểm.
+  const studs = (data.students || []).filter((s) => s.count > 0);
+  $('studentsCard').hidden = !(data.students || []).length;
+  $('studentsBody').innerHTML = studs.length
+    ? studs.map((s) => `<div class="entry-row"><div><strong>${esc(s.name)}</strong> <span class="badge">${s.count} lần · ${s.points} điểm</span></div><div class="meta">${s.items.map((i) => `Tuần ${i.week}: ${esc(i.violation)} (${i.points})`).join(' · ')}</div></div>`).join('')
+    : '<p class="muted">Chưa học sinh nào của lớp có vi phạm trong các tuần đã khoá.</p>';
   loadOnthi(lop, week);
 }
 // ----- Vắng ôn thi TN của lớp THEO TUẦN đang xem (bạn chốt 10/12/2026 —
@@ -108,9 +182,30 @@ function showTcTab(id) {
   $('tabSchool').hidden = id !== 'school';
   if (id === 'school') loadSchool();
 }
-document.addEventListener('DOMContentLoaded', () => {
-  $('weekSelect').addEventListener('change', fillClasses);
+document.addEventListener('DOMContentLoaded', async () => {
+  $('weekSelect').addEventListener('change', () => { if (!me || me.role === 'admin') fillClasses(); });
   $('btnLookup').addEventListener('click', lookup);
+  $('btnLogin').addEventListener('click', doLogin);
+  $('btnRegister').addEventListener('click', doRegister);
+  $('btnLogout').addEventListener('click', async () => {
+    await fetch('/api/logout', { method: 'POST' }).catch(() => {});
+    setLoggedOut();
+  });
+  $('showRegister').addEventListener('click', async (e) => {
+    e.preventDefault();
+    $('loginForm').hidden = true;
+    $('registerForm').hidden = false;
+    try {
+      const data = await (await fetch('/api/public/classes')).json();
+      $('regClass').innerHTML = (data.classes || []).map((lop) => `<option value="${esc(lop)}">${esc(lop)}</option>`).join('');
+    } catch { /* giữ trống */ }
+  });
+  $('showLogin').addEventListener('click', (e) => {
+    e.preventDefault();
+    $('registerForm').hidden = true;
+    $('loginForm').hidden = false;
+  });
   document.querySelectorAll('[data-tctab]').forEach((b) => b.addEventListener('click', () => showTcTab(b.dataset.tctab)));
-  loadWeeks().catch(() => { $('lookupErr').textContent = 'Không tải được danh sách tuần.'; });
+  await loadWeeks().catch(() => { $('lookupErr').textContent = 'Không tải được danh sách tuần.'; });
+  await checkMe();
 });

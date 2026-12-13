@@ -56,6 +56,8 @@ async function boot() {
   state.currentNamHoc = b.currentNamHoc || '';
   state.reportNew = b.reportNew || 0;
   state.onthiFlags = b.onthiFlags || 0;
+  state.gvcnPending = b.gvcnPending || 0;
+  if (state.me.role === 'gvcn') { location.href = '/tra-cuu'; return; }
   $('loginView').hidden = true;
   $('appView').hidden = false;
   $('meName').textContent = state.me.displayName || state.me.username;
@@ -98,6 +100,7 @@ function buildTabs() {
   document.querySelectorAll('.tabbtn').forEach((btn) => btn.addEventListener('click', () => showTab(btn.dataset.tab)));
   updateReportBadge();
   updateOnthiBadge();
+  updateGvcnBadge();
 }
 // Chấm đỏ + số phản ánh CHƯA xử lý trên ô tab Phản ánh HS (chỉ admin có tab này)
 function updateReportBadge() {
@@ -1133,10 +1136,80 @@ async function importExcel() {
 }
 
 // ---------- Tài khoản (admin) ----------
-function buildUsersTab() { loadUsers(); }
+function updateGvcnBadge() {
+  const btn = document.querySelector('.tabbtn[data-tab="users"]');
+  if (!btn) return;
+  const old = btn.querySelector('.tabbadge');
+  if (old) old.remove();
+  if (state.gvcnPending > 0) btn.insertAdjacentHTML('beforeend', `<span class="tabbadge">${state.gvcnPending}</span>`);
+}
+async function loadAccessLog() {
+  try {
+    const data = await api('/api/admin/access-log');
+    $('accessLogList').innerHTML = data.log.length
+      ? data.log.slice(0, 30).map((x) => `<div class="entry-row"><div><strong>${esc(x.displayName)}</strong> (${esc(x.username)}) xem lớp <strong>${esc(x.lop)}</strong> tuần ${x.week}</div><div class="meta">${new Date(x.at).toLocaleString('vi-VN')}</div></div>`).join('')
+      : '<p class="muted">Chưa có lượt xem nào.</p>';
+  } catch { /* bỏ qua */ }
+}
+async function loadStudentsCount() {
+  try {
+    const data = await api('/api/admin/students');
+    $('studentsCount').textContent = `Đang có ${data.total} học sinh trong danh sách.`;
+  } catch { /* bỏ qua */ }
+}
+function buildUsersTab() {
+  loadUsers();
+  if (!state.studentsBound) {
+    state.studentsBound = true;
+    $('btnStudentsBulk').addEventListener('click', async () => {
+      $('studentsErr').textContent = ''; $('studentsOk').textContent = '';
+      const btn = $('btnStudentsBulk');
+      btn.disabled = true; btn.textContent = 'Đang nạp…';
+      try {
+        const d = await api('/api/admin/students/bulk', { method: 'POST', body: { text: $('studentsText').value } });
+        $('studentsOk').textContent = `Đã thêm ${d.added} học sinh · bỏ qua ${d.skipped} dòng trùng · ${d.errors} dòng lỗi. Tổng danh sách: ${d.total} học sinh.`;
+        $('studentsText').value = '';
+        loadStudentsCount();
+      } catch (e) { $('studentsErr').textContent = e.message; }
+      btn.disabled = false; btn.textContent = '⬇ Nạp danh sách học sinh';
+    });
+    $('btnStudentsClear').addEventListener('click', async () => {
+      if (!confirm('Xoá toàn bộ danh sách học sinh?')) return;
+      try { await api('/api/admin/students', { method: 'DELETE' }); loadStudentsCount(); }
+      catch (e) { $('studentsErr').textContent = e.message; }
+    });
+  }
+}
 async function loadUsers() {
   const data = await api('/api/admin/users');
-  $('userList').innerHTML = data.users.length ? data.users.map((u) => `
+  const staff = data.users.filter((u) => u.role !== 'gvcn');
+  const gvcns = data.users.filter((u) => u.role === 'gvcn');
+  state.gvcnPending = gvcns.filter((u) => !u.approved).length;
+  updateGvcnBadge();
+  $('gvcnList').innerHTML = gvcns.length ? gvcns.map((u) => `
+    <div class="entry-row"><strong>${esc(u.displayName)}</strong> · ${esc(u.username)} · lớp <strong>${esc(u.lop || '')}</strong> · ${u.approved ? '<strong style="color:#16a34a">Đã duyệt</strong>' : '<strong style="color:#dc2626">Chờ duyệt</strong>'} ${u.active ? '' : '· <span class="err">ĐÃ THU HỒI</span>'}
+      <div class="flex">
+        ${u.approved ? '' : `<button class="btn small primary" data-gvcn-approve="${u.id}">Duyệt</button>`}
+        <button class="btn small" data-gvcn-class="${u.id}">Gắn lại lớp</button>
+        <button class="btn small" data-reset="${u.id}">Đặt lại mật khẩu</button>
+        <button class="btn small" data-toggle="${u.id}">${u.active ? 'Thu hồi quyền' : 'Mở lại quyền'}</button>
+        <button class="btn small danger" data-deluser="${u.id}">Xóa</button>
+      </div></div>`).join('') : '<p class="muted">Chưa có GVCN nào đăng kí.</p>';
+  document.querySelectorAll('[data-gvcn-approve]').forEach((b) => b.addEventListener('click', async () => {
+    try { await api(`/api/admin/users/${b.dataset.gvcnApprove}`, { method: 'PATCH', body: { approved: true } }); }
+    catch (e) { alert(e.message); }
+    loadUsers();
+  }));
+  document.querySelectorAll('[data-gvcn-class]').forEach((b) => b.addEventListener('click', async () => {
+    const u = data.users.find((x) => x.id === b.dataset.gvcnClass);
+    const val = prompt(`Gắn tài khoản ${u.displayName} với lớp chủ nhiệm nào? (vd: 10A01)`, u.lop || '');
+    if (!val) return;
+    try { await api(`/api/admin/users/${u.id}`, { method: 'PATCH', body: { lop: val.trim().toUpperCase() } }); }
+    catch (e) { alert(e.message); }
+    loadUsers();
+  }));
+  loadAccessLog(); loadStudentsCount();
+  $('userList').innerHTML = staff.length ? staff.map((u) => `
     <div class="entry-row"><strong>${esc(u.displayName)}</strong> · ${esc(u.username)} · ${(u.perms && u.perms.length) ? `<strong>${esc(permLabel(u.perms))}</strong>` : `TNXK · khối: <strong>${(u.khoi || []).join(', ') || 'chưa gán'}</strong> · nguồn: <strong>${(u.nguon && u.nguon.length ? u.nguon : ['TNXK', 'SDB']).join(', ')}</strong>`} ${u.active ? '' : '· <span class="err">ĐÃ KHÓA</span>'}
       <div class="flex">
         <button class="btn small" data-toggle="${u.id}">${u.active ? 'Khóa' : 'Mở khóa'}</button>

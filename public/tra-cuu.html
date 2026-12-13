@@ -23,7 +23,38 @@
     <button class="tabbtn" data-tctab="school"><svg viewBox="0 0 24 24"><path d="M12 3.2 2.8 8h18.4L12 3.2z" fill="#EF4444"/><rect x="5" y="8" width="14" height="8.6" fill="#FDE68A"/><rect x="10.2" y="11.8" width="3.6" height="4.8" fill="#F59E0B"/><circle cx="12" cy="9.9" r="1.3" fill="#0284C7"/><rect x="3" y="16.6" width="18" height="2.1" rx="1" fill="#0EA5E9"/><path d="M12 3.2V1.2" stroke="#B45309" stroke-width="1.6"/><path d="M12 1.2h3l-1 1.2 1 1.2h-3z" fill="#22C55E"/></svg><span>Kết quả toàn trường</span></button>
   </nav>
   <div id="tabLookup">
-    <div class="card">
+    <div class="card" id="authCard">
+      <h3>Đăng nhập GVCN</h3>
+      <p class="muted">Chi tiết vi phạm có tên học sinh chỉ GVCN của lớp xem được. Mỗi lần đăng nhập xem trong 15 phút, hết giờ tự khóa.</p>
+      <div id="loginForm">
+        <label>Tên đăng nhập</label>
+        <input id="loginUser" autocomplete="username" autocapitalize="none">
+        <label>Mật khẩu</label>
+        <input id="loginPass" type="password" autocomplete="current-password">
+        <button class="btn primary" id="btnLogin">Đăng nhập</button>
+        <p class="err" id="loginErr"></p>
+        <p class="muted">Chưa có tài khoản? <a href="#" id="showRegister">Đăng kí tài khoản GVCN</a></p>
+      </div>
+      <div id="registerForm" hidden>
+        <label>Họ tên thầy/cô</label>
+        <input id="regName" autocomplete="name">
+        <label>Lớp chủ nhiệm</label>
+        <select id="regClass"></select>
+        <label>Tên đăng nhập (viết thường, không dấu)</label>
+        <input id="regUser" autocomplete="username" autocapitalize="none">
+        <label>Mật khẩu (ít nhất 6 kí tự)</label>
+        <input id="regPass" type="password" autocomplete="new-password">
+        <button class="btn primary" id="btnRegister">Đăng kí</button>
+        <p class="err" id="regErr"></p>
+        <p class="muted" id="regOk"></p>
+        <p class="muted"><a href="#" id="showLogin">Đã có tài khoản — đăng nhập</a></p>
+      </div>
+      <div id="loggedInfo" hidden>
+        <p>Xin chào <strong id="meName"></strong> — lớp <strong id="meClass"></strong>. Phiên xem còn <strong id="sessionLeft">15:00</strong>.</p>
+        <button class="btn" id="btnLogout">Đăng xuất</button>
+      </div>
+    </div>
+    <div class="card" id="lookupCard" hidden>
       <label>Chọn tuần</label>
       <select id="weekSelect"></select>
       <label>Chọn lớp</label>
@@ -36,6 +67,10 @@
       <p id="resultSummary"></p>
       <h4>Chi tiết từng vi phạm</h4>
       <div id="resultEntries"></div>
+    </div>
+    <div class="card" id="studentsCard" hidden>
+      <h3>Vi phạm theo từng học sinh (lũy kế các tuần đã khoá)</h3>
+      <div id="studentsBody"></div>
     </div>
     <div class="card" id="onthiCard" hidden>
       <h3 id="onthiTitle">Vắng ôn thi TN</h3>
