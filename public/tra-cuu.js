@@ -94,7 +94,7 @@ function fillClasses() {
 }
 async function showResultInOverlay() {
   await lookup();
-  const parts = ['resultCard', 'studentsCard', 'onthiCard']
+  const parts = ['studentsCard']
     .filter((id) => !$(id).hidden)
     .map((id) => `<div class="card" style="margin-top:12px">${$(id).innerHTML}</div>`);
   $('overlayResult').innerHTML = parts.join('') || '<p class="muted">Chưa có kết quả để hiện.</p>';
