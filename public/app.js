@@ -464,6 +464,17 @@ function buildClassGrid() {
 function applicableViolations() {
   return state.violations.filter((v) => v.source === 'BOTH' || v.source === state.source);
 }
+// Trong từng Mục, lỗi xếp theo thứ tự bảng chữ cái tiếng Việt theo tên lỗi;
+// riêng "Lỗi khác" (tự nhập) luôn ở cuối Mục đó (bạn dặn 13/12/2026).
+// Chỉ nhận diện lỗi khác qua cờ manual / tên "Lỗi (phát sinh) khác" — không
+// bắt các lỗi có chữ "khác" trong tên như "Ngồi sang hàng lớp khác".
+const isOtherViol = (v) => !!v.manual || /lỗi\s+(phát\s+sinh\s+)?khác/i.test(v.name || '');
+const cmpViolName = (a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'vi');
+const sortViolAlpha = (list) => [...list].sort((a, b) =>
+  (isOtherViol(a) - isOtherViol(b)) || cmpViolName(a, b));
+// Danh sách phẳng: Mục tăng dần, trong Mục theo bảng chữ cái, lỗi khác cuối Mục.
+const sortViolByMuc = (list) => [...list].sort((a, b) =>
+  ((a.muc ?? 99) - (b.muc ?? 99)) || (isOtherViol(a) - isOtherViol(b)) || cmpViolName(a, b));
 // Nguồn tài khoản hiện tại được phép nhập (admin: cả hai). Bạn nào chỉ được
 // giao một nguồn thì form chỉ hiện đúng nguồn đó, không thấy nhóm lỗi còn lại.
 function allowedSources() {
@@ -489,12 +500,14 @@ function buildViolations() {
   }
   const chipHtml = (v) => `
       <button class="violchip ${state.violationId === v.id ? 'sel' : ''}" data-vid="${v.id}">${esc(v.name)} <span class="pts">${v.points == null ? 'đặc biệt' : (v.manual ? 'tự nhập' : v.points)}</span></button>`;
-  const groupsHtml = [...groups.entries()].map(([muc, list]) => `
+  const groupsHtml = [...groups.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([muc, list]) => `
     <div class="muc-title">Mục ${muc}</div>
-    <div class="violchips">${list.map(chipHtml).join('')}
+    <div class="violchips">${sortViolAlpha(list).map(chipHtml).join('')}
     </div>`).join('') + (others.length ? `
     <div class="muc-title">Lỗi khác</div>
-    <div class="violchips">${others.map(chipHtml).join('')}
+    <div class="violchips">${sortViolAlpha(others).map(chipHtml).join('')}
     </div>` : '') + `
     <div class="muc-title">Điểm cộng</div>
     <div class="violchips"><button class="violchip ${state.violationId === '__bonus__' ? 'sel' : ''}" data-vid="__bonus__">Điểm cộng phong trào <span class="pts">cộng điểm</span></button></div>`;
@@ -928,7 +941,10 @@ function renderDrafts() {
   $('btnApproveSure').disabled = !state.drafts.some((d) => !d.unsure);
   if (!state.drafts.length) { wrap.innerHTML = '<p class="muted">Chưa có dòng nào đang chờ duyệt.</p>'; return; }
   const classOpts = (sel) => state.classes.map((c) => `<option value="${esc(c.lop)}" ${c.lop === sel ? 'selected' : ''}>${esc(c.lop)}</option>`).join('');
-  const violOpts = (sel) => state.violations.map((v) => `<option value="${v.id}" ${v.id === sel ? 'selected' : ''}>${esc(v.name)} (${v.points == null ? 'đặc biệt' : v.points})</option>`).join('');
+  // Ô chọn lỗi: Mục tăng dần, trong Mục theo bảng chữ cái; Lỗi khác cuối cùng.
+  const violOpts = (sel) => sortViolByMuc(state.violations.filter((v) => !v.manual))
+    .concat(sortViolAlpha(state.violations.filter((v) => v.manual)))
+    .map((v) => `<option value="${v.id}" ${v.id === sel ? 'selected' : ''}>${esc(v.name)} (${v.points == null ? 'đặc biệt' : v.points})</option>`).join('');
   wrap.innerHTML = state.drafts.map((d) => {
     const v = state.violations.find((x) => x.id === d.violationId);
     const warn = d.unsure ? `<div class="warn">⚠ Cần xem lại${d.aiReason ? `: ${esc(d.aiReason)}` : ''}</div>` : '';
@@ -1453,7 +1469,10 @@ async function addClass() {
 function buildViolationsTab() {
   const srcLabel = { BOTH: 'TNXK + SĐB', TNXK: 'TNXK', SDB: 'SĐB' };
   const perLabel = { student: 'theo học sinh', lan: 'theo lần/lớp', tiet: 'theo tiết', gio: 'theo giờ', count: 'theo số đếm' };
-  $('violAdminList').innerHTML = state.violations.map((v, i) => `
+  // Hiển thị Mục tăng dần + bảng chữ cái trong Mục (lỗi khác cuối Mục);
+  // data-vi giữ chỉ số gốc để saveViolations() đọc đúng ô.
+  $('violAdminList').innerHTML = sortViolByMuc(state.violations.map((v, i) => ({ ...v, _i: i })))
+    .map((v) => { const i = v._i; return `
     <div class="viol-item">
       <div class="viol-head">
         <span class="badge">Mục ${v.muc}</span>
@@ -1466,7 +1485,7 @@ function buildViolationsTab() {
       <input type="text" data-vi="${i}" data-f="name" value="${esc(v.name)}">
       <label>Tên ngắn (xuất Excel)</label>
       <input type="text" data-vi="${i}" data-f="short" value="${esc(v.short || '')}">
-    </div>`).join('');
+    </div>`; }).join('');
 }
 async function saveViolations() {
   $('violErr').textContent = '';
