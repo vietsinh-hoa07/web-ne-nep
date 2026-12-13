@@ -18,6 +18,7 @@ async function checkMe() {
     $('registerForm').hidden = true;
     $('loggedInfo').hidden = false;
     $('lookupCard').hidden = false;
+    $('lookupHint').hidden = true;
     $('meName').textContent = me.displayName;
     $('meClass').textContent = me.role === 'admin' ? '(quản trị — mọi lớp)' : me.lop;
     if (me.role === 'gvcn') {
@@ -40,6 +41,7 @@ function setLoggedOut() {
   $('loginForm').hidden = false;
   $('loggedInfo').hidden = true;
   $('lookupCard').hidden = true;
+  $('lookupHint').hidden = false;
   $('resultCard').hidden = true;
   $('studentsCard').hidden = true;
   $('onthiCard').hidden = true;
@@ -55,6 +57,7 @@ async function doLogin() {
   $('loginPass').value = '';
   await loadWeeks().catch(() => {});
   await checkMe();
+  if (me) showTcTab('lookup');
 }
 async function doRegister() {
   $('regErr').textContent = ''; $('regOk').textContent = '';
@@ -180,6 +183,7 @@ function showTcTab(id) {
   document.querySelectorAll('[data-tctab]').forEach((b) => b.classList.toggle('active', b.dataset.tctab === id));
   $('tabLookup').hidden = id !== 'lookup';
   $('tabSchool').hidden = id !== 'school';
+  $('tabGvcn').hidden = id !== 'gvcn';
   if (id === 'school') loadSchool();
 }
 document.addEventListener('DOMContentLoaded', async () => {
