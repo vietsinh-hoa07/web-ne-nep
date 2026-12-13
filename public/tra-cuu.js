@@ -195,6 +195,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('weekSelect').addEventListener('change', () => { if (!me || me.role === 'admin') fillClasses(); lookup(); });
   $('classSelect').addEventListener('change', lookup);
   $('btnLogin').addEventListener('click', doLogin);
+  document.querySelectorAll('[data-eye]').forEach((b) => b.addEventListener('click', () => {
+    const inp = $(b.dataset.eye);
+    inp.type = inp.type === 'password' ? 'text' : 'password';
+    b.textContent = inp.type === 'password' ? '👁' : '🙈';
+  }));
   $('btnChangePass').addEventListener('click', async () => {
     $('changePassErr').textContent = ''; $('changePassOk').textContent = '';
     const res = await fetch('/api/change-password', {

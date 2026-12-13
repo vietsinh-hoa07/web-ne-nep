@@ -66,17 +66,18 @@
         <label>Tên đăng nhập</label>
         <input id="loginUser" autocomplete="username" autocapitalize="none">
         <label>Mật khẩu</label>
-        <input id="loginPass" type="password" autocomplete="current-password">
+        <div class="flex" style="flex-wrap:nowrap"><input id="loginPass" type="password" autocomplete="current-password"><button type="button" class="btn" data-eye="loginPass" aria-label="Hiện mật khẩu" style="padding:8px 12px">👁</button></div>
         <button class="btn primary" id="btnLogin">Đăng nhập</button>
         <p class="err" id="loginErr"></p>
         <p class="muted">Chưa có tài khoản? Thầy/cô liên hệ Ban nề nếp để được cấp.</p>
       </div>
       <div id="loggedInfo" hidden>
         <p>Xin chào <strong id="meName"></strong> — lớp <strong id="meClass"></strong>. Phiên xem còn <strong id="sessionLeft">15:00</strong>.</p>
+        <p class="muted">Đổi mật khẩu không bắt buộc — thầy/cô đóng cửa sổ này (✕) là xem được luôn. Muốn đổi thì nhập ở dưới.</p>
         <label>Mật khẩu hiện tại</label>
-        <input id="oldPass" type="password" autocomplete="current-password">
+        <div class="flex" style="flex-wrap:nowrap"><input id="oldPass" type="password" autocomplete="current-password"><button type="button" class="btn" data-eye="oldPass" aria-label="Hiện mật khẩu" style="padding:8px 12px">👁</button></div>
         <label>Mật khẩu mới (ít nhất 5 ký tự)</label>
-        <input id="newPass" type="password" autocomplete="new-password">
+        <div class="flex" style="flex-wrap:nowrap"><input id="newPass" type="password" autocomplete="new-password"><button type="button" class="btn" data-eye="newPass" aria-label="Hiện mật khẩu" style="padding:8px 12px">👁</button></div>
         <button class="btn" id="btnChangePass">Đổi mật khẩu</button>
         <button class="btn" id="btnLogout">Đăng xuất</button>
         <p class="err" id="changePassErr"></p>
