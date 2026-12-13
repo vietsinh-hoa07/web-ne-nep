@@ -20,6 +20,7 @@ async function checkMe() {
     $('lookupCard').hidden = false;
     $('meName').textContent = me.displayName;
     $('meClass').textContent = me.role === 'admin' ? '(quản trị — mọi lớp)' : me.lop;
+    if (me.role === 'admin') $('sessionLeft').textContent = 'không giới hạn (quản trị)';
     if (me.role === 'gvcn') {
       $('classSelect').innerHTML = `<option value="${esc(me.lop)}">${esc(me.lop)}</option>`;
       $('classSelect').disabled = true;
@@ -97,7 +98,7 @@ async function showResultInOverlay() {
   const parts = ['studentsCard']
     .filter((id) => !$(id).hidden)
     .map((id) => `<div class="card" style="margin-top:12px">${$(id).innerHTML}</div>`);
-  $('overlayResult').innerHTML = parts.join('') || '<p class="muted">Chưa có kết quả để hiện.</p>';
+  $('overlayResult').innerHTML = parts.join('') || '<p class="muted">Thầy/cô chọn lớp ở ngoài trước rồi ấn Bỏ qua để xem lỗi lũy kế.</p>';
   $('overlayResult').scrollIntoView({ behavior: 'smooth' });
 }
 async function lookup() {
