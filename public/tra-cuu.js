@@ -85,6 +85,7 @@ function fillClasses() {
   if (cur) $('classSelect').value = cur;
 }
 async function showResultInOverlay() {
+  $('overlayResult').innerHTML = '<p class="muted" style="margin-top:12px"><span class="spinner" style="border-color:rgba(3,105,161,.3);border-top-color:#0369a1"></span>Đang tải, thầy/cô chờ một chút…</p>';
   const keep = $('classSelect').value;
   if (me && me.lop) $('classSelect').value = me.lop;
   await lookup();
