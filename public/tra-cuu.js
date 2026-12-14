@@ -15,6 +15,7 @@ async function checkMe() {
     if (data.user.role !== 'gvcn') return setLoggedOut(); // quản trị xem như khách, muốn xem lũy kế phải đăng nhập TK GVCN
     me = data.user;
     $('loginForm').hidden = true;
+    $('securityNote').hidden = true;
     $('loggedInfo').hidden = false;
     $('authTitle').textContent = me.role === 'gvcn' ? `Lỗi lũy kế của học sinh — Lớp ${me.lop}` : 'Lỗi lũy kế của học sinh';
     $('lookupCard').hidden = false;
@@ -28,6 +29,7 @@ function setLoggedOut() {
   me = null;
   clearInterval(sessionTimer);
   $('loginForm').hidden = false;
+  $('securityNote').hidden = false;
   $('loggedInfo').hidden = true;
   $('authTitle').textContent = 'Đăng nhập GVCN';
   $('overlayResult').innerHTML = '';
