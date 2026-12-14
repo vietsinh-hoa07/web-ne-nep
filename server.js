@@ -1218,7 +1218,7 @@ const handler = async (req, res) => {
         const username = String(body.username || '').trim();
         const password = String(body.password || '');
         if ((username === '' || username.toLowerCase() === 'admin') && password === ADMIN_PASSWORD) {
-          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Set-Cookie': `ne_nep_token=${issueSession(SUPER_ADMIN)}; HttpOnly; Path=/; SameSite=Lax${req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''}` });
+          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Set-Cookie': `ne_nep_token=${issueSession(SUPER_ADMIN)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=2592000${req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''}` });
           return res.end(JSON.stringify({ ok: true, user: SUPER_ADMIN }));
         }
         const user = db.users.find((u) => u.username.toLowerCase() === username.toLowerCase());
@@ -1231,7 +1231,7 @@ const handler = async (req, res) => {
         const pub = publicUser(user);
         logAccess(db, req, { type: 'login', username: user.username, displayName: user.displayName, role: user.role, lop: user.lop || null });
         await saveDB(db);
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Set-Cookie': `ne_nep_token=${issueSession(pub)}; HttpOnly; Path=/; SameSite=Lax${req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''}` });
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Set-Cookie': `ne_nep_token=${issueSession(pub)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=2592000${req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''}` });
         return res.end(JSON.stringify({ ok: true, user: pub }));
       }
       if (p === '/api/logout' && req.method === 'POST') {
