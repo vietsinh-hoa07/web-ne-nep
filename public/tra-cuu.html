@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="GVCN">
 <meta name="theme-color" content="#0369A1">
 <link rel="stylesheet" href="/style.css">
-</head>
+<style>#lookupErr:empty{display:none}</style></head>
 <body>
 <header class="brand">
   <h1>Tra cứu kết quả nề nếp</h1>
@@ -28,7 +28,7 @@
       <select id="weekSelect"></select>
       <label>Chọn lớp</label>
       <select id="classSelect"></select>
-      <p class="err" id="lookupErr"></p>
+      <p class="err" id="lookupErr" style="margin:0"></p>
       <p class="muted" id="lookupLoading" hidden><span class="spinner" style="border-color:rgba(3,105,161,.3);border-top-color:#0369a1"></span>Đang tải, thầy/cô chờ một chút…</p>
     </div>
     <div class="card" id="resultCard" hidden>

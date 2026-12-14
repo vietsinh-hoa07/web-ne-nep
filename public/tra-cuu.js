@@ -141,7 +141,7 @@ async function lookup() {
     ? cluster('TNXK', data.entries.filter((e) => e.source === 'TNXK'), '', 0)
       + cluster('Sổ đầu bài', data.entries.filter((e) => e.source === 'SDB'), muc8Row, r.hasMuc8 ? (r.muc8Points || 0) : 0)
     : '<p class="muted">Tuần này lớp chưa có vi phạm nào được ghi nhận.</p>') + bonusHtml
-    + (data.cumulative ? `<p style="color:#0369A1;font-weight:700;text-transform:uppercase;margin-top:14px">Tổng điểm đến hết tuần ${data.cumulative.upto}: <strong style="color:#dc2626">${data.cumulative.total}</strong> · Vị thứ toàn trường: <strong style="color:#dc2626">${data.cumulative.rank}</strong></p>` : '');
+    + (data.cumulative ? `<p style="color:#0369A1;font-weight:700;text-transform:uppercase;margin-top:14px;background:#dcfce7;padding:10px 12px;border-radius:10px">Tổng điểm đến hết tuần ${data.cumulative.upto}: <strong style="color:#dc2626">${data.cumulative.total}</strong> · Vị thứ toàn trường: <strong style="color:#dc2626">${data.cumulative.rank}</strong></p>` : '');
   // Vi phạm theo từng học sinh để xếp hạnh kiểm.
   const studs = (data.students || []).filter((s) => s.count > 0);
   $('studentsCard').hidden = !(data.students || []).length;
