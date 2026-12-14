@@ -1295,6 +1295,7 @@ function buildUsersTab() {
       document.querySelectorAll('[data-acctab]').forEach((x) => x.classList.toggle('active', x === b));
       $('accTnxk').hidden = b.dataset.acctab !== 'tnxk';
       $('accGvcn').hidden = b.dataset.acctab !== 'gvcn';
+      $('backupTitle').textContent = (b.dataset.acctab === 'gvcn' ? '6' : '4') + '. Sao lưu & khôi phục dữ liệu';
     }));
     $('btnMgrCreate').addEventListener('click', async () => {
       $('mgrErr').textContent = ''; $('mgrOk').textContent = '';
