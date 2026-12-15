@@ -288,6 +288,7 @@ async function loadOnthiAdmin() {
     $('otFilterSubject').addEventListener('change', renderOnthiRoster);
     $('btnOtDay').addEventListener('click', loadOnthiDay);
     $('otWeek').addEventListener('input', updateOtWeekRange);
+    $('btnOtExportStudents').addEventListener('click', () => { window.location.href = '/api/admin/onthi/export-students'; });
     $('btnOtExportWeek').addEventListener('click', () => {
       const w = Number($('otWeek').value);
       if (w >= 1) window.location.href = `/api/admin/onthi/export-week?week=${w}`;
