@@ -314,9 +314,17 @@ async function loadOnthiAdmin() {
     $('otLop').innerHTML = [...lopSet].sort().map((lop) => `<option value="${esc(lop)}">${esc(lop)}</option>`).join('');
     $('otSubjects').innerHTML = state.onthiSubjects.map((m) => {
       const groups = [...new Set(state.onthiStudents.flatMap((s) => (s.subjects || []).filter((x) => x.subject === m).map((x) => x.group)))].sort();
-      const opts = (groups.length ? groups : [m]).map((g) => `<option value="${esc(g)}">${esc(g)}</option>`).join('');
+      const opts = (groups.length ? groups : [m]).map((g) => `<option value="${esc(g)}">${esc(g)}</option>`).join('') + '<option value="__new__">＋ Nhóm mới…</option>';
       return `<span style="display:flex;align-items:center;gap:5px"><label style="display:flex;align-items:center;gap:5px;margin:0"><input type="checkbox" class="ot-subj" value="${esc(m)}" style="width:18px;height:18px"> ${esc(m)}</label><select class="ot-group" data-for="${esc(m)}" style="width:auto;padding:3px 6px">${opts}</select></span>`;
     }).join('');
+    document.querySelectorAll('.ot-group').forEach((sel) => sel.addEventListener('change', () => {
+      if (sel.value !== '__new__') return;
+      const name = (prompt('Tên nhóm ôn mới (ví dụ: Toán 4):') || '').trim();
+      if (!name) { sel.selectedIndex = 0; return; }
+      const opt = document.createElement('option'); opt.value = name; opt.textContent = name;
+      sel.insertBefore(opt, sel.lastElementChild); sel.value = name;
+      const cb = document.querySelector(`.ot-subj[value="${sel.dataset.for}"]`); if (cb) cb.checked = true;
+    }));
     $('otFilterSubject').innerHTML = '<option value="">Tất cả các môn</option>' + state.onthiSubjects.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
     renderOnthiFlags();
     renderOnthiRoster();
