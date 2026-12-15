@@ -388,6 +388,51 @@ function onthiWeekRange(week) {
   const iso = (d) => d.toISOString().slice(0, 10);
   return { from: iso(from), to: iso(to) };
 }
+
+async function exportOnthiStudents() {
+  const ExcelJS = require('exceljs');
+  const students = await loadOnthiStudents();
+  const wb = new ExcelJS.Workbook();
+  const font = (bold) => ({ name: 'Times New Roman', size: 12, bold: !!bold });
+  const byName = (a, b) => a.name.localeCompare(b.name, 'vi');
+  // Sheet 1: danh sách theo nhóm ôn (Toán 1, Toán 2, ...)
+  const ws1 = wb.addWorksheet('Theo nhom on');
+  ws1.columns = [{ width: 8 }, { width: 32 }, { width: 10 }];
+  const t1 = ws1.addRow(['DANH SÁCH HỌC SINH ÔN THI TN THEO NHÓM ÔN']);
+  t1.font = { name: 'Times New Roman', size: 13, bold: true };
+  ws1.mergeCells('A1:C1');
+  const groups = new Map();
+  for (const st of students) for (const x of st.subjects || []) {
+    const g = x.group || x.subject;
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(st);
+  }
+  for (const g of [...groups.keys()].sort((a, b) => a.localeCompare(b, 'vi', { numeric: true }))) {
+    const list = groups.get(g).sort((a, b) => a.lop.localeCompare(b.lop) || byName(a, b));
+    const gh = ws1.addRow([`${g} (${list.length} học sinh)`]);
+    gh.font = font(true);
+    ws1.mergeCells(`A${gh.number}:C${gh.number}`);
+    const head = ws1.addRow(['STT', 'Họ và tên', 'Lớp']);
+    head.eachCell((c) => { c.font = font(true); });
+    list.forEach((st, i) => { const r = ws1.addRow([i + 1, st.name, st.lop]); r.eachCell((c) => { c.font = font(false); }); });
+    ws1.addRow([]);
+  }
+  // Sheet 2: cả trường theo tên, môn 1/2/3
+  const ws2 = wb.addWorksheet('Ca truong theo ten');
+  ws2.columns = [{ width: 8 }, { width: 32 }, { width: 10 }, { width: 20 }, { width: 20 }, { width: 20 }];
+  const t2 = ws2.addRow(['DANH SÁCH HỌC SINH ÔN THI TN TOÀN TRƯỜNG']);
+  t2.font = { name: 'Times New Roman', size: 13, bold: true };
+  ws2.mergeCells('A1:F1');
+  const head2 = ws2.addRow(['STT', 'Họ và tên', 'Lớp', 'Môn 1', 'Môn 2', 'Môn 3']);
+  head2.eachCell((c) => { c.font = font(true); });
+  [...students].sort((a, b) => a.lop.localeCompare(b.lop) || byName(a, b)).forEach((st, i) => {
+    const subs = (st.subjects || []).map((x) => (x.group && x.group !== x.subject ? `${x.subject} (${x.group})` : x.subject));
+    const r = ws2.addRow([i + 1, st.name, st.lop, subs[0] || '', subs[1] || '', subs[2] || '']);
+    r.eachCell((c) => { c.font = font(false); });
+  });
+  return Buffer.from(await wb.xlsx.writeBuffer());
+}
+
 async function exportOnthiWeek(week) {
   const ExcelJS = require('exceljs');
   const { from, to } = onthiWeekRange(week);
@@ -2327,6 +2372,15 @@ const handler = async (req, res) => {
                 .map((x) => ({ name: x.s.name, lop: x.s.lop, loai: x.loai, lyDo: x.lyDo })),
             }));
           return send(res, 200, { sessions });
+        }
+        if (p === '/api/admin/onthi/export-students' && req.method === 'GET') {
+          const buf = await exportOnthiStudents();
+          res.writeHead(200, {
+            'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition': 'attachment; filename="DANH_SACH_HS_ON_THI_TN.xlsx"',
+            'Content-Length': buf.length,
+          });
+          return res.end(buf);
         }
         if (p === '/api/admin/onthi/export-week' && req.method === 'GET') {
           const week = Math.max(1, Math.min(60, Number(url.searchParams.get('week')) || 0));
