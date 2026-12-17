@@ -118,8 +118,29 @@ function buildTabs() {
   updateReportBadge();
   updateOnthiBadge();
   updateGvcnBadge();
+  startReportPoll();
 }
 // Chấm đỏ + số phản ánh CHƯA xử lý trên ô tab Phản ánh HS (chỉ admin có tab này)
+let reportPollStarted = false;
+function startReportPoll() {
+  if (reportPollStarted) return; reportPollStarted = true;
+  setInterval(async () => {
+    try {
+      const b = await api('/api/bootstrap');
+      const n = b.reportNew || 0;
+      if (n > state.reportNew) {
+        const el = document.createElement('div');
+        el.textContent = `Có ${n - state.reportNew} phản ánh học sinh mới — ấn để xem`;
+        el.style.cssText = 'position:fixed;left:12px;right:12px;bottom:16px;z-index:99;background:#dc2626;color:#fff;font-weight:700;text-align:center;padding:14px;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.3);cursor:pointer';
+        el.onclick = () => { el.remove(); showTab('reports'); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 30000);
+      }
+      state.reportNew = n; updateReportBadge();
+      state.onthiFlags = b.onthiFlags || 0; updateOnthiBadge();
+    } catch {}
+  }, 60000);
+}
 function updateReportBadge() {
   const btn = document.querySelector('#tabbar .tabbtn[data-tab="reports"]');
   if (!btn) return;
