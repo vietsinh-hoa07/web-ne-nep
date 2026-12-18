@@ -875,6 +875,7 @@ function reviewRowHtml(e) {
     <div>${esc(e.violationName)}${names}
       <span class="badge">${e.points == null ? 'chờ chốt' : e.points + ' điểm'}</span></div>
     <div class="meta">SL ${e.qty}${e.note ? ` · ${esc(e.note)}` : ''} · ${esc(e.createdByName || '')} · ${when}</div>
+    <div class="flex"><button class="btn small" data-review-edit="${e.id}">Sửa</button><button class="btn small danger" data-review-del="${e.id}">Xóa</button></div>
   </div>`;
 }
 function closeReview() {
@@ -898,7 +899,7 @@ async function openReview(lop) {
     $('reviewOvMeta').textContent = `${cls && cls.gvcn ? `GVCN: ${cls.gvcn} · ` : ''}${attTxt}`;
     const section = (title, list) => {
       const sum = list.reduce((s, e) => s + (e.points || 0), 0);
-      return `<h4 style="margin:12px 0 6px">${title} — ${list.length} lỗi · ${sum} điểm</h4>` +
+      return `<h4 style="margin:12px 0 6px">${title}</h4>` +
         (list.length ? list.map(reviewRowHtml).join('') : '<p class="muted">Không có lỗi nào.</p>');
     };
     const bonusHtml = (data.bonus || []).length
@@ -910,6 +911,17 @@ async function openReview(lop) {
       section('Sổ đầu bài', data.entries.filter((e) => e.source === 'SDB')) +
       bonusHtml +
       `<p style="margin-top:12px"><strong>Tổng điểm trừ của lớp tuần này: ${data.total}</strong></p>`;
+    document.querySelectorAll('[data-review-del]').forEach((b) => b.addEventListener('click', async () => {
+      if (!confirm('Xóa lỗi này?')) return;
+      try { await api(`/api/entries/${b.dataset.reviewDel}`, { method: 'DELETE' }); openReview(lop); loadMyEntries(); }
+      catch (e) { alert(e.message); }
+    }));
+    document.querySelectorAll('[data-review-edit]').forEach((b) => b.addEventListener('click', () => {
+      const e = data.entries.find((x) => x.id === b.dataset.reviewEdit);
+      if (!e) return;
+      state.reviewMode = false; syncReviewBtn(); closeReview(); applyReviewLock();
+      beginEditEntry(e);
+    }));
   } catch (e) {
     $('reviewOvMeta').textContent = '';
     $('reviewOvBody').innerHTML = `<p class="err">${esc(e.message)}</p>`;
