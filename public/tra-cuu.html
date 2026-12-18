@@ -46,6 +46,7 @@
       <div id="onthiBody"></div>
     </div>
     <nav class="tabbar tctabs" style="grid-template-columns:1fr;margin-top:12px">
+      <button class="tabbtn" id="btnActOpen"><span>Điểm danh ngoại khóa</span><span style="font-size:.82rem;font-weight:400;color:#475569">Điểm danh vắng các hoạt động ngoại khóa</span></button>
       <button class="tabbtn" data-tctab="gvcn"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="#F59E0B"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" fill="#0284C7"/></svg><span>GVCN</span><span style="font-size:.82rem;font-weight:400;color:#475569">Xem tất cả lỗi vi phạm của học sinh lớp mình</span></button>
     </nav>
   </div>
@@ -55,6 +56,25 @@
       <p class="muted" id="schoolLoading" hidden><span class="spinner" style="border-color:rgba(3,105,161,.3);border-top-color:#0369a1"></span>Đang tải, thầy/cô chờ một chút…</p>
       <div class="tablewrap"><table id="schoolTable"></table></div>
       <p class="err" id="schoolErr"></p>
+    </div>
+  </div>
+  <div id="actOverlay" style="display:none;position:fixed;inset:0;background:rgba(3,105,161,.45);z-index:60;align-items:flex-start;justify-content:center;padding:24px 14px;overflow:auto">
+    <div class="card" style="width:100%;max-width:480px;position:relative">
+      <button id="btnCloseAct" style="position:absolute;top:10px;right:12px;border:none;background:none;font-size:1.3rem;cursor:pointer;color:#0369a1" aria-label="Đóng">✕</button>
+      <h3>Điểm danh ngoại khóa</h3>
+      <label>Hoạt động</label>
+      <select id="actSelect"></select>
+      <label>Lớp</label>
+      <select id="actClass"></select>
+      <label>Vắng có phép (p)</label>
+      <input id="actP" type="number" min="0" max="60" value="0">
+      <label>Vắng không phép (kp)</label>
+      <input id="actKp" type="number" min="0" max="60" value="0">
+      <label>Tên học sinh vắng</label>
+      <textarea id="actNames" rows="2" placeholder="Ghi tên học sinh vắng"></textarea>
+      <button class="btn primary" id="btnActSave">Lưu điểm danh</button>
+      <p class="err" id="actErr2"></p>
+      <p id="actOk" style="color:#15803d;font-weight:700"></p>
     </div>
   </div>
   <div id="gvcnOverlay" style="display:none;position:fixed;inset:0;background:rgba(3,105,161,.45);z-index:60;align-items:flex-start;justify-content:center;padding:24px 14px;overflow:auto">

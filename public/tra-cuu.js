@@ -234,3 +234,34 @@ document.addEventListener('DOMContentLoaded', async () => {
   await checkMe();
   if (weeksData.length) lookup();
 });
+
+// Điểm danh ngoại khóa (18/12/2026): ai vào cũng điểm danh được.
+(function () {
+  const $id = (id) => document.getElementById(id);
+  if (!$id('btnActOpen')) return;
+  $id('btnActOpen').addEventListener('click', async () => {
+    $id('actOverlay').style.display = 'flex';
+    $id('actErr2').textContent = ''; $id('actOk').textContent = '';
+    try {
+      const r = await fetch('/api/public/activities').then((x) => x.json());
+      $id('actSelect').innerHTML = (r.activities || []).length
+        ? r.activities.map((a) => `<option value="${a.id}">${a.name} (lưu lỗi tuần ${a.week})</option>`).join('')
+        : '<option value="">Chưa có hoạt động nào</option>';
+      $id('actClass').innerHTML = '<option value="">Chọn lớp</option>' + (r.classes || []).map((c) => `<option>${c}</option>`).join('');
+    } catch { $id('actErr2').textContent = 'Không tải được danh sách hoạt động'; }
+  });
+  $id('btnCloseAct').addEventListener('click', () => { $id('actOverlay').style.display = 'none'; });
+  $id('btnActSave').addEventListener('click', async () => {
+    const btn = $id('btnActSave');
+    btn.disabled = true; btn.textContent = 'Đang lưu...';
+    $id('actErr2').textContent = ''; $id('actOk').textContent = '';
+    try {
+      const r = await fetch('/api/public/activities/attendance', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ activityId: $id('actSelect').value, lop: $id('actClass').value, p: $id('actP').value, kp: $id('actKp').value, names: $id('actNames').value }) }).then((x) => x.json());
+      if (r.error) throw new Error(r.error);
+      $id('actOk').textContent = `Đã lưu vắng lớp ${r.lop}, lỗi trừ vào tuần ${r.week}.`;
+      $id('actP').value = 0; $id('actKp').value = 0; $id('actNames').value = '';
+    } catch (e) { $id('actErr2').textContent = e.message; }
+    btn.disabled = false; btn.textContent = 'Lưu điểm danh';
+  });
+})();

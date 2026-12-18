@@ -160,7 +160,7 @@ function showTab(id) {
   document.querySelectorAll('#tabbar .tabbtn').forEach((b) => b.classList.toggle('active', b.dataset.tab === id));
   document.querySelectorAll('.tabpage').forEach((pg) => { pg.hidden = pg.id !== `tab-${id}`; });
   setupTabSections();
-  if (id === 'summary') loadSummary();
+  if (id === 'summary') { loadSummary(); loadActivities(); }
   if (id === 'cumulative') loadCumulative();
   if (id === 'users') loadSnapshots();
   if (id === 'reports') loadReports();
@@ -1693,6 +1693,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('bonusPoints').addEventListener('input', updatePointsPreview);
   $('btnImport').addEventListener('click', importExcel);
   $('btnClassDetail').addEventListener('click', loadClassDetail);
+  if ($('btnActCreate')) $('btnActCreate').addEventListener('click', createActivity);
   $('btnExport').addEventListener('click', () => { location.href = `/api/export?week=${week()}`; });
   $('btnLockWeek').addEventListener('click', async () => {
     try {
@@ -1738,3 +1739,26 @@ document.addEventListener('DOMContentLoaded', async () => {
     await boot();
   } catch { $('loginView').hidden = false; }
 });
+
+async function loadActivities() {
+  if (!$('actList')) return;
+  try {
+    const r = await api('/api/public/activities');
+    $('actList').innerHTML = (r.activities || []).length ? r.activities.map((a) =>
+      `<div class="flex" style="justify-content:space-between;margin:6px 0"><span><strong>${esc(a.name)}</strong> — lưu lỗi tuần ${a.week}</span><button class="btn danger" data-act-del="${a.id}">Xoá</button></div>`).join('')
+      : '<p class="muted">Chưa có hoạt động nào.</p>';
+    document.querySelectorAll('[data-act-del]').forEach((b) => b.addEventListener('click', async () => {
+      if (!confirm('Xoá hoạt động này? Lỗi vắng đã lưu vẫn giữ nguyên.')) return;
+      await api(`/api/admin/activities/${b.dataset.actDel}`, { method: 'DELETE' });
+      loadActivities();
+    }));
+  } catch {}
+}
+async function createActivity() {
+  $('actErr').textContent = '';
+  try {
+    await api('/api/admin/activities', { method: 'POST', body: { name: $('actName').value, week: $('actWeek').value } });
+    $('actName').value = ''; $('actWeek').value = '';
+    loadActivities();
+  } catch (e) { $('actErr').textContent = e.message; }
+}

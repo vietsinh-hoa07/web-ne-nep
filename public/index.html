@@ -173,6 +173,17 @@
         </div>
         <div id="classDetail"></div>
       </div>
+      <div class="card">
+        <h3>4. Điểm danh ngoại khóa</h3>
+        <p class="muted">Quản trị ghi tên hoạt động và chọn tuần lưu lỗi vắng. Bên trang tra cứu GVCN có nút Điểm danh ngoại khóa, ai vào cũng điểm danh được; vắng có phép −2, không phép −5, lưu tuần nào trừ tuần đó.</p>
+        <label>Tên hoạt động</label>
+        <input id="actName" placeholder="Ví dụ: Ngoại khóa tháng 12">
+        <label>Tuần lưu lỗi vắng</label>
+        <input id="actWeek" type="number" min="1" max="60" placeholder="Ví dụ: 16">
+        <p style="margin:8px 0"><button class="btn primary" id="btnActCreate">Tạo hoạt động</button></p>
+        <p class="err" id="actErr"></p>
+        <div id="actList"></div>
+      </div>
     </div>
 
     <!-- Tab lũy kế đến tuần hiện tại (admin) -->
