@@ -204,10 +204,11 @@ function renderReports() {
         : `<video controls preload="metadata" src="/api/admin/reports/${r.id}/media/${i}"></video>`;
     }).join('');
     return `<div class="repitem">
-      <div class="flex" style="justify-content:space-between">
-        <strong>${esc(r.code)}</strong>
+      <div class="flex rephead" data-rep-toggle="${r.id}" style="justify-content:space-between;cursor:pointer">
+        <strong>${esc(r.code)} ${r.status !== 'new' ? '<span class="muted" style="font-weight:400">▸</span>' : ''}</strong>
         <span class="repstatus" style="background:${stColor}">${stText}</span>
       </div>
+      <div class="repbody" ${r.status !== 'new' ? 'hidden' : ''}>
       <p class="muted" style="margin:4px 0">${when} · ${REP_TRUONG[r.truong] ?? ''}${r.category ? ' · ' + esc(r.category) : ''}</p>
       <p style="margin:4px 0">${(r.name || r.lop) ? `<strong>${esc(r.name || 'Không ghi tên')}</strong>${r.lop ? ' — lớp ' + esc(r.lop) : ''}` : '<span class="muted">Học sinh ẩn danh (không ghi tên, lớp)</span>'}</p>
       <p style="margin:6px 0; white-space:pre-wrap">${esc(r.content)}</p>
@@ -225,8 +226,18 @@ function renderReports() {
         <button class="btn primary" data-rep-save="${r.id}">Lưu</button>
         <button class="btn danger" data-rep-del="${r.id}">Xoá phản ánh</button>
       </div>
+      </div>
     </div>`;
   }).join('') : '<p class="muted">Chưa có phản ánh nào khớp bộ lọc.</p>';
+  document.querySelectorAll('[data-rep-toggle]').forEach((h) => h.addEventListener('click', () => {
+    const body = h.closest('.repitem').querySelector('.repbody');
+    body.hidden = !body.hidden;
+  }));
+  document.querySelectorAll('[data-rep-status]').forEach((sel) => sel.addEventListener('change', () => {
+    const chip = sel.closest('.repitem').querySelector('.repstatus');
+    const [stText, stColor] = REP_STATUS[sel.value] || REP_STATUS.new;
+    chip.textContent = stText; chip.style.background = stColor;
+  }));
   document.querySelectorAll('[data-rep-save]').forEach((b) => b.addEventListener('click', () => saveReport(b.dataset.repSave, b)));
   document.querySelectorAll('[data-rep-del]').forEach((b) => b.addEventListener('click', () => deleteReport(b.dataset.repDel)));
 }
@@ -254,6 +265,7 @@ async function saveReport(id, btn) {
       chip.style.background = stColor;
     }
     btn.textContent = 'Đã lưu ✓';
+    if (status !== 'new') setTimeout(() => { const bd = btn.closest('.repitem')?.querySelector('.repbody'); if (bd) bd.hidden = true; }, 1200);
     setTimeout(() => { btn.disabled = false; btn.textContent = oldText; }, 1800);
   } catch (e) {
     btn.disabled = false;
