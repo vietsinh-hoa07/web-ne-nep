@@ -920,8 +920,9 @@ function cumulativeFor(db, uptoWeek) {
 // nhầm một mẩu câu văn thành tên).
 function namesFromNote(note) {
   const s = String(note || '').trim();
-  if (!s || /\d/.test(s)) return [];
+  if (!s) return [];
   const head = s.split(/[:—\n]|\s-\s/)[0].trim();
+  if (/\d/.test(head)) return [];
   if (!head) return [];
   const parts = head.split(/[,;.]+/).map((x) => x.trim().replace(/\s+/g, ' ')).filter(Boolean);
   if (!parts.length || parts.length > 20) return [];
@@ -1501,16 +1502,18 @@ const handler = async (req, res) => {
         const pCount = Math.max(0, Math.min(60, parseInt(body.p, 10) || 0));
         const kpCount = Math.max(0, Math.min(60, parseInt(body.kp, 10) || 0));
         if (!pCount && !kpCount) return send(res, 400, { error: 'Nhập số vắng có phép hoặc không phép' });
-        const names = String(body.names || '').slice(0, 500).trim();
+        act.doneClasses = act.doneClasses || [];
+        if (act.doneClasses.includes(lop)) return send(res, 400, { error: `Lớp ${lop} đã điểm danh hoạt động này rồi, không lưu trùng` });
         ensureWeekSnapshot(db, act.week);
         const made = [];
-        for (const [vid, qty] of [['vang-co-phep', pCount], ['vang-khong-phep', kpCount]]) {
+        for (const [vid, qty, names] of [['vang-co-phep', pCount, String(body.namesP || '').slice(0, 500).trim()], ['vang-khong-phep', kpCount, String(body.namesKp || '').slice(0, 500).trim()]]) {
           if (!qty) continue;
-          const check = core.validateEntryInput({ week: act.week, lop, violationId: vid, source: 'TNXK', qty, students: [], note: `${act.name}${names ? ': ' + names : ''}` }, db.violations);
+          const check = core.validateEntryInput({ week: act.week, lop, violationId: vid, source: 'TNXK', qty, students: [], note: names ? `${names}: ${act.name}` : act.name }, db.violations);
           if (!check.ok) return send(res, 400, { error: check.errors.join('; ') });
           const entry = { ...check.entry, id: newId(), createdBy: 'ngoai-khoa', createdByName: 'Điểm danh ngoại khóa', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
           db.entries.push(entry); made.push(entry);
         }
+        act.doneClasses.push(lop);
         await saveDB(db);
         for (const e of made) await addEntry(e);
         return send(res, 200, { ok: true, week: act.week, lop });
