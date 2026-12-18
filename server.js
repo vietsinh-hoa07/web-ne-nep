@@ -1491,7 +1491,7 @@ const handler = async (req, res) => {
       // động + chọn tuần lưu lỗi; ai vào trang tra cứu cũng điểm danh
       // được, vắng p -2 / kp -5 như bình thường, lưu tuần nào trừ tuần đó.
       if (p === '/api/public/activities' && req.method === 'GET') {
-        return send(res, 200, { activities: (db.activities || []).slice().reverse(), classes: (db.classes || []).map((c) => c.lop) });
+        return send(res, 200, { activities: (db.activities || []).slice().reverse(), classes: (db.classes || []).map((c) => c.lop), siSo: Object.fromEntries((db.classes || []).map((c) => [c.lop, c.siSo || null])) });
       }
       if (p === '/api/public/activities/attendance' && req.method === 'POST') {
         const body = await readBody(req);
@@ -1502,19 +1502,26 @@ const handler = async (req, res) => {
         const pCount = Math.max(0, Math.min(60, parseInt(body.p, 10) || 0));
         const kpCount = Math.max(0, Math.min(60, parseInt(body.kp, 10) || 0));
         if (!pCount && !kpCount) return send(res, 400, { error: 'Nhập số vắng có phép hoặc không phép' });
+        const namesP = String(body.namesP || '').slice(0, 500).trim();
+        const namesKp = String(body.namesKp || '').slice(0, 500).trim();
+        if ((pCount && !namesP) || (kpCount && !namesKp)) return send(res, 400, { error: 'Có học sinh vắng thì phải ghi tên mới lưu được' });
         act.doneClasses = act.doneClasses || [];
-        if (act.doneClasses.includes(lop)) return send(res, 400, { error: `Lớp ${lop} đã điểm danh hoạt động này rồi, không lưu trùng` });
+        act.records = act.records || {};
         ensureWeekSnapshot(db, act.week);
+        const oldIds = db.entries.filter((e) => e.activityId === act.id && e.lop === lop).map((e) => e.id);
+        db.entries = db.entries.filter((e) => !oldIds.includes(e.id));
         const made = [];
-        for (const [vid, qty, names] of [['vang-co-phep', pCount, String(body.namesP || '').slice(0, 500).trim()], ['vang-khong-phep', kpCount, String(body.namesKp || '').slice(0, 500).trim()]]) {
+        for (const [vid, qty, names] of [['vang-co-phep', pCount, namesP], ['vang-khong-phep', kpCount, namesKp]]) {
           if (!qty) continue;
           const check = core.validateEntryInput({ week: act.week, lop, violationId: vid, source: 'TNXK', qty, students: [], note: names ? `${names}: ${act.name}` : act.name }, db.violations);
           if (!check.ok) return send(res, 400, { error: check.errors.join('; ') });
-          const entry = { ...check.entry, id: newId(), createdBy: 'ngoai-khoa', createdByName: 'Điểm danh ngoại khóa', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+          const entry = { ...check.entry, id: newId(), activityId: act.id, createdBy: 'ngoai-khoa', createdByName: 'Điểm danh ngoại khóa', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
           db.entries.push(entry); made.push(entry);
         }
-        act.doneClasses.push(lop);
+        if (!act.doneClasses.includes(lop)) act.doneClasses.push(lop);
+        act.records[lop] = { p: pCount, kp: kpCount, namesP, namesKp, at: new Date().toISOString() };
         await saveDB(db);
+        for (const id of oldIds) await deleteEntryById(id);
         for (const e of made) await addEntry(e);
         return send(res, 200, { ok: true, week: act.week, lop });
       }
