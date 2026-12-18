@@ -248,6 +248,15 @@ document.addEventListener('DOMContentLoaded', async () => {
         ? r.activities.map((a) => `<option value="${a.id}">${a.name} (lưu lỗi tuần ${a.week})</option>`).join('')
         : '<option value="">Chưa có hoạt động nào</option>';
       $id('actClass').innerHTML = '<option value="">Chọn lớp</option>' + (r.classes || []).map((c) => `<option>${c}</option>`).join('');
+      window._acts = r.activities || [];
+      const fill = () => {
+        const a = (window._acts || []).find((x) => x.id === $id('actSelect').value);
+        const rec = a && a.records && a.records[$id('actClass').value];
+        $id('actP').value = rec ? rec.p : 0; $id('actKp').value = rec ? rec.kp : 0;
+        $id('actNamesP').value = rec ? (rec.namesP || '') : ''; $id('actNamesKp').value = rec ? (rec.namesKp || '') : '';
+        if (rec) $id('actOk').textContent = 'Lớp này đã điểm danh, sửa rồi lưu lại sẽ cập nhật.';
+      };
+      $id('actSelect').onchange = fill; $id('actClass').onchange = fill;
     } catch { $id('actErr2').textContent = 'Không tải được danh sách hoạt động'; }
   });
   const countNames = (t) => t.split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean).length;
@@ -256,6 +265,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   $id('btnCloseAct').addEventListener('click', () => { $id('actOverlay').style.display = 'none'; });
   $id('btnActSave').addEventListener('click', async () => {
     const btn = $id('btnActSave');
+    if ((+$id('actP').value > 0 && !$id('actNamesP').value.trim()) || (+$id('actKp').value > 0 && !$id('actNamesKp').value.trim())) {
+      $id('actErr2').textContent = 'Có học sinh vắng thì phải ghi tên mới lưu được'; return;
+    }
     btn.disabled = true; btn.textContent = 'Đang lưu...';
     $id('actErr2').textContent = ''; $id('actOk').textContent = '';
     try {

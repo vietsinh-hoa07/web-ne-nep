@@ -1744,8 +1744,15 @@ async function loadActivities() {
   if (!$('actList')) return;
   try {
     const r = await api('/api/public/activities');
-    $('actList').innerHTML = (r.activities || []).length ? r.activities.map((a) =>
-      `<div class="flex" style="justify-content:space-between;margin:6px 0"><span><strong>${esc(a.name)}</strong> — lưu lỗi tuần ${a.week} · đã điểm danh ${(a.doneClasses || []).length}/42 lớp</span><button class="btn danger" data-act-del="${a.id}">Xoá</button></div>`).join('')
+    $('actList').innerHTML = (r.activities || []).length ? r.activities.map((a) => {
+      const recs = Object.entries(a.records || {}).sort((x, y) => x[0].localeCompare(y[0])).map(([lop, rec]) => {
+        const ss = (r.siSo || {})[lop];
+        const present = ss ? `${ss - rec.p - rec.kp}/${ss}` : '';
+        const parts = [rec.p ? `${rec.p}p` : '', rec.kp ? `${rec.kp}kp` : ''].filter(Boolean).join('; ');
+        return `<div style="margin:2px 0 2px 12px">${lop}: ${present}${present && parts ? ': ' : ''}${parts}</div>`;
+      }).join('');
+      return `<div style="margin:8px 0"><div class="flex" style="justify-content:space-between"><span><strong>${esc(a.name)}</strong> — lưu lỗi tuần ${a.week} · đã điểm danh ${(a.doneClasses || []).length}/42 lớp</span><button class="btn danger" data-act-del="${a.id}">Xoá</button></div>${recs}</div>`;
+    }).join('')
       : '<p class="muted">Chưa có hoạt động nào.</p>';
     document.querySelectorAll('[data-act-del]').forEach((b) => b.addEventListener('click', async () => {
       if (!confirm('Xoá hoạt động này? Lỗi vắng đã lưu vẫn giữ nguyên.')) return;
