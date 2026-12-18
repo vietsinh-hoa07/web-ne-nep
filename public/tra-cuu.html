@@ -66,12 +66,10 @@
       <select id="actSelect"></select>
       <label>Lớp</label>
       <select id="actClass"></select>
-      <label>Vắng có phép (p)</label>
-      <input id="actP" type="number" min="0" max="60" value="0">
-      <label>Vắng không phép (kp)</label>
-      <input id="actKp" type="number" min="0" max="60" value="0">
-      <label>Tên học sinh vắng</label>
-      <textarea id="actNames" rows="2" placeholder="Ghi tên học sinh vắng"></textarea>
+      <label>Vắng có phép (p) — số học sinh: <input id="actP" type="number" min="0" max="60" value="0" style="width:70px;display:inline-block;margin:0"></label>
+      <textarea id="actNamesP" rows="2" placeholder="Tên học sinh vắng có phép"></textarea>
+      <label>Vắng không phép (kp) — số học sinh: <input id="actKp" type="number" min="0" max="60" value="0" style="width:70px;display:inline-block;margin:0"></label>
+      <textarea id="actNamesKp" rows="2" placeholder="Tên học sinh vắng không phép"></textarea>
       <button class="btn primary" id="btnActSave">Lưu điểm danh</button>
       <p class="err" id="actErr2"></p>
       <p id="actOk" style="color:#15803d;font-weight:700"></p>

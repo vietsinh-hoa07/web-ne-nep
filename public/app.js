@@ -1745,7 +1745,7 @@ async function loadActivities() {
   try {
     const r = await api('/api/public/activities');
     $('actList').innerHTML = (r.activities || []).length ? r.activities.map((a) =>
-      `<div class="flex" style="justify-content:space-between;margin:6px 0"><span><strong>${esc(a.name)}</strong> — lưu lỗi tuần ${a.week}</span><button class="btn danger" data-act-del="${a.id}">Xoá</button></div>`).join('')
+      `<div class="flex" style="justify-content:space-between;margin:6px 0"><span><strong>${esc(a.name)}</strong> — lưu lỗi tuần ${a.week} · đã điểm danh ${(a.doneClasses || []).length}/42 lớp</span><button class="btn danger" data-act-del="${a.id}">Xoá</button></div>`).join('')
       : '<p class="muted">Chưa có hoạt động nào.</p>';
     document.querySelectorAll('[data-act-del]').forEach((b) => b.addEventListener('click', async () => {
       if (!confirm('Xoá hoạt động này? Lỗi vắng đã lưu vẫn giữ nguyên.')) return;

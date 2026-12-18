@@ -250,6 +250,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       $id('actClass').innerHTML = '<option value="">Chọn lớp</option>' + (r.classes || []).map((c) => `<option>${c}</option>`).join('');
     } catch { $id('actErr2').textContent = 'Không tải được danh sách hoạt động'; }
   });
+  const countNames = (t) => t.split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean).length;
+  $id('actNamesP').addEventListener('input', () => { const n = countNames($id('actNamesP').value); if (n) $id('actP').value = n; });
+  $id('actNamesKp').addEventListener('input', () => { const n = countNames($id('actNamesKp').value); if (n) $id('actKp').value = n; });
   $id('btnCloseAct').addEventListener('click', () => { $id('actOverlay').style.display = 'none'; });
   $id('btnActSave').addEventListener('click', async () => {
     const btn = $id('btnActSave');
@@ -257,10 +260,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     $id('actErr2').textContent = ''; $id('actOk').textContent = '';
     try {
       const r = await fetch('/api/public/activities/attendance', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ activityId: $id('actSelect').value, lop: $id('actClass').value, p: $id('actP').value, kp: $id('actKp').value, names: $id('actNames').value }) }).then((x) => x.json());
+        body: JSON.stringify({ activityId: $id('actSelect').value, lop: $id('actClass').value, p: $id('actP').value, kp: $id('actKp').value, namesP: $id('actNamesP').value, namesKp: $id('actNamesKp').value }) }).then((x) => x.json());
       if (r.error) throw new Error(r.error);
       $id('actOk').textContent = `Đã lưu vắng lớp ${r.lop}, lỗi trừ vào tuần ${r.week}.`;
-      $id('actP').value = 0; $id('actKp').value = 0; $id('actNames').value = '';
+      $id('actP').value = 0; $id('actKp').value = 0; $id('actNamesP').value = ''; $id('actNamesKp').value = '';
     } catch (e) { $id('actErr2').textContent = e.message; }
     btn.disabled = false; btn.textContent = 'Lưu điểm danh';
   });
