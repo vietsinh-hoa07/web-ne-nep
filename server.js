@@ -1501,7 +1501,6 @@ const handler = async (req, res) => {
         if (!weekClasses(db, act.week).some((c) => c.lop === lop)) return send(res, 400, { error: 'Lớp không có trong danh sách' });
         const pCount = Math.max(0, Math.min(60, parseInt(body.p, 10) || 0));
         const kpCount = Math.max(0, Math.min(60, parseInt(body.kp, 10) || 0));
-        if (!pCount && !kpCount) return send(res, 400, { error: 'Nhập số vắng có phép hoặc không phép' });
         const namesP = String(body.namesP || '').slice(0, 500).trim();
         const namesKp = String(body.namesKp || '').slice(0, 500).trim();
         if ((pCount && !namesP) || (kpCount && !namesKp)) return send(res, 400, { error: 'Có học sinh vắng thì phải ghi tên mới lưu được' });
