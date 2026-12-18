@@ -1501,6 +1501,7 @@ const handler = async (req, res) => {
         if (!weekClasses(db, act.week).some((c) => c.lop === lop)) return send(res, 400, { error: 'Lớp không có trong danh sách' });
         const pCount = Math.max(0, Math.min(60, parseInt(body.p, 10) || 0));
         const kpCount = Math.max(0, Math.min(60, parseInt(body.kp, 10) || 0));
+        if (latestLockedWeek(db) > act.week) return send(res, 400, { error: `Hoạt động này đã đóng điểm danh vì đã qua tuần ${act.week}` });
         const namesP = String(body.namesP || '').slice(0, 500).trim();
         const namesKp = String(body.namesKp || '').slice(0, 500).trim();
         if ((pCount && !namesP) || (kpCount && !namesKp)) return send(res, 400, { error: 'Có học sinh vắng thì phải ghi tên mới lưu được' });
@@ -1514,7 +1515,7 @@ const handler = async (req, res) => {
           if (!qty) continue;
           const check = core.validateEntryInput({ week: act.week, lop, violationId: vid, source: 'TNXK', qty, students: [], note: names ? `${names}: ${act.name}` : act.name }, db.violations);
           if (!check.ok) return send(res, 400, { error: check.errors.join('; ') });
-          const entry = { ...check.entry, id: newId(), activityId: act.id, createdBy: 'ngoai-khoa', createdByName: 'Điểm danh ngoại khóa', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+          const entry = { ...check.entry, students: names.split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean), id: newId(), activityId: act.id, createdBy: 'ngoai-khoa', createdByName: 'Điểm danh ngoại khóa', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
           db.entries.push(entry); made.push(entry);
         }
         if (!act.doneClasses.includes(lop)) act.doneClasses.push(lop);
