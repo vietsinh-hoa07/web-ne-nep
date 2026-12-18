@@ -1538,6 +1538,21 @@ const handler = async (req, res) => {
         await saveDB(db);
         return send(res, 200, { ok: true, activity: act });
       }
+      const actRecMatch = p.match(/^\/api\/admin\/activities\/([0-9a-f-]+)\/records\/([0-9A-Za-z]+)$/i);
+      if (actRecMatch && req.method === 'DELETE') {
+        const meAct3 = await currentUser(req, db);
+        if (!meAct3 || meAct3.role !== 'admin') return send(res, 403, { error: 'Chỉ quản trị' });
+        const act = (db.activities || []).find((a) => a.id === actRecMatch[1]);
+        if (!act) return send(res, 404, { error: 'Không tìm thấy hoạt động' });
+        const lop = actRecMatch[2];
+        const oldIds = db.entries.filter((e) => e.activityId === act.id && e.lop === lop).map((e) => e.id);
+        db.entries = db.entries.filter((e) => !oldIds.includes(e.id));
+        act.doneClasses = (act.doneClasses || []).filter((c) => c !== lop);
+        if (act.records) delete act.records[lop];
+        await saveDB(db);
+        for (const id of oldIds) await deleteEntryById(id);
+        return send(res, 200, { ok: true });
+      }
       const actMatch = p.match(/^\/api\/admin\/activities\/([0-9a-f-]+)$/i);
       if (actMatch && req.method === 'DELETE') {
         const meAct2 = await currentUser(req, db);
