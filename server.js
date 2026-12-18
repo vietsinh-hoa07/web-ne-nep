@@ -1486,6 +1486,57 @@ const handler = async (req, res) => {
         return send(res, 200, { found: true, at: r.at, category: r.category, truong: r.truong, content: r.content, status: r.status, reply: r.reply, replyAt: r.replyAt });
       }
 
+      // ----- Điểm danh ngoại khóa (18/12/2026): quản trị tạo tên hoạt
+      // động + chọn tuần lưu lỗi; ai vào trang tra cứu cũng điểm danh
+      // được, vắng p -2 / kp -5 như bình thường, lưu tuần nào trừ tuần đó.
+      if (p === '/api/public/activities' && req.method === 'GET') {
+        return send(res, 200, { activities: (db.activities || []).slice().reverse(), classes: (db.classes || []).map((c) => c.lop) });
+      }
+      if (p === '/api/public/activities/attendance' && req.method === 'POST') {
+        const body = await readBody(req);
+        const act = (db.activities || []).find((a) => a.id === body.activityId);
+        if (!act) return send(res, 400, { error: 'Chưa chọn hoạt động' });
+        const lop = String(body.lop || '');
+        if (!weekClasses(db, act.week).some((c) => c.lop === lop)) return send(res, 400, { error: 'Lớp không có trong danh sách' });
+        const pCount = Math.max(0, Math.min(60, parseInt(body.p, 10) || 0));
+        const kpCount = Math.max(0, Math.min(60, parseInt(body.kp, 10) || 0));
+        if (!pCount && !kpCount) return send(res, 400, { error: 'Nhập số vắng có phép hoặc không phép' });
+        const names = String(body.names || '').slice(0, 500).trim();
+        ensureWeekSnapshot(db, act.week);
+        const made = [];
+        for (const [vid, qty] of [['vang-co-phep', pCount], ['vang-khong-phep', kpCount]]) {
+          if (!qty) continue;
+          const check = core.validateEntryInput({ week: act.week, lop, violationId: vid, source: 'TNXK', qty, students: [], note: `${act.name}${names ? ': ' + names : ''}` }, db.violations);
+          if (!check.ok) return send(res, 400, { error: check.errors.join('; ') });
+          const entry = { ...check.entry, id: newId(), createdBy: 'ngoai-khoa', createdByName: 'Điểm danh ngoại khóa', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+          db.entries.push(entry); made.push(entry);
+        }
+        await saveDB(db);
+        for (const e of made) await addEntry(e);
+        return send(res, 200, { ok: true, week: act.week, lop });
+      }
+      if (p === '/api/admin/activities' && req.method === 'POST') {
+        const meAct = await currentUser(req, db);
+        if (!meAct || meAct.role !== 'admin') return send(res, 403, { error: 'Chỉ quản trị' });
+        const body = await readBody(req);
+        const name = String(body.name || '').trim().slice(0, 120);
+        const week = parseInt(body.week, 10);
+        if (!name || !(week >= 1 && week <= 60)) return send(res, 400, { error: 'Nhập tên hoạt động và tuần lưu lỗi' });
+        db.activities = db.activities || [];
+        const act = { id: newId(), name, week, at: new Date().toISOString() };
+        db.activities.push(act);
+        await saveDB(db);
+        return send(res, 200, { ok: true, activity: act });
+      }
+      const actMatch = p.match(/^\/api\/admin\/activities\/([0-9a-f-]+)$/i);
+      if (actMatch && req.method === 'DELETE') {
+        const meAct2 = await currentUser(req, db);
+        if (!meAct2 || meAct2.role !== 'admin') return send(res, 403, { error: 'Chỉ quản trị' });
+        db.activities = (db.activities || []).filter((a) => a.id !== actMatch[1]);
+        await saveDB(db);
+        return send(res, 200, { ok: true });
+      }
+
       // ----- Ôn thi TN: điểm danh CÔNG KHAI cho GV dạy (không mật khẩu,
       // như trang tra cứu GVCN — bạn chốt 10/12/2026) -----
       if (p === '/api/public/onthi/subjects' && req.method === 'GET') {
