@@ -129,7 +129,7 @@ async function lookup() {
     const subtotal = list.reduce((s, e) => s + (e.points || 0), 0) + (extraPoints || 0);
     const count = list.length + (extraRow ? 1 : 0);
     if (!count) return `<div class="cluster"><div class="cluster-title">${title} — chưa có lỗi nào</div></div>`;
-    return `<div class="cluster"><div class="cluster-title">${title} — ${count} lỗi · trừ ${Math.abs(subtotal)} điểm</div>`
+    return `<div class="cluster"><div class="cluster-title">${title}</div>`
       + list.map(entryRow).join('') + (extraRow || '') + '</div>';
   };
   const muc8Row = r.hasMuc8 ? `<div class="entry-row">
