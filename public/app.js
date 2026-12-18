@@ -1749,11 +1749,17 @@ async function loadActivities() {
         const ss = (r.siSo || {})[lop];
         const present = ss ? `${ss - rec.p - rec.kp}/${ss}` : '';
         const parts = [rec.p ? `${rec.p}p` : '', rec.kp ? `${rec.kp}kp` : ''].filter(Boolean).join('; ');
-        return `<div style="margin:2px 0 2px 12px">${lop}: ${present}${present && parts ? ': ' : ''}${parts}</div>`;
+        return `<div class="flex" style="justify-content:space-between;margin:2px 0 2px 12px"><span>${lop}: ${present}${present && parts ? ': ' : ''}${parts}</span><button class="btn danger" data-act-rec-del="${a.id}|${lop}" style="padding:2px 10px">Xoá vắng</button></div>`;
       }).join('');
       return `<div style="margin:8px 0"><div class="flex" style="justify-content:space-between"><span><strong>${esc(a.name)}</strong> — lưu lỗi tuần ${a.week} · đã điểm danh ${(a.doneClasses || []).length}/42 lớp</span><button class="btn danger" data-act-del="${a.id}">Xoá</button></div>${recs}</div>`;
     }).join('')
       : '<p class="muted">Chưa có hoạt động nào.</p>';
+    document.querySelectorAll('[data-act-rec-del]').forEach((b) => b.addEventListener('click', async () => {
+      const [aid, lop] = b.dataset.actRecDel.split('|');
+      if (!confirm(`Xoá điểm danh vắng của lớp ${lop}? Lỗi vắng tuần này của lớp sẽ mất theo.`)) return;
+      await api(`/api/admin/activities/${aid}/records/${lop}`, { method: 'DELETE' });
+      loadActivities();
+    }));
     document.querySelectorAll('[data-act-del]').forEach((b) => b.addEventListener('click', async () => {
       if (!confirm('Xoá hoạt động này? Lỗi vắng đã lưu vẫn giữ nguyên.')) return;
       await api(`/api/admin/activities/${b.dataset.actDel}`, { method: 'DELETE' });
