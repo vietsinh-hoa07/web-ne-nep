@@ -1700,7 +1700,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('btnCancelEdit').addEventListener('click', () => { state.editingId = null; $('btnCancelEdit').hidden = true; });
   $('attP').addEventListener('input', queueAutoSaveAttendance);
   $('attKp').addEventListener('input', queueAutoSaveAttendance);
-  $('btnReloadSummary').addEventListener('click', loadSummary);
   $('btnReloadCum').addEventListener('click', loadCumulative);
   $('btnExportCum').addEventListener('click', () => {
     const upto = $('cumWeekSelect').value || '';
