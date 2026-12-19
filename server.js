@@ -428,15 +428,15 @@ async function exportOnthiStudents() {
   }
   // Sheet 2: cả trường theo tên, môn 1/2/3
   const ws2 = wb.addWorksheet('Ca truong theo ten');
-  ws2.columns = [{ width: 8 }, { width: 32 }, { width: 10 }, { width: 20 }, { width: 20 }, { width: 20 }];
+  ws2.columns = [{ width: 8 }, { width: 32 }, { width: 10 }, { width: 20 }, { width: 20 }, { width: 20 }, { width: 18 }];
   const t2 = ws2.addRow(['DANH SÁCH HỌC SINH ÔN THI TN TOÀN TRƯỜNG']);
   t2.font = { name: 'Times New Roman', size: 13, bold: true };
-  ws2.mergeCells('A1:F1');
-  const head2 = ws2.addRow(['STT', 'Họ và tên', 'Lớp', 'Môn 1', 'Môn 2', 'Môn 3']);
+  ws2.mergeCells('A1:G1');
+  const head2 = ws2.addRow(['STT', 'Họ và tên', 'Lớp', 'Môn 1', 'Môn 2', 'Môn 3', 'Ghi chú']);
   head2.eachCell((c) => { c.font = font(true); });
   [...students].sort((a, b) => a.lop.localeCompare(b.lop) || byName(a, b)).forEach((st, i) => {
     const subs = (st.subjects || []).map((x) => (x.group && x.group !== x.subject ? `${x.subject} (${x.group})` : x.subject));
-    const r = ws2.addRow([i + 1, st.name, st.lop, subs[0] || '', subs[1] || '', subs[2] || '']);
+    const r = ws2.addRow([i + 1, st.name, st.lop, subs[0] || '', subs[1] || '', subs[2] || '', st.deleted ? 'Đã nghỉ học' : '']);
     r.eachCell((c) => { c.font = font(false); });
   });
   return Buffer.from(await wb.xlsx.writeBuffer());
@@ -1707,7 +1707,7 @@ const handler = async (req, res) => {
             classes: myPerms.includes('onthi')
               ? (db.classes || []).filter((c) => String(c.lop).startsWith('12')).map((c) => ({ lop: c.lop })) : [],
             violations: [], weeks: {}, currentNamHoc: db.currentNamHoc || DEFAULT_NAM_HOC,
-            onthiFlags: myPerms.includes('onthi') ? (await loadOnthiStudents()).filter((s) => s.flagQuit).length : undefined,
+            onthiFlags: myPerms.includes('onthi') ? (await loadOnthiStudents()).filter((s) => s.flagQuit && !s.deleted).length : undefined,
             reportNew: myPerms.includes('reports') ? (await loadReports()).filter((r) => r.status === 'new').length : undefined,
           });
         }
@@ -1723,7 +1723,7 @@ const handler = async (req, res) => {
           weeks: db.weeks || {}, currentNamHoc: db.currentNamHoc || DEFAULT_NAM_HOC,
           allClasses: isAdmin ? db.classes : undefined,
           reportNew: isAdmin ? (await loadReports()).filter((r) => r.status === 'new').length : undefined,
-          onthiFlags: isAdmin ? (await loadOnthiStudents()).filter((s) => s.flagQuit).length : undefined,
+          onthiFlags: isAdmin ? (await loadOnthiStudents()).filter((s) => s.flagQuit && !s.deleted).length : undefined,
           gvcnPending: isAdmin ? db.users.filter((u) => u.role === 'gvcn' && u.approved !== true).length : undefined,
           // Danh sách HS để form nhập lỗi kiểm tra trùng tên trong lớp
           // (bạn chốt 13/12/2026): TNXK chỉ nhận lớp thuộc khối mình.
@@ -2432,10 +2432,14 @@ const handler = async (req, res) => {
           const s = (await loadOnthiStudents()).find((x) => x.id === onthiStudentMatch[1]);
           if (!s) return send(res, 404, { error: 'Không thấy học sinh này' });
           if (body.clearFlag) s.flagQuit = null;
+          if (body.deleted) { s.deleted = true; s.deletedAt = new Date().toISOString(); }
           if (Array.isArray(body.subjects)) {
-            const v = sanitizeOnthiStudent(db, { name: s.name, lop: s.lop, subjects: body.subjects });
-            if (v.error) return send(res, 400, { error: v.error });
-            s.subjects = v.subjects;
+            if (!body.subjects.length) s.subjects = [];
+            else {
+              const v = sanitizeOnthiStudent(db, { name: s.name, lop: s.lop, subjects: body.subjects });
+              if (v.error) return send(res, 400, { error: v.error });
+              s.subjects = v.subjects;
+            }
           }
           await upsertOnthiStudent(s);
           return send(res, 200, { ok: true, student: s });
