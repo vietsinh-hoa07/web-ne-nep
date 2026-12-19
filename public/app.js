@@ -755,7 +755,10 @@ async function saveEntry() {
   };
   try {
     setSaving(true);
-    if (state.editingId) await api(`/api/entries/${state.editingId}`, { method: 'PATCH', body: payload });
+    if (state.editingId) {
+      try { await api(`/api/entries/${state.editingId}`, { method: 'PATCH', body: payload }); }
+      catch (e) { if (/Không tìm thấy phiếu/.test(e.message)) await api('/api/entries', { method: 'POST', body: payload }); else throw e; }
+    }
     else await api('/api/entries', { method: 'POST', body: payload });
     state.editingId = null;
     $('btnCancelEdit').hidden = true;
