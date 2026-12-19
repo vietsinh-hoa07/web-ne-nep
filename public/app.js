@@ -843,6 +843,7 @@ async function loadMyEntries() {
 // đây, không sửa/xoá (sửa vẫn ở form và danh sách như cũ).
 function syncReviewBtn() {
   $('btnReviewClass').classList.toggle('active', state.reviewMode);
+  $('btnReviewClass').textContent = state.reviewMode ? 'Đang xem lại — ấn để tắt' : '✓ Xem lại lỗi đã nhập';
   $('reviewHint').hidden = !state.reviewMode;
 }
 // TNXK phụ trách khối nào thì thấy và sửa được lỗi của khối đó (ai
