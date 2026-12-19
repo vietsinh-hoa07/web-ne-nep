@@ -1634,10 +1634,12 @@ const handler = async (req, res) => {
         const students = await loadOnthiStudents();
         const s = students.find((x) => x.id === String(body.studentId || ''));
         if (!s) return send(res, 404, { error: 'Không thấy học sinh này' });
-        if (!s.flagQuit) {
-          s.flagQuit = { at: new Date().toISOString() };
-          await upsertOnthiStudent(s);
+        const subject = String(body.subject || '');
+        if (subject && !(s.subjects || []).some((x) => x.subject === subject)) {
+          return send(res, 400, { error: 'Học sinh này không ôn môn đó' });
         }
+        s.flagQuit = { at: new Date().toISOString(), subject: subject || null };
+        await upsertOnthiStudent(s);
         return send(res, 200, { ok: true });
       }
       if (p === '/api/public/onthi/class-absences' && req.method === 'GET') {
