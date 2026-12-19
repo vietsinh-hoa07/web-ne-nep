@@ -252,7 +252,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const fill = () => {
         const a = (window._acts || []).find((x) => x.id === $id('actSelect').value);
         const rec = a && a.records && a.records[$id('actClass').value];
-        $id('actP').value = rec ? rec.p : 0; $id('actKp').value = rec ? rec.kp : 0;
+        $id('actP').value = rec ? rec.p : ''; $id('actKp').value = rec ? rec.kp : '';
         $id('actNamesP').value = rec ? (rec.namesP || '') : ''; $id('actNamesKp').value = rec ? (rec.namesKp || '') : '';
         if (rec) $id('actOk').textContent = 'Lớp này đã điểm danh, sửa rồi lưu lại sẽ cập nhật.';
       };
@@ -265,6 +265,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   $id('btnCloseAct').addEventListener('click', () => { $id('actOverlay').style.display = 'none'; });
   $id('btnActSave').addEventListener('click', async () => {
     const btn = $id('btnActSave');
+    if ($id('actP').value === '' || $id('actKp').value === '') { $id('actErr').textContent = 'Nhập số học sinh vắng có phép và không phép, vắng 0 cũng ghi số 0'; return; }
     if ((+$id('actP').value > 0 && !$id('actNamesP').value.trim()) || (+$id('actKp').value > 0 && !$id('actNamesKp').value.trim())) {
       $id('actErr2').textContent = 'Có học sinh vắng thì phải ghi tên mới lưu được'; return;
     }
@@ -275,7 +276,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         body: JSON.stringify({ activityId: $id('actSelect').value, lop: $id('actClass').value, p: $id('actP').value, kp: $id('actKp').value, namesP: $id('actNamesP').value, namesKp: $id('actNamesKp').value }) }).then((x) => x.json());
       if (r.error) throw new Error(r.error);
       $id('actOk').textContent = `Đã lưu vắng lớp ${r.lop}, lỗi trừ vào tuần ${r.week}.`;
-      $id('actP').value = 0; $id('actKp').value = 0; $id('actNamesP').value = ''; $id('actNamesKp').value = '';
+      $id('actP').value = ''; $id('actKp').value = ''; $id('actNamesP').value = ''; $id('actNamesKp').value = '';
     } catch (e) { $id('actErr2').textContent = e.message; }
     btn.disabled = false; btn.textContent = 'Lưu điểm danh';
   });
