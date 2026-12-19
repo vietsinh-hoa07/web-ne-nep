@@ -1150,6 +1150,10 @@ async function loadSummary() {
   try {
     const data = await api(`/api/summary?week=${week()}`);
     $('summaryMeta').textContent = `Tuần ${data.week} — ${data.locked ? 'ĐÃ KHÓA' : 'chưa khóa'}${data.muc8Points != null ? ` · điểm Mục 8 tuần này: ${data.muc8Points}` : ''}`;
+    const lockBtn = $('btnLockWeek');
+    lockBtn.textContent = data.locked ? 'Đã khoá' : 'Khóa tuần';
+    lockBtn.disabled = !!data.locked;
+    lockBtn.style.opacity = data.locked ? '0.55' : '';
     $('summaryTable').innerHTML = `<tr><th>Lớp</th><th>GVCN</th><th>Vắng CC</th><th>TNXK</th><th>Điểm</th><th>SĐB</th><th>Điểm</th><th>Điểm cộng</th><th>Tổng</th><th>Vị thứ toàn trường tuần hiện tại</th><th>Đánh giá</th></tr>` +
       data.rows.map((r) => `<tr class="${r.rank <= 3 ? 'top3' : ''}">
         <td><strong>${esc(r.lop)}</strong>${r.warnings.map((w) => `<div class="warn">⚠ ${esc(w)}</div>`).join('')}</td>
