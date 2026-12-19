@@ -337,7 +337,7 @@ async function loadOnthiAdmin() {
   try {
     const [subs, studs] = await Promise.all([api('/api/admin/onthi/subjects'), api('/api/admin/onthi/students')]);
     state.onthiSubjects = subs.subjects || [];
-    state.onthiStudents = studs.students || [];
+    state.onthiStudents = (studs.students || []).filter((s) => !s.deleted);
     state.onthiFlags = state.onthiStudents.filter((s) => s.flagQuit).length;
     updateOnthiBadge();
     // Ô chọn lớp + ô tích môn (kèm chọn nhóm ôn) cho form thêm HS.
@@ -422,7 +422,7 @@ function bindOnthiRowButtons(root) {
     if (!stu || !confirm(`Xoá môn ${subject} của ${stu.name}? Các môn còn lại vẫn giữ.`)) return;
     try {
       const subjects = (stu.subjects || []).filter((x) => x.subject !== subject);
-      if (!subjects.length) await api(`/api/admin/onthi/students/${id}`, { method: 'DELETE' });
+      if (!subjects.length) await api(`/api/admin/onthi/students/${id}`, { method: 'PATCH', body: { subjects: [], deleted: true } });
       else await api(`/api/admin/onthi/students/${id}`, { method: 'PATCH', body: { subjects, clearFlag: true } });
       await loadOnthiAdmin();
     } catch (e) { $('otErr').textContent = e.message; }
