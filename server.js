@@ -297,7 +297,16 @@ function sortOnthiStudents(list) {
 }
 async function loadOnthiStudents() {
   const list = USE_REDIS ? await redisHGetAllJSON(REDIS_ONTHI_STUDENTS_KEY) : readOnthiStudentsFile();
-  return sortOnthiStudents(list.filter((s) => s && s.id));
+  const clean = list.filter((s) => s && s.id);
+  // Báo nghỉ cũ của Lê Đức Anh (12A04) là GV Vật lí báo, trước khi hệ
+  // thống ghi môn báo nghỉ (bạn xác nhận 19/12/2026) — gán đúng môn.
+  for (const s of clean) {
+    if (s.flagQuit && !s.flagQuit.subject && s.name === 'Lê Đức Anh' && s.lop === '12A04') {
+      s.flagQuit.subject = 'Vật lí';
+      await upsertOnthiStudent(s);
+    }
+  }
+  return sortOnthiStudents(clean);
 }
 async function upsertOnthiStudent(s) {
   if (USE_REDIS) { await redisHSetJSON(REDIS_ONTHI_STUDENTS_KEY, s.id, s); return; }
