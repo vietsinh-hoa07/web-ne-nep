@@ -373,10 +373,9 @@ function renderOnthiFlags() {
   if (h) h.firstChild.textContent = h.dataset.baseTitle + (flagged.length ? ` (${flagged.length})` : '');
   $('onthiFlagList').innerHTML = flagged.length
     ? flagged.map((s) => `<div class="entry-row">
-        <div><strong>${esc(s.name)}</strong> — ${esc(s.lop)} · Ôn: ${esc(otSubjectsText(s))}</div>
+        <div><strong>${esc(s.name)}</strong> — ${esc(s.lop)} · Ôn: ${esc(otSubjectsText(s))}${s.flagQuit && s.flagQuit.subject ? ` · Báo nghỉ môn: <strong>${esc(s.flagQuit.subject)}</strong>` : ''}</div>
         <div class="flex" style="flex-wrap:wrap;margin-top:6px">
-          ${(s.subjects || []).map((x) => `<button class="btn danger" data-ot-del-subject="${s.id}|${esc(x.subject)}">Xoá môn ${esc(x.subject)}</button>`).join('')}
-          <button class="btn danger" data-ot-del="${s.id}">Xoá khỏi danh sách</button>
+          ${((s.flagQuit && s.flagQuit.subject) ? (s.subjects || []).filter((x) => x.subject === s.flagQuit.subject) : (s.subjects || [])).map((x) => `<button class="btn danger" data-ot-del-subject="${s.id}|${esc(x.subject)}">Xoá môn ${esc(x.subject)}</button>`).join('')}
           <button class="btn" data-ot-unflag="${s.id}">Bỏ báo</button>
         </div>
       </div>`).join('')

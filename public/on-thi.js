@@ -165,11 +165,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const id = $('flagSelect').value;
     const s = state.roster.find((x) => x.id === id);
     if (!s) { $('formErr').textContent = 'Thầy/cô chọn học sinh cần báo nghỉ học trước.'; return; }
-    if (!confirm(`Báo học sinh ${s.name} (${s.lop}) ĐÃ NGHỈ HỌC HẲN?\nQuản trị sẽ xoá em này khỏi danh sách ôn thi.`)) return;
+    if (!confirm(`Báo học sinh ${s.name} (${s.lop}) ĐÃ NGHỈ MÔN ${state.subject}?\nQuản trị sẽ xoá em này khỏi môn ${state.subject}, các môn khác vẫn giữ.`)) return;
     const btn = $('btnFlag');
     btn.disabled = true;
     try {
-      await postJSON('/api/public/onthi/flag-quit', { studentId: s.id });
+      await postJSON('/api/public/onthi/flag-quit', { studentId: s.id, subject: state.subject });
       s.flagged = true;
       $('formErr').textContent = '';
       renderList();
