@@ -372,10 +372,13 @@ function renderOnthiFlags() {
   const h = document.querySelector('#tab-onthi h3[data-otsec="2"]');
   if (h) h.firstChild.textContent = h.dataset.baseTitle + (flagged.length ? ` (${flagged.length})` : '');
   $('onthiFlagList').innerHTML = flagged.length
-    ? flagged.map((s) => `<div class="entry-row" style="display:flex;align-items:center;gap:8px">
-        <div style="flex:1"><strong>${esc(s.name)}</strong> — ${esc(s.lop)} · Ôn: ${esc(otSubjectsText(s))}</div>
-        <button class="btn danger" data-ot-del="${s.id}">Xoá khỏi danh sách</button>
-        <button class="btn" data-ot-unflag="${s.id}">Bỏ báo</button>
+    ? flagged.map((s) => `<div class="entry-row">
+        <div><strong>${esc(s.name)}</strong> — ${esc(s.lop)} · Ôn: ${esc(otSubjectsText(s))}</div>
+        <div class="flex" style="flex-wrap:wrap;margin-top:6px">
+          ${(s.subjects || []).map((x) => `<button class="btn danger" data-ot-del-subject="${s.id}|${esc(x.subject)}">Xoá môn ${esc(x.subject)}</button>`).join('')}
+          <button class="btn danger" data-ot-del="${s.id}">Xoá khỏi danh sách</button>
+          <button class="btn" data-ot-unflag="${s.id}">Bỏ báo</button>
+        </div>
       </div>`).join('')
     : '<p class="muted">Chưa có học sinh nào bị báo nghỉ học.</p>';
   bindOnthiRowButtons($('onthiFlagList'));
@@ -413,6 +416,17 @@ function bindOnthiRowButtons(root) {
       await api(`/api/admin/onthi/students/${s.id}`, { method: 'DELETE' });
       await loadOnthiAdmin();
     } catch (e) { $('otErr').textContent = e.message; b.disabled = false; }
+  }));
+  root.querySelectorAll('[data-ot-del-subject]').forEach((b) => b.addEventListener('click', async () => {
+    const [id, subject] = b.dataset.otDelSubject.split('|');
+    const stu = state.onthiStudents.find((x) => x.id === id);
+    if (!stu || !confirm(`Xoá môn ${subject} của ${stu.name}? Các môn còn lại vẫn giữ.`)) return;
+    try {
+      const subjects = (stu.subjects || []).filter((x) => x.subject !== subject);
+      if (!subjects.length) await api(`/api/admin/onthi/students/${id}`, { method: 'DELETE' });
+      else await api(`/api/admin/onthi/students/${id}`, { method: 'PATCH', body: { subjects, clearFlag: true } });
+      await loadOnthiAdmin();
+    } catch (e) { $('otErr').textContent = e.message; }
   }));
   root.querySelectorAll('[data-ot-unflag]').forEach((b) => b.addEventListener('click', async () => {
     try {
