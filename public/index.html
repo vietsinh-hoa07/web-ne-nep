@@ -137,8 +137,13 @@
         <div id="draftList"></div>
       </div>
       <div class="card">
-        <h3 id="myEntriesTitle">6. Lỗi đã nhập</h3>
-        <div id="myEntries"></div>
+        <h3 id="myEntriesTitle" style="cursor:pointer">6. Lỗi đã nhập <span id="myEntriesArrow">▸</span></h3>
+        <div id="myEntriesWrap" hidden>
+          <label>Lọc theo lớp
+            <select id="myEntriesClass"><option value="">Tất cả các lớp</option></select>
+          </label>
+          <div id="myEntries"></div>
+        </div>
       </div>
     </div>
 

@@ -809,12 +809,18 @@ function beginEditEntry(e) {
   $('detailSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 async function loadMyEntries() {
+  if (!$('myEntriesTitle').dataset.bound) {
+    $('myEntriesTitle').dataset.bound = '1';
+    $('myEntriesTitle').addEventListener('click', () => {
+      const w = $('myEntriesWrap');
+      w.hidden = !w.hidden;
+      $('myEntriesArrow').textContent = w.hidden ? '▸' : '▾';
+    });
+    $('myEntriesClass').addEventListener('change', () => loadMyEntries());
+  }
   try {
     const data = await api(`/api/entries?week=${week()}`);
     const bdata = await api(`/api/bonus?week=${week()}`).catch(() => ({ items: [] }));
-    $('myEntriesTitle').textContent = state.me.role === 'admin'
-      ? `Tất cả lỗi tuần ${week()}`
-      : `Tất cả lỗi khối ${(state.me.khoi || []).join(', ') || '—'} — tuần ${week()}`;
     const bonusHtml = (bdata.items || []).slice()
       .sort((a, b) => String(a.lop).localeCompare(String(b.lop)) || String(a.createdAt || '').localeCompare(String(b.createdAt || '')))
       .map((b) => {
@@ -826,8 +832,16 @@ async function loadMyEntries() {
         ${mine ? `<div class="flex"><button class="btn small danger" data-del-bonus="${esc(b.id)}">Xóa</button></div>` : ''}
       </div>`;
     }).join('');
-    $('myEntries').innerHTML = (data.entries.length || bonusHtml)
-      ? data.entries.map((e) => entryRowHtml(e, state.me.role === 'admin' || (classInMyKhoi(e.lop) && weekEditableForMe(e.week)))).join('') + bonusHtml
+    state.myEntriesCache = data.entries;
+    const classSel = $('myEntriesClass');
+    const curClass = classSel.value;
+    const classList = [...new Set(data.entries.map((e) => e.lop))].sort();
+    classSel.innerHTML = '<option value="">Tất cả các lớp</option>' + classList.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+    classSel.value = classList.includes(curClass) ? curClass : '';
+    const shown = classSel.value ? data.entries.filter((e) => e.lop === classSel.value) : data.entries;
+    $('myEntriesTitle').firstChild.textContent = (state.me.role === 'admin' ? `6. Tất cả lỗi tuần ${week()} (${data.entries.length} lỗi) ` : `6. Tất cả lỗi khối ${(state.me.khoi || []).join(', ') || '—'} — tuần ${week()} (${data.entries.length} lỗi) `);
+    $('myEntries').innerHTML = (shown.length || bonusHtml)
+      ? shown.map((e) => entryRowHtml(e, state.me.role === 'admin' || (classInMyKhoi(e.lop) && weekEditableForMe(e.week)))).join('') + (classSel.value ? '' : bonusHtml)
       : '<p class="muted">Chưa có lỗi nào.</p>';
     document.querySelectorAll('[data-del-bonus]').forEach((b) => b.addEventListener('click', async () => {
       if (!confirm('Xóa điểm cộng này?')) return;
