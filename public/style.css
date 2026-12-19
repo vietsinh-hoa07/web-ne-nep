@@ -146,9 +146,9 @@ code { background: #f1f5f9; padding: 1px 5px; border-radius: 5px; }
 
 /* Nút ✓ xanh bật chế độ xem lại theo lớp (bạn mô tả 04/12/2026): ấn ✓
    rồi ấn vào lớp, khung kết quả của lớp hiện đè lên lưới lớp. */
-#btnReviewClass { background: #86efac; border-color: #4ade80; color: #14532d; font-weight: 700; }
-#btnReviewClass:hover { background: #6ee7a0; }
-#btnReviewClass.active { background: #15803d; border-color: #166534; color: #fff; box-shadow: 0 0 0 3px #bbf7d0; }
+#btnReviewClass { background: #fff; border: 2px solid #cbd5e1; color: #334155; font-weight: 700; }
+#btnReviewClass:hover { background: #f0f9ff; }
+#btnReviewClass.active { background: #E0F2FE; border: 2px solid #0EA5E9; color: #0369A1; }
 
 /* Tab Phản ánh HS (tab thứ 7, chỉ quản trị — bạn chốt 07/12/2026) */
 #tabbar .tabbtn { position: relative; }
