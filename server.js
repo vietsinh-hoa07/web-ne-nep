@@ -1506,6 +1506,7 @@ const handler = async (req, res) => {
         const body = await readBody(req);
         const act = (db.activities || []).find((a) => a.id === body.activityId);
         if (!act) return send(res, 400, { error: 'Chưa chọn hoạt động' });
+        if (act.closed) return send(res, 400, { error: 'Hoạt động này đã khoá điểm danh' });
         const lop = String(body.lop || '');
         if (!weekClasses(db, act.week).some((c) => c.lop === lop)) return send(res, 400, { error: 'Lớp không có trong danh sách' });
         const pCount = Math.max(0, Math.min(60, parseInt(body.p, 10) || 0));
@@ -1560,6 +1561,17 @@ const handler = async (req, res) => {
         await saveDB(db);
         for (const id of oldIds) await deleteEntryById(id);
         return send(res, 200, { ok: true });
+      }
+      const actLockMatch = p.match(/^\/api\/admin\/activities\/([0-9a-f-]+)\/lock$/i);
+      if (actLockMatch && req.method === 'POST') {
+        const meAct4 = await currentUser(req, db);
+        if (!meAct4 || meAct4.role !== 'admin') return send(res, 403, { error: 'Chỉ quản trị' });
+        const act = (db.activities || []).find((a) => a.id === actLockMatch[1]);
+        if (!act) return send(res, 404, { error: 'Không tìm thấy hoạt động' });
+        const body = await readBody(req);
+        act.closed = !!(body && body.closed);
+        await saveDB(db);
+        return send(res, 200, { ok: true, closed: act.closed });
       }
       const actMatch = p.match(/^\/api\/admin\/activities\/([0-9a-f-]+)$/i);
       if (actMatch && req.method === 'DELETE') {
