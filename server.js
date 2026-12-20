@@ -1513,7 +1513,6 @@ const handler = async (req, res) => {
         if (latestLockedWeek(db) > act.week) return send(res, 400, { error: `Hoạt động này đã đóng điểm danh vì đã qua tuần ${act.week}` });
         const namesP = String(body.namesP || '').slice(0, 500).trim();
         const namesKp = String(body.namesKp || '').slice(0, 500).trim();
-        if ((pCount && !namesP) || (kpCount && !namesKp)) return send(res, 400, { error: 'Có học sinh vắng thì phải ghi tên mới lưu được' });
         act.doneClasses = act.doneClasses || [];
         act.records = act.records || {};
         ensureWeekSnapshot(db, act.week);
