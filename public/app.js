@@ -1795,11 +1795,18 @@ async function loadActivities() {
         const ss = (r.siSo || {})[lop];
         const present = ss ? `${ss - rec.p - rec.kp}/${ss}` : '';
         const parts = [rec.p ? `${rec.p}p` : '', rec.kp ? `${rec.kp}kp` : ''].filter(Boolean).join('; ');
-        return `<div class="flex" style="justify-content:space-between;margin:2px 0 2px 12px"><span>${lop}: ${present}${present && parts ? ': ' : ''}${parts}</span><button class="btn danger" data-act-rec-del="${a.id}|${lop}" style="padding:2px 10px;display:none">Xoá vắng</button></div>`;
+        const at = rec.at ? new Date(rec.at).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '';
+        return `<div class="flex" style="justify-content:space-between;margin:2px 0 2px 12px"><span>${lop}: ${present}${present && parts ? ': ' : ''}${parts}${at ? ` <span class="muted">(${at})</span>` : ''}</span><button class="btn danger" data-act-rec-del="${a.id}|${lop}" style="padding:2px 10px;display:none">Xoá vắng</button></div>`;
       }).join('');
-      return `<div style="margin:8px 0"><div class="flex" style="justify-content:space-between"><span><strong>${esc(a.name)}</strong> — lưu lỗi tuần ${a.week} · đã điểm danh ${(a.doneClasses || []).length}/42 lớp</span><span><button class="btn" data-act-toggle-del="${a.id}" style="padding:2px 10px">Hiện Xoá vắng</button> <button class="btn danger" data-act-del="${a.id}">Xoá</button></span></div>${recs}</div>`;
+      return `<div style="margin:8px 0"><div class="flex" style="justify-content:space-between"><span><strong>${esc(a.name)}</strong> — lưu lỗi tuần ${a.week} · đã điểm danh ${(a.doneClasses || []).length}/42 lớp</span><span><button class="btn" data-act-lock="${a.id}" data-closed="${a.closed ? 1 : 0}" style="padding:2px 10px">${a.closed ? 'Đã khoá — ấn mở' : 'Khoá điểm danh'}</button> <button class="btn" data-act-toggle-del="${a.id}" style="padding:2px 10px">Hiện Xoá vắng</button> <button class="btn danger" data-act-del="${a.id}">Xoá</button></span></div>${recs}</div>`;
     }).join('')
       : '<p class="muted">Chưa có hoạt động nào.</p>';
+    document.querySelectorAll('[data-act-lock]').forEach((b) => b.addEventListener('click', async () => {
+      const closed = b.dataset.closed !== '1';
+      if (!confirm(closed ? 'Khoá điểm danh hoạt động này? Giáo viên sẽ không lưu/sửa được nữa.' : 'Mở khoá điểm danh hoạt động này?')) return;
+      await api(`/api/admin/activities/${b.dataset.actLock}/lock`, { method: 'POST', body: { closed } });
+      loadActivities();
+    }));
     document.querySelectorAll('[data-act-toggle-del]').forEach((b) => b.addEventListener('click', () => {
       const show = b.textContent.startsWith('Hiện');
       document.querySelectorAll(`[data-act-rec-del^="${b.dataset.actToggleDel}|"]`).forEach((x) => { x.style.display = show ? '' : 'none'; });

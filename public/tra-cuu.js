@@ -245,7 +245,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     try {
       const r = await fetch('/api/public/activities').then((x) => x.json());
       $id('actSelect').innerHTML = (r.activities || []).length
-        ? r.activities.map((a) => `<option value="${a.id}">${a.name} (lưu lỗi tuần ${a.week})</option>`).join('')
+        ? r.activities.map((a) => `<option value="${a.id}">${a.name} (lưu lỗi tuần ${a.week})${a.closed ? ' — đã khoá' : ''}</option>`).join('')
         : '<option value="">Chưa có hoạt động nào</option>';
       $id('actClass').innerHTML = '<option value="">Chọn lớp</option>' + (r.classes || []).map((c) => `<option>${c}</option>`).join('');
       window._acts = r.activities || [];
