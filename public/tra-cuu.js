@@ -265,10 +265,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   $id('btnCloseAct').addEventListener('click', () => { $id('actOverlay').style.display = 'none'; });
   $id('btnActSave').addEventListener('click', async () => {
     const btn = $id('btnActSave');
-    if ($id('actP').value === '' || $id('actKp').value === '') { $id('actErr').textContent = 'Nhập số học sinh vắng có phép và không phép, vắng 0 cũng ghi số 0'; return; }
-    if ((+$id('actP').value > 0 && !$id('actNamesP').value.trim()) || (+$id('actKp').value > 0 && !$id('actNamesKp').value.trim())) {
-      $id('actErr2').textContent = 'Có học sinh vắng thì phải ghi tên mới lưu được'; return;
-    }
+    // Chỉ cần đánh số vào ô vắng có phép (hoặc không phép) là lưu được:
+    // ô còn lại để trống coi như 0, tên học sinh không bắt buộc (20/12/2026).
     btn.disabled = true; btn.textContent = 'Đang lưu...';
     $id('actErr2').textContent = ''; $id('actOk').textContent = '';
     try {
