@@ -1795,11 +1795,16 @@ async function loadActivities() {
         const ss = (r.siSo || {})[lop];
         const present = ss ? `${ss - rec.p - rec.kp}/${ss}` : '';
         const parts = [rec.p ? `${rec.p}p` : '', rec.kp ? `${rec.kp}kp` : ''].filter(Boolean).join('; ');
-        return `<div class="flex" style="justify-content:space-between;margin:2px 0 2px 12px"><span>${lop}: ${present}${present && parts ? ': ' : ''}${parts}</span><button class="btn danger" data-act-rec-del="${a.id}|${lop}" style="padding:2px 10px">Xoá vắng</button></div>`;
+        return `<div class="flex" style="justify-content:space-between;margin:2px 0 2px 12px"><span>${lop}: ${present}${present && parts ? ': ' : ''}${parts}</span><button class="btn danger" data-act-rec-del="${a.id}|${lop}" style="padding:2px 10px;display:none">Xoá vắng</button></div>`;
       }).join('');
-      return `<div style="margin:8px 0"><div class="flex" style="justify-content:space-between"><span><strong>${esc(a.name)}</strong> — lưu lỗi tuần ${a.week} · đã điểm danh ${(a.doneClasses || []).length}/42 lớp</span><button class="btn danger" data-act-del="${a.id}">Xoá</button></div>${recs}</div>`;
+      return `<div style="margin:8px 0"><div class="flex" style="justify-content:space-between"><span><strong>${esc(a.name)}</strong> — lưu lỗi tuần ${a.week} · đã điểm danh ${(a.doneClasses || []).length}/42 lớp</span><span><button class="btn" data-act-toggle-del="${a.id}" style="padding:2px 10px">Hiện Xoá vắng</button> <button class="btn danger" data-act-del="${a.id}">Xoá</button></span></div>${recs}</div>`;
     }).join('')
       : '<p class="muted">Chưa có hoạt động nào.</p>';
+    document.querySelectorAll('[data-act-toggle-del]').forEach((b) => b.addEventListener('click', () => {
+      const show = b.textContent.startsWith('Hiện');
+      document.querySelectorAll(`[data-act-rec-del^="${b.dataset.actToggleDel}|"]`).forEach((x) => { x.style.display = show ? '' : 'none'; });
+      b.textContent = show ? 'Ẩn Xoá vắng' : 'Hiện Xoá vắng';
+    }));
     document.querySelectorAll('[data-act-rec-del]').forEach((b) => b.addEventListener('click', async () => {
       const [aid, lop] = b.dataset.actRecDel.split('|');
       if (!confirm(`Xoá điểm danh vắng của lớp ${lop}? Lỗi vắng tuần này của lớp sẽ mất theo.`)) return;
