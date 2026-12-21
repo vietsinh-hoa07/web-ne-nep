@@ -82,7 +82,20 @@ const REDIS_ENTRIES_HASH_KEY = 'web-ne-nep:entries';
 const REDIS_ENTRIES_MIGRATED_KEY = 'web-ne-nep:entries-migrated';
 const REDIS_DB_BACKUP_KEY = 'web-ne-nep:db-backup-legacy';
 
+// Bộ nhớ đệm đọc 60 giây (21/12/2026): kho miễn phí hết 10GB băng thông
+// tháng vì mỗi yêu cầu đều đọc toàn bộ dữ liệu (~1MB), web lại tự kiểm
+// tra mỗi phút. Đệm trong tiến trình + xoá đệm khi ghi cắt gần hết lượt đọc.
+const redisReadCache = new Map();
 async function redisCmd(...args) {
+  const cmd = String(args[0] || '').toUpperCase();
+  const key = String(args[1] || '');
+  if (cmd === 'GET' || cmd === 'HGETALL') {
+    const hit = redisReadCache.get(cmd + '|' + key);
+    if (hit && Date.now() - hit.at < 60000) return hit.value;
+  } else {
+    redisReadCache.delete('GET|' + key);
+    redisReadCache.delete('HGETALL|' + key);
+  }
   const res = await fetch(UPSTASH_URL, {
     method: 'POST',
     headers: { Authorization: `Bearer ${UPSTASH_TOKEN}`, 'Content-Type': 'application/json' },
@@ -91,7 +104,11 @@ async function redisCmd(...args) {
   if (!res.ok) throw new Error(`Upstash Redis trả HTTP ${res.status}`);
   const data = await res.json();
   if (data && data.error) throw new Error(`Upstash Redis: ${data.error}`);
-  return data ? data.result : null;
+  const result = data ? data.result : null;
+  if (cmd === 'GET' || cmd === 'HGETALL') {
+    redisReadCache.set(cmd + '|' + key, { at: Date.now(), value: result });
+  }
+  return result;
 }
 // --- Lệnh hash cho kho phiếu (cùng phong cách web thi thử): HSET ghi đúng
 // một field (nguyên tử ở phía Redis); HGETALL trả mảng phẳng
