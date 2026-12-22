@@ -139,7 +139,7 @@ function startReportPoll() {
       state.reportNew = n; updateReportBadge();
       state.onthiFlags = b.onthiFlags || 0; updateOnthiBadge();
     } catch {}
-  }, 300000);
+  }, 43200000);
 }
 function updateReportBadge() {
   const btn = document.querySelector('#tabbar .tabbtn[data-tab="reports"]');
