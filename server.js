@@ -2460,6 +2460,11 @@ const handler = async (req, res) => {
           const s = (await loadOnthiStudents()).find((x) => x.id === onthiStudentMatch[1]);
           if (!s) return send(res, 404, { error: 'Không thấy học sinh này' });
           if (body.clearFlag) s.flagQuit = null;
+          if (body.lop) {
+            const v = sanitizeOnthiStudent(db, { name: s.name, lop: body.lop, subjects: s.subjects && s.subjects.length ? s.subjects : [{ subject: ONTHI_SUBJECTS[0], group: ONTHI_SUBJECTS[0] }] });
+            if (v.error) return send(res, 400, { error: v.error });
+            s.lop = v.lop;
+          }
           if (body.deleted) { s.deleted = true; s.deletedAt = new Date().toISOString(); }
           if (Array.isArray(body.subjects)) {
             if (!body.subjects.length) s.subjects = [];
