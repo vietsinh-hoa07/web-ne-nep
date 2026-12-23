@@ -345,6 +345,7 @@ async function loadOnthiAdmin() {
     // trong danh sách (bạn chốt nạp hết 10/12/2026).
     const lopSet = new Set((state.classes || []).filter((c) => String(c.lop).startsWith('12')).map((c) => c.lop));
     for (const s of state.onthiStudents) lopSet.add(s.lop);
+    for (let i = 1; i <= 28; i++) lopSet.add('12A' + String(i).padStart(2, '0'));
     $('otLop').innerHTML = [...lopSet].sort().map((lop) => `<option value="${esc(lop)}">${esc(lop)}</option>`).join('');
     $('otSubjects').innerHTML = state.onthiSubjects.map((m) => {
       const groups = [...new Set(state.onthiStudents.flatMap((s) => (s.subjects || []).filter((x) => x.subject === m).map((x) => x.group)))].sort();
