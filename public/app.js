@@ -396,24 +396,42 @@ function renderOnthiRoster() {
     ? list.map((s) => `<div class="entry-row" style="display:flex;align-items:center;gap:8px">
         <div style="flex:1"><strong>${esc(s.name)}</strong> — ${esc(s.lop)} · Ôn: ${esc(otSubjectsText(s))}${s.flagQuit ? ' · <span style="color:#b45309;font-weight:700">đã báo nghỉ học</span>' : ''}</div>
         <button class="btn danger" data-ot-del="${s.id}">Xoá</button>
+      </div><div class="ot-del-panel" id="otDel-${s.id}" style="display:none;padding:8px 4px 12px;border-bottom:1px dashed #cbd5e1">
+        <p class="muted" style="margin:0 0 6px">Tích môn cần xoá của <strong>${esc(s.name)}</strong>. Tích hết thì em này rời danh sách ôn thi.</p>
+        <div class="flex" style="flex-wrap:wrap;gap:6px 14px">${(s.subjects || []).map((x) => `<label style="display:flex;align-items:center;gap:5px;margin:0"><input type="checkbox" class="ot-del-subj" data-id="${s.id}" value="${esc(x.subject)}" ${x.subject === f ? 'checked' : ''} style="width:18px;height:18px"> ${esc(x.subject)}${x.group && x.group !== x.subject ? ' (' + esc(x.group) + ')' : ''}</label>`).join('')}</div>
+        <p style="margin:8px 0 0"><button class="btn danger" data-ot-del-confirm="${s.id}">Xoá môn đã chọn</button> <button class="btn" data-ot-del-cancel="${s.id}">Huỷ</button></p>
       </div>`).join('')
     : '<p class="muted">Chưa có học sinh nào trong danh sách.</p>';
   bindOnthiRowButtons($('otList'));
 }
 function bindOnthiRowButtons(root) {
-  root.querySelectorAll('[data-ot-del]').forEach((b) => b.addEventListener('click', async () => {
-    const s = state.onthiStudents.find((x) => x.id === b.dataset.otDel);
-    if (!s) return;
-    // Xác nhận 2 bước ngay trên nút (không dùng hộp confirm của trình duyệt)
+  root.querySelectorAll('[data-ot-del]').forEach((b) => b.addEventListener('click', () => {
+    const panel = document.getElementById('otDel-' + b.dataset.otDel);
+    if (!panel) return;
+    const open = panel.style.display !== 'none';
+    root.querySelectorAll('.ot-del-panel').forEach((x) => { x.style.display = 'none'; });
+    panel.style.display = open ? 'none' : 'block';
+  }));
+  root.querySelectorAll('[data-ot-del-cancel]').forEach((b) => b.addEventListener('click', () => {
+    const panel = document.getElementById('otDel-' + b.dataset.otDelCancel);
+    if (panel) panel.style.display = 'none';
+  }));
+  root.querySelectorAll('[data-ot-del-confirm]').forEach((b) => b.addEventListener('click', async () => {
+    const stu = state.onthiStudents.find((x) => x.id === b.dataset.otDelConfirm);
+    if (!stu) return;
+    const chosen = [...root.querySelectorAll(`.ot-del-subj[data-id="${stu.id}"]:checked`)].map((c) => c.value);
+    if (!chosen.length) { $('otErr').textContent = 'Tích ít nhất một môn cần xoá, hoặc bấm Huỷ.'; return; }
     if (b.dataset.armed !== '1') {
       b.dataset.armed = '1';
-      b.textContent = 'Xoá thật?';
-      setTimeout(() => { b.dataset.armed = ''; b.textContent = 'Xoá'; }, 4000);
+      b.textContent = chosen.length >= (stu.subjects || []).length ? 'Xoá hết, em rời danh sách?' : 'Xoá thật?';
+      setTimeout(() => { b.dataset.armed = ''; b.textContent = 'Xoá môn đã chọn'; }, 4000);
       return;
     }
     b.disabled = true;
     try {
-      await api(`/api/admin/onthi/students/${s.id}`, { method: 'DELETE' });
+      const subjects = (stu.subjects || []).filter((x) => !chosen.includes(x.subject));
+      if (!subjects.length) await api(`/api/admin/onthi/students/${stu.id}`, { method: 'PATCH', body: { subjects: [], deleted: true } });
+      else await api(`/api/admin/onthi/students/${stu.id}`, { method: 'PATCH', body: { subjects } });
       await loadOnthiAdmin();
     } catch (e) { $('otErr').textContent = e.message; b.disabled = false; }
   }));
