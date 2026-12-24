@@ -101,6 +101,7 @@ const TAB_ICONS = {
   classes: '<svg viewBox="0 0 24 24"><circle cx="4" cy="6.2" r="1.7" fill="#EF4444"/><circle cx="4" cy="12" r="1.7" fill="#F59E0B"/><circle cx="4" cy="17.8" r="1.7" fill="#22C55E"/><rect x="8" y="5" width="13" height="2.4" rx="1.2" fill="#64748B"/><rect x="8" y="10.8" width="13" height="2.4" rx="1.2" fill="#64748B"/><rect x="8" y="16.6" width="13" height="2.4" rx="1.2" fill="#64748B"/></svg>',
   violations: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" fill="#fff" stroke="#0EA5E9" stroke-width="1.8"/><path d="M3 9h18M9 9v11" stroke="#0EA5E9" stroke-width="1.8" fill="none"/><circle cx="15.5" cy="14.8" r="3.4" fill="#EF4444"/><path d="M13.9 14.8h3.2" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>',
   reports: '<svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2.5" fill="#0EA5E9"/><path d="M4 7l8 6 8-6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="19" cy="5" r="3.6" fill="#EF4444" stroke="#fff" stroke-width="1.4"/></svg>',
+  evaluation: '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="#E0F2FE" stroke="#0EA5E9" stroke-width="2"/><path d="M15.5 15.5 21 21" stroke="#0369A1" stroke-width="2.6" stroke-linecap="round"/><path d="M7.5 12.5v-2M10.5 12.5V8M13.5 12.5v-3.5" stroke="#F59E0B" stroke-width="1.8" stroke-linecap="round"/></svg>',
   onthi: '<svg viewBox="0 0 24 24"><path d="M12 4 1.5 9.2 12 14.4l8-4v6.1h2V9.2L12 4z" fill="#0369A1"/><path d="M5.5 11.6v4.2c0 1.8 2.9 3.2 6.5 3.2s6.5-1.4 6.5-3.2v-4.2l-6.5 3.2-6.5-3.2z" fill="#0EA5E9"/><path d="M21 9.8v5.4" stroke="#F59E0B" stroke-width="1.8" stroke-linecap="round"/></svg>',
 };
 function buildTabs() {
@@ -111,7 +112,7 @@ function buildTabs() {
     if (myPerms().includes('onthi')) tabs.push(['onthi', 'Ôn thi TN']);
   }
   if (state.me.role === 'admin') {
-    tabs.push(['summary', 'Tổng hợp tuần'], ['cumulative', 'Tổng điểm<small class="tabsub">HSTXVP</small>'], ['users', 'Tài khoản'], ['classes', 'Danh sách lớp'], ['violations', 'Bảng điểm trừ'], ['reports', 'Phản ánh HS'], ['onthi', 'Ôn thi TN']);
+    tabs.push(['summary', 'Tổng hợp tuần'], ['cumulative', 'Tổng điểm<small class="tabsub">HSTXVP</small>'], ['evaluation', 'Đánh giá và tổng hợp'], ['users', 'Tài khoản'], ['classes', 'Danh sách lớp'], ['violations', 'Bảng điểm trừ'], ['reports', 'Phản ánh HS'], ['onthi', 'Ôn thi TN']);
   }
   $('tabbar').innerHTML = tabs.map(([id, label]) => `<button class="tabbtn" data-tab="${id}">${TAB_ICONS[id] || ''}<span>${label}</span></button>`).join('');
   document.querySelectorAll('#tabbar .tabbtn').forEach((btn) => btn.addEventListener('click', () => showTab(btn.dataset.tab)));
@@ -162,6 +163,7 @@ function showTab(id) {
   setupTabSections();
   if (id === 'summary') { loadSummary(); loadActivities(); }
   if (id === 'cumulative') loadCumulative();
+  if (id === 'evaluation') loadEvaluation();
   if (id === 'users') loadSnapshots();
   if (id === 'reports') loadReports();
   if (id === 'onthi') loadOnthiAdmin();
@@ -1251,6 +1253,117 @@ async function loadViolators() {
         : '<tr><td colspan="5" class="muted">Chưa có học sinh nào đạt mức này.</td></tr>');
   } catch (e) { $('violMeta').textContent = e.message; }
 }
+// ---------- Tab Đánh giá và tổng hợp (chỉ quản trị) ----------
+const EVAL_STATUS_LABELS = [['chua-xu-ly', 'Chưa xử lý'], ['dang-ho-tro', 'Đang hỗ trợ'], ['da-on', 'Đã ổn']];
+const evalDelta = (d) => (d == null ? '–' : (d > 0 ? `+${d}` : String(d)));
+async function loadEvaluation() {
+  if (!state.me || state.me.role !== 'admin') return;
+  if (!state.evalBound) {
+    state.evalBound = true;
+    $('evalWeekSelect').addEventListener('change', loadEvaluation);
+    $('btnEvalExport').addEventListener('click', () => {
+      window.location.href = `/api/admin/evaluation/export?week=${encodeURIComponent($('evalWeekSelect').value || '')}`;
+    });
+  }
+  $('evalErr').textContent = '';
+  try {
+    const sel = $('evalWeekSelect');
+    const weekSel = sel.value ? Number(sel.value) : 0;
+    const data = await api(`/api/admin/evaluation${weekSel ? `?week=${weekSel}` : ''}`);
+    state.evaluation = data;
+    sel.innerHTML = (data.lockedWeeks || []).map((w) => `<option value="${w}">Tuần ${w}</option>`).join('');
+    if (data.selectedWeek != null) sel.value = data.selectedWeek;
+    renderEvaluation(data);
+  } catch (e) { $('evalErr').textContent = e.message; }
+}
+function renderEvaluation(data) {
+  // 1. Xu hướng toàn trường
+  $('evalTrendMeta').textContent = data.trend.length
+    ? `Theo ${data.trend.length} tuần đã khoá. Tỷ lệ tính trên tổng sĩ số các lớp có ghi sĩ số.`
+    : 'Chưa có tuần nào đã khoá để đánh giá.';
+  $('evalTrendTable').innerHTML = '<tr><th>Tuần</th><th>Lượt vi phạm</th><th>So tuần trước</th><th>Tỷ lệ/100 HS</th><th>So tuần trước</th><th>Tổng điểm trừ</th><th>So tuần trước</th><th>Vắng p chào cờ</th><th>Vắng kp chào cờ</th></tr>'
+    + data.trend.map((t) => `<tr><td><strong>${t.week}</strong></td><td>${t.qty}</td><td>${evalDelta(t.qtyDelta)}</td><td>${t.rate == null ? '–' : t.rate}</td><td>${evalDelta(t.rateDelta)}</td><td>${t.points}</td><td>${evalDelta(t.pointsDelta)}</td><td>${t.p}</td><td>${t.kp}</td></tr>`).join('');
+  $('evalBreakdown').textContent = data.breakdown
+    ? `Tuần ${data.breakdown.week} (mới nhất): khối 10: ${data.breakdown.byKhoi['10'] || 0} lượt · khối 11: ${data.breakdown.byKhoi['11'] || 0} lượt · khối 12: ${data.breakdown.byKhoi['12'] || 0} lượt — TNXK: ${data.breakdown.bySource.TNXK} lượt · Sổ đầu bài: ${data.breakdown.bySource.SDB} lượt.`
+    : '';
+  // 2. Lỗi hay gặp
+  const cm = data.common;
+  $('evalCommonMeta').textContent = cm.week != null
+    ? `Tuần ${cm.week}: ${cm.weekTotal} lượt · lũy kế đến hết tuần ${cm.week}: ${cm.cumTotal} lượt. Hiện 15 lỗi nhiều lượt nhất của tuần; bản Excel có đủ.`
+    : 'Chưa có tuần đã khoá.';
+  const cumById = new Map((cm.cumRows || []).map((r) => [r.violationId, r]));
+  $('evalCommonTable').innerHTML = `<tr><th style="min-width:260px">Lỗi</th><th>Lượt tuần ${cm.week ?? ''}</th><th>Tỷ trọng %</th><th>So tuần trước</th><th>Khối tập trung</th><th>Lượt lũy kế</th><th>Tỷ trọng %</th><th>Khối tập trung</th></tr>`
+    + ((cm.weekRows || []).slice(0, 15).map((r) => {
+      const c = cumById.get(r.violationId);
+      return `<tr><td>${esc(r.name)}</td><td>${r.qty}</td><td>${r.share}</td><td>${evalDelta(r.delta)}</td><td>${r.topKhoi ? `Khối ${esc(r.topKhoi.khoi)} (${r.topKhoi.qty})` : '–'}</td><td>${c ? c.qty : 0}</td><td>${c ? c.share : 0}</td><td>${c && c.topKhoi ? `Khối ${esc(c.topKhoi.khoi)} (${c.topKhoi.qty})` : '–'}</td></tr>`;
+    }).join('') || '<tr><td colspan="8" class="muted">Tuần này chưa ghi lỗi nào.</td></tr>');
+  // 3. Lớp cần chú ý
+  const ca = data.classesAttention;
+  const classTable = (title, rows, cols) => `<p style="margin:10px 0 4px;font-weight:700;color:#0369a1">${title}</p>`
+    + (rows.length
+      ? `<div class="tablewrap"><table><tr><th>Lớp</th><th style="min-width:200px">GVCN</th>${cols.head}</tr>${rows.map(cols.row).join('')}</table></div>`
+      : '<p class="muted">Không có lớp nào.</p>');
+  $('evalClasses').innerHTML = ca.week == null
+    ? '<p class="muted">Chưa có tuần đã khoá.</p>'
+    : classTable(`Tụt nhanh nhất so với tuần ${ca.prevWeek ?? 'trước'}`, ca.dropped, {
+        head: '<th>Điểm tuần này</th><th>Điểm tuần trước</th><th>Biến động</th>',
+        row: (r) => `<tr><td><strong>${esc(r.lop)}</strong></td><td>${esc(r.gvcn || '')}</td><td>${r.total}</td><td>${r.prevTotal}</td><td>${evalDelta(r.delta)}</td></tr>`,
+      })
+      + classTable(`Tiến bộ nhất so với tuần ${ca.prevWeek ?? 'trước'}`, ca.improved, {
+        head: '<th>Điểm tuần này</th><th>Điểm tuần trước</th><th>Biến động</th>',
+        row: (r) => `<tr><td><strong>${esc(r.lop)}</strong></td><td>${esc(r.gvcn || '')}</td><td>${r.total}</td><td>${r.prevTotal}</td><td>${evalDelta(r.delta)}</td></tr>`,
+      })
+      + classTable('Điểm trừ lũy kế cao kéo dài', ca.prolonged, {
+        head: '<th>Tổng điểm trừ lũy kế</th><th>Số tuần đã khoá</th>',
+        row: (r) => `<tr><td><strong>${esc(r.lop)}</strong></td><td>${esc(r.gvcn || '')}</td><td>${r.total}</td><td>${r.weeks}</td></tr>`,
+      });
+  // 4. Học sinh cần hỗ trợ
+  $('evalStudentsMeta').textContent = `Có ${data.students.length} học sinh vi phạm từ 3 lần trở lên. AI chỉ nhận định từ dữ liệu lỗi đã ghi, là gợi ý để GVCN quyết định.`;
+  $('evalStudents').innerHTML = data.students.length ? data.students.map((r, i) => `
+    <div class="entry-row" style="display:block;padding:10px 4px">
+      <div><strong>${esc(r.name)}</strong> — ${esc(r.lop)} · GVCN: ${esc(r.gvcn || '')} · ${r.count} lần · tuần gần nhất: ${r.lastWeek ?? '–'}</div>
+      <div class="muted">${(r.weekDetails || []).map((wd) => `<strong>T${wd.week}</strong> (${wd.names.map(esc).join(', ')})`).join(' · ')}</div>
+      <div class="flex" style="flex-wrap:wrap;gap:6px;margin-top:8px">
+        ${EVAL_STATUS_LABELS.map(([val, label]) => `<button class="btn small${r.status === val ? ' primary' : ''}" data-eval-status="${i}|${val}" aria-pressed="${r.status === val}">${r.status === val ? 'Đang chọn: ' : ''}${label}</button>`).join('')}
+        <button class="btn small" data-eval-ai="${i}">${r.ai ? 'AI phân tích lại' : 'AI phân tích'}</button>
+      </div>
+      <div id="evalAi-${i}">${r.ai ? evalAiHtml(r.ai) : ''}</div>
+    </div>`).join('')
+    : '<p class="muted">Chưa có học sinh nào vi phạm từ 3 lần trở lên.</p>';
+  document.querySelectorAll('[data-eval-status]').forEach((b) => b.addEventListener('click', async () => {
+    const [idx, status] = b.dataset.evalStatus.split('|');
+    const stu = data.students[Number(idx)];
+    if (!stu || stu.status === status) return;
+    b.disabled = true;
+    try {
+      await api('/api/admin/evaluation/status', { method: 'POST', body: { lop: stu.lop, name: stu.name, status } });
+      stu.status = status;
+      renderEvaluation(data);
+    } catch (e) { $('evalErr').textContent = e.message; b.disabled = false; }
+  }));
+  document.querySelectorAll('[data-eval-ai]').forEach((b) => b.addEventListener('click', async () => {
+    const idx = Number(b.dataset.evalAi);
+    const stu = data.students[idx];
+    if (!stu) return;
+    b.disabled = true; b.textContent = 'AI đang phân tích…';
+    try {
+      const d = await api('/api/admin/evaluation/ai', { method: 'POST', body: { lop: stu.lop, name: stu.name, week: data.selectedWeek } });
+      stu.ai = d.ai;
+      renderEvaluation(data);
+    } catch (e) {
+      $('evalErr').textContent = e.message;
+      b.disabled = false; b.textContent = stu.ai ? 'AI phân tích lại' : 'AI phân tích';
+    }
+  }));
+}
+function evalAiHtml(ai) {
+  const when = ai.at ? new Date(ai.at).toLocaleString('vi-VN') : '';
+  return `<div style="margin-top:8px;padding:10px 12px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px">
+    <div><strong>Mức ưu tiên: ${esc(ai.priority)}</strong>${when ? ` <span class="muted">· phân tích ${esc(when)}${ai.uptoWeek ? `, đến hết tuần ${ai.uptoWeek}` : ''}</span>` : ''}</div>
+    <div style="margin-top:4px"><strong>Dấu hiệu chính:</strong> ${esc(ai.signs)}</div>
+    <div style="margin-top:4px"><strong>Hướng xử lý cho GVCN:</strong> ${esc(ai.actions)}</div>
+  </div>`;
+}
 // ---------- Sao lưu & khôi phục (tab Tài khoản, chỉ quản trị) ----------
 async function loadSnapshots() {
   if (!state.me || state.me.role !== 'admin') return;
@@ -1378,7 +1491,7 @@ function setupAccountSections() {
 // của tab Tài khoản (h3 trực tiếp trong thẻ ngoài cùng).
 function setupTabSections() {
   collapseNumberedHeadings(
-    '#tab-summary h3, #tab-summary h4, #tab-cumulative h3, #tab-cumulative h4,'
+    '#tab-summary h3, #tab-summary h4, #tab-cumulative h3, #tab-cumulative h4, #tab-evaluation h3, #tab-evaluation h4,'
     + ' #tab-classes h3, #tab-classes h4, #tab-violations h3, #tab-violations h4,'
     + ' #tab-reports h3, #tab-reports h4, #tab-users > .card > h3');
 }

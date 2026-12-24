@@ -217,6 +217,37 @@
       </div>
     </div>
 
+    <!-- Tab đánh giá và tổng hợp (admin) -->
+    <div class="tabpage" id="tab-evaluation" hidden>
+      <div class="card">
+        <div class="flex" style="flex-wrap:wrap;gap:8px;align-items:center">
+          <label style="margin:0">Tuần đánh giá <select id="evalWeekSelect" style="width:auto"></select></label>
+          <button class="btn" id="btnEvalExport">⬇ Xuất Excel bản đánh giá</button>
+        </div>
+        <p class="err" id="evalErr"></p>
+      </div>
+      <div class="card">
+        <h3>1. Xu hướng toàn trường</h3>
+        <p class="muted" id="evalTrendMeta"></p>
+        <div class="tablewrap"><table id="evalTrendTable"></table></div>
+        <p class="muted" id="evalBreakdown"></p>
+      </div>
+      <div class="card">
+        <h3>2. Lỗi hay gặp</h3>
+        <p class="muted" id="evalCommonMeta"></p>
+        <div class="tablewrap"><table id="evalCommonTable"></table></div>
+      </div>
+      <div class="card">
+        <h3>3. Lớp cần chú ý</h3>
+        <div id="evalClasses"></div>
+      </div>
+      <div class="card">
+        <h3>4. Học sinh cần hỗ trợ</h3>
+        <p class="muted" id="evalStudentsMeta"></p>
+        <div id="evalStudents"></div>
+      </div>
+    </div>
+
     <!-- Tab tài khoản (admin) -->
     <div class="tabpage" id="tab-users" hidden>
       <div class="card">
