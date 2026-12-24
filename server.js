@@ -132,7 +132,7 @@ async function redisHGetAllJSON(key) {
 const DEFAULT_NAM_HOC = '2026–2027';
 function defaultDB() {
   return {
-    users: [], entries: [], attendance: {}, bonus: [], drafts: [],
+    users: [], entries: [], attendance: {}, bonus: [], drafts: [], evaluationSupport: {},
     classes: SEED_CLASSES.map((c) => ({ ...c, namHoc: DEFAULT_NAM_HOC, active: true })),
     violations: core.DEFAULT_VIOLATIONS.map((v) => ({ ...v })),
     weeks: {},
@@ -576,6 +576,7 @@ function finishLoadDB(db) {
   syncDefaultViolations(db);
   if (!Array.isArray(db.bonus)) db.bonus = [];
   if (!Array.isArray(db.drafts)) db.drafts = [];
+  if (!db.evaluationSupport || typeof db.evaluationSupport !== 'object') db.evaluationSupport = {};
   // Di trú nhẹ cho dữ liệu cũ: lớp nào chưa có năm học / trạng thái thì bổ sung
   for (const c of db.classes || []) {
     if (!c.namHoc) c.namHoc = db.currentNamHoc || DEFAULT_NAM_HOC;
@@ -1186,6 +1187,205 @@ function draftToOfficial(db, me, d) {
     return { error: `Bạn không được cấp quyền nhập nguồn ${check.entry.source === 'SDB' ? 'SĐB' : 'TNXK'}` };
   }
   return { entryInput: check.entry };
+}
+
+// ---------- Đánh giá và tổng hợp (tab riêng, chỉ quản trị) ----------
+// Bốn mục: xu hướng toàn trường theo tuần đã khoá, lỗi hay gặp, lớp cần
+// chú ý, học sinh cần hỗ trợ (+ AI phân tích, trạng thái theo dõi lưu trong
+// db.evaluationSupport — nằm trong meta nên tự vào sao lưu/khôi phục).
+const EVAL_STATUSES = ['chua-xu-ly', 'dang-ho-tro', 'da-on'];
+const evalStudentKey = (lop, name) => `${lop}|${String(name || '').trim().toLowerCase().replace(/\s+/g, ' ')}`;
+const lockedWeeksOf = (db) => Object.keys(db.weeks || {})
+  .filter((w) => db.weeks[w] && db.weeks[w].locked).map(Number).filter((n) => n > 0).sort((a, b) => a - b);
+const khoiOf = (lop) => String(lop || '').slice(0, 2);
+
+function evaluationFor(db, weekSel) {
+  const locked = lockedWeeksOf(db);
+  const latest = locked.length ? locked[locked.length - 1] : null;
+  const selected = locked.includes(Number(weekSel)) ? Number(weekSel) : latest;
+  const prevOf = (w) => { const i = locked.indexOf(w); return i > 0 ? locked[i - 1] : null; };
+  const entriesOf = (w) => db.entries.filter((e) => Number(e.week) === Number(w));
+  const qtyOf = (list) => list.reduce((s, e) => s + (Number(e.qty) || 0), 0);
+  const round1 = (n) => Math.round(n * 10) / 10;
+
+  // 1. Xu hướng toàn trường theo tuần đã khoá
+  const trend = locked.map((w, i) => {
+    const classes = weekClasses(db, w);
+    const siSo = classes.reduce((s, c) => s + (Number(c.siSo) || 0), 0);
+    const siSoClasses = classes.filter((c) => Number(c.siSo) > 0).length;
+    const qty = qtyOf(entriesOf(w));
+    const { rows } = summaryFor(db, w);
+    const points = rows.reduce((s, r) => s + (r.total - (r.bonusPoints || 0)), 0);
+    const att = weekAttendance(db, w);
+    const p = Object.values(att).reduce((s, a) => s + (Number(a.p) || 0), 0);
+    const kp = Object.values(att).reduce((s, a) => s + (Number(a.kp) || 0), 0);
+    const rate = siSo > 0 ? round1((qty / siSo) * 100) : null;
+    return { week: w, qty, siSo, siSoClasses, totalClasses: classes.length, rate, points, p, kp, _i: i };
+  });
+  for (const t of trend) {
+    const prev = trend[t._i - 1];
+    t.qtyDelta = prev ? t.qty - prev.qty : null;
+    t.rateDelta = prev && t.rate != null && prev.rate != null ? round1(t.rate - prev.rate) : null;
+    t.pointsDelta = prev ? t.points - prev.points : null;
+    delete t._i;
+  }
+  // Tách khối + nguồn cho tuần khoá mới nhất
+  let breakdown = null;
+  if (latest != null) {
+    const list = entriesOf(latest);
+    const byKhoi = {}; const bySource = { TNXK: 0, SDB: 0 };
+    for (const e of list) {
+      const k = khoiOf(e.lop);
+      byKhoi[k] = (byKhoi[k] || 0) + (Number(e.qty) || 0);
+      if (bySource[e.source] !== undefined) bySource[e.source] += Number(e.qty) || 0;
+    }
+    breakdown = { week: latest, total: qtyOf(list), byKhoi, bySource };
+  }
+
+  // 2. Lỗi hay gặp: tuần chọn + lũy kế đến hết tuần chọn (chỉ tuần đã khoá)
+  const violName = new Map(db.violations.map((v) => [v.id, v.name]));
+  const aggViol = (weeks) => {
+    const byId = new Map(); let total = 0;
+    for (const e of db.entries) {
+      if (!weeks.includes(Number(e.week))) continue;
+      const q = Number(e.qty) || 0; total += q;
+      const cur = byId.get(e.violationId) || { violationId: e.violationId, name: violName.get(e.violationId) || '(lỗi đã bị xóa)', qty: 0, byKhoi: {} };
+      cur.qty += q;
+      const k = khoiOf(e.lop);
+      cur.byKhoi[k] = (cur.byKhoi[k] || 0) + q;
+      byId.set(e.violationId, cur);
+    }
+    return { total, rows: [...byId.values()] };
+  };
+  const topKhoi = (byKhoi) => {
+    const ent = Object.entries(byKhoi).sort((a, b) => b[1] - a[1]);
+    return ent.length ? { khoi: ent[0][0], qty: ent[0][1] } : null;
+  };
+  let common = { week: selected, prevWeek: selected != null ? prevOf(selected) : null, weekRows: [], cumRows: [], weekTotal: 0, cumTotal: 0 };
+  if (selected != null) {
+    const cur = aggViol([selected]);
+    const prevW = prevOf(selected);
+    const prevQty = new Map(prevW != null ? aggViol([prevW]).rows.map((r) => [r.violationId, r.qty]) : []);
+    const cum = aggViol(locked.filter((w) => w <= selected));
+    const shape = (agg, withDelta) => agg.rows
+      .map((r) => ({
+        violationId: r.violationId, name: r.name, qty: r.qty,
+        share: agg.total > 0 ? round1((r.qty / agg.total) * 100) : 0,
+        delta: withDelta ? (prevW != null ? r.qty - (prevQty.get(r.violationId) || 0) : null) : null,
+        topKhoi: topKhoi(r.byKhoi),
+      }))
+      .sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name, 'vi'));
+    common = {
+      week: selected, prevWeek: prevW,
+      weekTotal: cur.total, cumTotal: cum.total,
+      weekRows: shape(cur, true), cumRows: shape(cum, false),
+    };
+  }
+
+  // 3. Lớp cần chú ý: biến động so tuần khoá trước + lũy kế cao kéo dài
+  let classesAttention = { week: selected, prevWeek: selected != null ? prevOf(selected) : null, dropped: [], improved: [], prolonged: [] };
+  if (selected != null) {
+    const curRows = summaryFor(db, selected).rows;
+    const prevW = prevOf(selected);
+    const prevMap = new Map(prevW != null ? summaryFor(db, prevW).rows.map((r) => [r.lop, r.total]) : []);
+    const moved = curRows
+      .filter((r) => prevMap.has(r.lop))
+      .map((r) => ({ lop: r.lop, gvcn: r.gvcn, total: r.total, prevTotal: prevMap.get(r.lop), delta: r.total - prevMap.get(r.lop), rank: r.rank }));
+    classesAttention.dropped = moved.filter((r) => r.delta < 0).sort((a, b) => a.delta - b.delta).slice(0, 5);
+    classesAttention.improved = moved.filter((r) => r.delta > 0).sort((a, b) => b.delta - a.delta).slice(0, 5);
+    // Lũy kế chỉ cộng các tuần đã khoá đến hết tuần chọn
+    const cumByLop = new Map();
+    for (const w of locked.filter((x) => x <= selected)) {
+      for (const r of summaryFor(db, w).rows) {
+        const c = cumByLop.get(r.lop) || { lop: r.lop, gvcn: r.gvcn, total: 0, weeks: 0 };
+        c.gvcn = r.gvcn; c.total += r.total; c.weeks += 1;
+        cumByLop.set(r.lop, c);
+      }
+    }
+    classesAttention.prolonged = [...cumByLop.values()].filter((r) => r.total < 0)
+      .sort((a, b) => a.total - b.total || a.lop.localeCompare(b.lop)).slice(0, 10);
+  }
+
+  // 4. Học sinh cần hỗ trợ: vi phạm từ 3 lần, kèm trạng thái + AI đã lưu
+  const upto = selected != null ? selected : (weeksWithData(db).at(-1) || 0);
+  const support = db.evaluationSupport || {};
+  const students = frequentViolators(db, upto, 3).map((r) => {
+    const saved = support[evalStudentKey(r.lop, r.name)] || {};
+    return {
+      ...r,
+      lastWeek: r.weeks.length ? r.weeks[r.weeks.length - 1] : null,
+      status: EVAL_STATUSES.includes(saved.status) ? saved.status : 'chua-xu-ly',
+      ai: saved.ai || null,
+    };
+  });
+
+  return { lockedWeeks: locked, latestWeek: latest, selectedWeek: selected, trend, breakdown, common, classesAttention, students };
+}
+
+async function exportEvaluation(db, weekSel) {
+  const ExcelJS = require('exceljs');
+  const ev = evaluationFor(db, weekSel);
+  const wb = new ExcelJS.Workbook();
+  const font = (bold) => ({ name: 'Times New Roman', size: 12, bold: Boolean(bold) });
+  const sheet = (name, widths, title, head) => {
+    const ws = wb.addWorksheet(name);
+    ws.columns = widths.map((width) => ({ width }));
+    const t = ws.addRow([title]);
+    t.font = { name: 'Times New Roman', size: 13, bold: true };
+    ws.mergeCells(1, 1, 1, widths.length);
+    const h = ws.addRow(head);
+    h.eachCell((c) => { c.font = font(true); });
+    return ws;
+  };
+  const addRows = (ws, rows) => rows.forEach((vals) => {
+    const r = ws.addRow(vals);
+    r.eachCell((c) => { c.font = font(false); c.alignment = { wrapText: true, vertical: 'top' }; });
+  });
+  const deltaTxt = (d) => (d == null ? '' : (d > 0 ? `+${d}` : String(d)));
+  const statusTxt = { 'chua-xu-ly': 'Chưa xử lý', 'dang-ho-tro': 'Đang hỗ trợ', 'da-on': 'Đã ổn' };
+
+  let ws = sheet('1 XU HUONG', [12, 16, 14, 20, 16, 16, 18, 14, 14],
+    'ĐÁNH GIÁ VÀ TỔNG HỢP — 1. XU HƯỚNG TOÀN TRƯỜNG THEO TUẦN ĐÃ KHOÁ',
+    ['Tuần', 'Lượt vi phạm', 'So tuần trước', 'Tỷ lệ/100 HS', 'So tuần trước', 'Tổng điểm trừ', 'So tuần trước', 'Vắng p chào cờ', 'Vắng kp chào cờ']);
+  addRows(ws, ev.trend.map((t) => [t.week, t.qty, deltaTxt(t.qtyDelta), t.rate, deltaTxt(t.rateDelta), t.points, deltaTxt(t.pointsDelta), t.p, t.kp]));
+  if (ev.breakdown) {
+    addRows(ws, [[], [`Tuần ${ev.breakdown.week} tách theo khối: khối 10: ${ev.breakdown.byKhoi['10'] || 0} lượt · khối 11: ${ev.breakdown.byKhoi['11'] || 0} lượt · khối 12: ${ev.breakdown.byKhoi['12'] || 0} lượt`],
+      [`Tuần ${ev.breakdown.week} tách theo nguồn: TNXK: ${ev.breakdown.bySource.TNXK} lượt · Sổ đầu bài: ${ev.breakdown.bySource.SDB} lượt`]]);
+  }
+
+  ws = sheet('2 LOI HAY GAP', [44, 14, 12, 16, 18, 14, 12, 18],
+    `ĐÁNH GIÁ VÀ TỔNG HỢP — 2. LỖI HAY GẶP (TUẦN ${ev.common.week ?? ''} VÀ LŨY KẾ)`,
+    ['Lỗi', `Lượt tuần ${ev.common.week ?? ''}`, 'Tỷ trọng %', 'So tuần trước', 'Khối tập trung', 'Lượt lũy kế', 'Tỷ trọng %', 'Khối tập trung']);
+  const cumById = new Map(ev.common.cumRows.map((r) => [r.violationId, r]));
+  const seen = new Set();
+  const commonRows = [];
+  for (const r of ev.common.weekRows) {
+    seen.add(r.violationId);
+    const c = cumById.get(r.violationId);
+    commonRows.push([r.name, r.qty, r.share, deltaTxt(r.delta), r.topKhoi ? `Khối ${r.topKhoi.khoi} (${r.topKhoi.qty})` : '',
+      c ? c.qty : 0, c ? c.share : 0, c && c.topKhoi ? `Khối ${c.topKhoi.khoi} (${c.topKhoi.qty})` : '']);
+  }
+  for (const c of ev.common.cumRows) {
+    if (seen.has(c.violationId)) continue;
+    commonRows.push([c.name, 0, 0, '', '', c.qty, c.share, c.topKhoi ? `Khối ${c.topKhoi.khoi} (${c.topKhoi.qty})` : '']);
+  }
+  addRows(ws, commonRows);
+
+  ws = sheet('3 LOP CAN CHU Y', [30, 12, 28, 16, 16, 16],
+    `ĐÁNH GIÁ VÀ TỔNG HỢP — 3. LỚP CẦN CHÚ Ý (TUẦN ${ev.classesAttention.week ?? ''})`,
+    ['Nhóm', 'Lớp', 'GVCN', 'Điểm tuần này', 'Điểm tuần trước', 'Biến động']);
+  addRows(ws, [
+    ...ev.classesAttention.dropped.map((r) => ['Tụt nhanh nhất', r.lop, r.gvcn, r.total, r.prevTotal, deltaTxt(r.delta)]),
+    ...ev.classesAttention.improved.map((r) => ['Tiến bộ nhất', r.lop, r.gvcn, r.total, r.prevTotal, deltaTxt(r.delta)]),
+    ...ev.classesAttention.prolonged.map((r) => ['Điểm trừ lũy kế cao', r.lop, r.gvcn, r.total, '', `${r.weeks} tuần đã khoá`]),
+  ]);
+
+  ws = sheet('4 HS CAN HO TRO', [12, 28, 26, 12, 14, 16, 18, 52, 52],
+    'ĐÁNH GIÁ VÀ TỔNG HỢP — 4. HỌC SINH CẦN HỖ TRỢ (VI PHẠM TỪ 3 LẦN)',
+    ['Lớp', 'GVCN', 'Học sinh', 'Số lần', 'Tuần gần nhất', 'Trạng thái', 'AI: mức ưu tiên', 'AI: dấu hiệu chính', 'AI: hướng xử lý cho GVCN']);
+  addRows(ws, ev.students.map((r) => [r.lop, r.gvcn, r.name, r.count, r.lastWeek, statusTxt[r.status] || r.status,
+    r.ai ? r.ai.priority : '', r.ai ? r.ai.signs : '', r.ai ? r.ai.actions : '']));
+  return wb.xlsx.writeBuffer();
 }
 
 // ---------- Xuất Excel ----------
@@ -2141,6 +2341,62 @@ const handler = async (req, res) => {
       if (p.startsWith('/api/admin/')) {
         if (!isAdmin && !isManager) {
           return send(res, 403, { error: 'Chỉ quản trị' });
+        }
+
+        // ----- Đánh giá và tổng hợp: CHỈ quản trị (manager đã bị chặn ở
+        // cổng perms phía trên, TNXK/GVCN cũng không vào được) -----
+        if (p.startsWith('/api/admin/evaluation')) {
+          if (!isAdmin) return send(res, 403, { error: 'Chỉ quản trị xem được tab Đánh giá và tổng hợp' });
+          if (p === '/api/admin/evaluation' && req.method === 'GET') {
+            return send(res, 200, evaluationFor(db, Number(url.searchParams.get('week')) || null));
+          }
+          if (p === '/api/admin/evaluation/export' && req.method === 'GET') {
+            const week = Number(url.searchParams.get('week')) || null;
+            const buf = await exportEvaluation(db, week);
+            const evWeek = evaluationFor(db, week).selectedWeek;
+            res.writeHead(200, {
+              'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+              'Content-Disposition': `attachment; filename="DANH_GIA_TONG_HOP_TUAN_${evWeek ?? ''}.xlsx"`,
+              'Content-Length': buf.length,
+            });
+            return res.end(buf);
+          }
+          if (p === '/api/admin/evaluation/status' && req.method === 'POST') {
+            const body = await readBody(req);
+            const lop = String(body.lop || '').trim();
+            const name = String(body.name || '').trim();
+            const status = String(body.status || '');
+            if (!lop || !name) return send(res, 400, { error: 'Thiếu lớp hoặc tên học sinh' });
+            if (!EVAL_STATUSES.includes(status)) return send(res, 400, { error: 'Trạng thái không hợp lệ' });
+            db.evaluationSupport = db.evaluationSupport || {};
+            const key = evalStudentKey(lop, name);
+            db.evaluationSupport[key] = { ...(db.evaluationSupport[key] || {}), status, updatedAt: new Date().toISOString() };
+            await saveDB(db);
+            return send(res, 200, { ok: true, status });
+          }
+          if (p === '/api/admin/evaluation/ai' && req.method === 'POST') {
+            const body = await readBody(req);
+            const lop = String(body.lop || '').trim();
+            const name = String(body.name || '').trim();
+            if (!lop || !name) return send(res, 400, { error: 'Thiếu lớp hoặc tên học sinh' });
+            if (!aiParse.configured) return send(res, 501, { error: 'AI chưa được cấu hình (thiếu GEMINI_API_KEY)' });
+            const ev = evaluationFor(db, Number(body.week) || null);
+            const student = ev.students.find((r) => r.lop === lop
+              && r.name.trim().toLowerCase().replace(/\s+/g, ' ') === name.toLowerCase().replace(/\s+/g, ' '));
+            if (!student) return send(res, 404, { error: 'Không thấy học sinh này trong danh sách cần hỗ trợ' });
+            try {
+              const ai = await aiParse.callGeminiStudentAnalysis({ student });
+              const saved = { ...ai, at: new Date().toISOString(), uptoWeek: ev.selectedWeek };
+              db.evaluationSupport = db.evaluationSupport || {};
+              const key = evalStudentKey(student.lop, student.name);
+              db.evaluationSupport[key] = { ...(db.evaluationSupport[key] || {}), ai: saved, updatedAt: saved.at };
+              await saveDB(db);
+              return send(res, 200, { ok: true, ai: saved });
+            } catch (e) {
+              return send(res, 502, { error: e.message || 'AI phân tích không thành công' });
+            }
+          }
+          return send(res, 404, { error: 'Không thấy endpoint đánh giá này' });
         }
 
         if (p === '/api/admin/users' && req.method === 'GET') {
