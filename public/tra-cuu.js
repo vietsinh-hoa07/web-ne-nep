@@ -239,6 +239,18 @@ document.addEventListener('DOMContentLoaded', async () => {
 (function () {
   const $id = (id) => document.getElementById(id);
   if (!$id('btnActOpen')) return;
+  const currentAct = () => (window._acts || []).find((x) => x.id === $id('actSelect').value);
+  // Hoạt động đã khoá: hiện rõ trạng thái, khóa ô số/tên và nút lưu;
+  // chọn hoạt động khác chưa khoá thì mở lại (25/12/2026).
+  const syncActClosed = () => {
+    const a = currentAct();
+    const closed = !!(a && a.closed);
+    if ($id('actClosed')) $id('actClosed').hidden = !closed;
+    ['actP', 'actKp', 'actNamesP', 'actNamesKp'].forEach((id) => { $id(id).disabled = closed; });
+    $id('btnActSave').disabled = closed;
+    $id('btnActSave').textContent = closed ? 'Đã khoá' : 'Lưu điểm danh';
+    return closed;
+  };
   $id('btnActOpen').addEventListener('click', async () => {
     $id('actOverlay').style.display = 'flex';
     $id('actErr2').textContent = ''; $id('actOk').textContent = '';
@@ -250,13 +262,18 @@ document.addEventListener('DOMContentLoaded', async () => {
       $id('actClass').innerHTML = '<option value="">Chọn lớp</option>' + (r.classes || []).map((c) => `<option>${c}</option>`).join('');
       window._acts = r.activities || [];
       const fill = () => {
-        const a = (window._acts || []).find((x) => x.id === $id('actSelect').value);
+        const a = currentAct();
         const rec = a && a.records && a.records[$id('actClass').value];
         $id('actP').value = rec ? rec.p : ''; $id('actKp').value = rec ? rec.kp : '';
         $id('actNamesP').value = rec ? (rec.namesP || '') : ''; $id('actNamesKp').value = rec ? (rec.namesKp || '') : '';
-        if (rec) $id('actOk').textContent = 'Lớp này đã điểm danh, sửa rồi lưu lại sẽ cập nhật.';
+        $id('actErr2').textContent = '';
+        const closed = syncActClosed();
+        $id('actOk').textContent = rec
+          ? (closed ? 'Lớp này đã điểm danh.' : 'Lớp này đã điểm danh, sửa rồi lưu lại sẽ cập nhật.')
+          : '';
       };
       $id('actSelect').onchange = fill; $id('actClass').onchange = fill;
+      fill();
     } catch { $id('actErr2').textContent = 'Không tải được danh sách hoạt động'; }
   });
   const countNames = (t) => t.split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean).length;
@@ -264,6 +281,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   $id('actNamesKp').addEventListener('input', () => { const n = countNames($id('actNamesKp').value); if (n) $id('actKp').value = n; });
   $id('btnCloseAct').addEventListener('click', () => { $id('actOverlay').style.display = 'none'; });
   $id('btnActSave').addEventListener('click', async () => {
+    if (syncActClosed()) { $id('actErr2').textContent = 'Hoạt động này đã khoá điểm danh'; return; }
     const btn = $id('btnActSave');
     // Chỉ cần đánh số vào ô vắng có phép (hoặc không phép) là lưu được:
     // ô còn lại để trống coi như 0, tên học sinh không bắt buộc (20/12/2026).
@@ -276,6 +294,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       $id('actOk').textContent = `Đã lưu vắng lớp ${r.lop}, lỗi trừ vào tuần ${r.week}.`;
       $id('actP').value = ''; $id('actKp').value = ''; $id('actNamesP').value = ''; $id('actNamesKp').value = '';
     } catch (e) { $id('actErr2').textContent = e.message; }
-    btn.disabled = false; btn.textContent = 'Lưu điểm danh';
+    syncActClosed();
   });
 })();
