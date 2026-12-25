@@ -686,7 +686,7 @@ function refreshDetailForm() {
   $('bonusBox').hidden = !(v && v.bonus);
   $('qtyRow').hidden = !!(v && v.bonus);
   // Ô Ghi chú chỉ hiện cho: vệ sinh không đạt, vi phạm giao thông, Lỗi khác, Điểm cộng, và Mục 1 nguồn SĐB — còn lại ẩn cho gọn
-  const showNote = !!(v && (v.bonus || v.manual || v.noName || v.id === 'vi-pham-giao-thong' || v.id === 've-sinh-khong-dat' || (v.muc === 1 && v.source === 'SDB')));
+  const showNote = !!(v && (v.bonus || v.manual || v.noName || v.id === 'vi-pham-giao-thong' || v.id === 'atgt-bien-ban-cong-an' || v.id === 've-sinh-khong-dat' || (v.muc === 1 && v.source === 'SDB')));
   $('noteRow').hidden = !showNote;
   if (!showNote && !state.editingId) $('noteInput').value = '';
   // Lỗi theo học sinh: Số lượng do web tự đếm theo tên nên khóa ô lại
@@ -1330,6 +1330,15 @@ function renderEvaluation(data) {
       <div id="evalAi-${i}">${r.ai ? evalAiHtml(r.ai) : ''}</div>
     </div>`).join('')
     : '<p class="muted">Chưa có học sinh nào vi phạm từ 3 lần trở lên.</p>';
+  // 5. Học sinh vi phạm lỗi nghiêm trọng
+  const sr = data.serious || { rows: [], byType: [], totalStudents: 0 };
+  $('evalSeriousMeta').textContent = `Lũy kế đến hết tuần ${sr.week ?? '–'} (chỉ tuần đã khoá): ${sr.totalStudents} học sinh · `
+    + (sr.byType || []).map((t) => `${t.name}: ${t.count} lượt`).join(' · ') + '.';
+  $('evalSerious').innerHTML = sr.rows.length
+    ? `<div class="tablewrap"><table><tr><th>Lớp</th><th style="min-width:200px">GVCN</th><th style="min-width:200px">Học sinh</th><th>Số lần</th><th style="min-width:340px">Chi tiết lỗi nghiêm trọng</th></tr>`
+      + sr.rows.map((r) => `<tr><td><strong>${esc(r.lop)}</strong></td><td>${esc(r.gvcn || '')}</td><td><strong>${esc(r.name)}</strong></td><td>${r.count}</td><td>${r.items.map((it) => `<strong>T${it.week}</strong> ${esc(it.name)}${it.note ? ` — ${esc(it.note)}` : ''}`).join('<br>')}</td></tr>`).join('')
+      + '</table></div>'
+    : '<p class="muted">Chưa có học sinh nào vi phạm lỗi nghiêm trọng.</p>';
   document.querySelectorAll('[data-eval-status]').forEach((b) => b.addEventListener('click', async () => {
     const [idx, status] = b.dataset.evalStatus.split('|');
     const stu = data.students[Number(idx)];
