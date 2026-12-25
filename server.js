@@ -1199,6 +1199,93 @@ const lockedWeeksOf = (db) => Object.keys(db.weeks || {})
   .filter((w) => db.weeks[w] && db.weeks[w].locked).map(Number).filter((n) => n > 0).sort((a, b) => a - b);
 const khoiOf = (lop) => String(lop || '').slice(0, 2);
 
+
+// Quét ghi chú phiếu KHÔNG thuộc mã nghiêm trọng (vd "Lỗi khác", dùng điện
+// thoại) để mục 5 liệt kê đủ lượt đánh nhau / hút-tàng trữ thuốc ghi trong
+// ghi chú (bạn chốt 25/12/2026). Chỉ liệt kê, không cộng điểm trừ thêm.
+// Tách theo từng cụm (ngăn bằng ; hoặc xuống dòng) để tên ở cụm khác
+// (vd "Phát mang theo bật lửa") không bị kéo vào lượt thuốc.
+function seriousHitsFromNote(e) {
+  const note = String(e.note || '').trim();
+  if (!note) return [];
+  const students = (Array.isArray(e.students) ? e.students : [])
+    .map((x) => String(x || '').trim()).filter((x) => /\p{L}/u.test(x));
+  const GENERIC = new Set(['học sinh', 'hs', 'em', 'bạn', 'lớp', 'tụ tập', 'tham gia', 'hút', 'tàng trữ', 'đánh nhau', 'thuốc', 'thuốc lá']);
+  const cleanTail = (t) => {
+    let out = String(t || '').replace(/\([^)]*\)/g, ' ').trim();
+    let prev;
+    do {
+      prev = out;
+      out = out.replace(/[\s,;:.\-–—]+$/u, '')
+        .replace(/\s+(tụ tập|tham gia|hút|tàng trữ|sử dụng|dùng|mua bán|mang theo|cầm|đánh|vụ|việc|vi phạm|lỗi|ghi nhận|phát hiện|bắt gặp|và|cùng|với|ở|tại|trong)$/iu, '')
+        .trim();
+    } while (out !== prev);
+    return out;
+  };
+  const parseNames = (text) => {
+    const out = [];
+    for (let part of String(text || '').split(/[,/]+|\s+và\s+/iu)) {
+      part = cleanTail(part)
+        .replace(/^(lỗi khác|ghi chú|học sinh|hs|em)\s*[:\-]?\s*/iu, '')
+        .replace(/^\d+\s*(học sinh|hs|em)?\s*/iu, '')
+        .replace(/\s+(nhà vệ sinh|lúc|ở|tại|trong|ngoài|trước|sau).*$/iu, '')
+        .trim();
+      if (!part || GENERIC.has(part.toLowerCase())) continue;
+      if (part.split(/\s+/).length > 4) continue;
+      if (!/^\p{L}+( \p{L}+)*$/u.test(part)) continue;
+      if (/(hút|tàng trữ|đánh nhau|thuốc|tụ tập|tham gia|vi phạm)/iu.test(part)) continue;
+      if (!out.some((x) => x.toLowerCase() === part.toLowerCase())) out.push(part);
+    }
+    return out;
+  };
+  const hits = [];
+  const clauses = note.split(/[;\n]+|(?<=[.!?])\s+/u).map((x) => x.trim()).filter(Boolean);
+  for (const clause of clauses) {
+    const low = clause.toLowerCase();
+    const types = [];
+    if (/đánh nhau|danh nhau/u.test(low)) types.push({ id: 'gay-go-danh-nhau', kw: /đánh nhau|danh nhau/iu });
+    if (/thuốc|thuoc|vape/u.test(low)) {
+      types.push(/điện tử|dien tu|vape/u.test(low)
+        ? { id: 'hut-thuoc-la-dien-tu', kw: /thuốc|thuoc|vape/iu }
+        : { id: 'hut-thuoc', kw: /thuốc|thuoc/iu });
+    }
+    for (const t of types) {
+      const m = clause.match(t.kw);
+      if (!m) continue;
+      const beforeKw = clause.slice(0, m.index);
+      if (/(không có|không phát hiện|chưa phát hiện|không ghi nhận)\s*$/iu.test(beforeKw.trim())) continue;
+      let names = [];
+      if (beforeKw.includes(':')) {
+        names = parseNames(beforeKw.split(':')[0]);
+      }
+      if (!names.length) names = parseNames(beforeKw.replace(/đánh nhau|danh nhau/giu, ' '));
+      if (!names.length) {
+        // "Hút thuốc: An, Bình" / "Đánh nhau gồm An, Bình"
+        const after = clause.slice(m.index + m[0].length).trim();
+        const am = after.match(/^(?:lá\s*)?(?:điện tử\s*)?[:\-–—]\s*(.+)$/iu) || after.match(/^(?:gồm|là)\s+(.+)$/iu);
+        if (am) names = parseNames(am[1]);
+      }
+      if (!names.length && students.length) {
+        // Tên ghi ở ô tên mà ghi chú chỉ mô tả lỗi: lấy tên xuất hiện
+        // trong cụm, không có tên nào xuất hiện thì lấy cả ô tên.
+        const inClause = students.filter((n) => low.includes(n.toLowerCase()));
+        names = inClause.length ? inClause : students;
+      }
+      let reps = 1;
+      if (!names.length) {
+        const nm = clause.match(/(\d+)\s*(học sinh|hs|em)\b/iu);
+        reps = nm ? Math.min(20, Math.max(1, Number(nm[1]) || 1)) : 1;
+        names = ['(chưa ghi tên)'];
+      }
+      for (const name of names) {
+        if (hits.some((h) => h.violationId === t.id && h.name.toLowerCase() === name.toLowerCase() && h.clause === clause)) continue;
+        hits.push({ violationId: t.id, name, reps: name === '(chưa ghi tên)' ? reps : 1, clause });
+      }
+    }
+  }
+  return hits;
+}
+
 function evaluationFor(db, weekSel) {
   const locked = lockedWeeksOf(db);
   const latest = locked.length ? locked[locked.length - 1] : null;
@@ -1327,20 +1414,31 @@ function evaluationFor(db, weekSel) {
   const seriousByKey = new Map(); const seriousByType = {};
   for (const id of SERIOUS_IDS) seriousByType[id] = { violationId: id, name: violName.get(id) || id, count: 0 };
   if (selected != null) {
+    const addSerious = (e, wk, violationId, name, note, reps) => {
+      const key = `${e.lop}|${name.toLowerCase().replace(/\s+/g, ' ')}`;
+      const cur = seriousByKey.get(key) || { lop: e.lop, gvcn: gvcnSerious.get(e.lop) || '', name, count: 0, items: [] };
+      for (let i = 0; i < (reps || 1); i += 1) {
+        cur.count += 1;
+        cur.items.push({ week: wk, violationId, name: violName.get(violationId) || violationId, note: note || '' });
+        if (seriousByType[violationId]) seriousByType[violationId].count += 1;
+      }
+      seriousByKey.set(key, cur);
+    };
     for (const e of db.entries) {
-      if (!seriousSet.has(e.violationId)) continue;
       const wk = Number(e.week);
       if (!locked.includes(wk) || wk > selected) continue;
-      let names = (Array.isArray(e.students) ? e.students : []).map((x) => String(x || '').trim()).filter((x) => /\p{L}/u.test(x));
-      if (!names.length) names = namesFromNote(e.note);
-      if (!names.length) names = ['(chưa ghi tên)'];
-      for (const name of names) {
-        const key = `${e.lop}|${name.toLowerCase().replace(/\s+/g, ' ')}`;
-        const cur = seriousByKey.get(key) || { lop: e.lop, gvcn: gvcnSerious.get(e.lop) || '', name, count: 0, items: [] };
-        cur.count += 1;
-        cur.items.push({ week: wk, violationId: e.violationId, name: violName.get(e.violationId) || e.violationId, note: e.note || '' });
-        seriousByKey.set(key, cur);
-        seriousByType[e.violationId].count += 1;
+      if (seriousSet.has(e.violationId)) {
+        // Phiếu đã đúng mã nghiêm trọng: không quét ghi chú lại, tránh trùng.
+        let names = (Array.isArray(e.students) ? e.students : []).map((x) => String(x || '').trim()).filter((x) => /\p{L}/u.test(x));
+        if (!names.length) names = namesFromNote(e.note);
+        if (!names.length) names = ['(chưa ghi tên)'];
+        for (const name of names) addSerious(e, wk, e.violationId, name, e.note || '', 1);
+      } else {
+        // "Lỗi khác"/phiếu khác ghi đánh nhau, thuốc trong ghi chú:
+        // liệt kê vào mục 5, không cộng điểm trừ thêm.
+        for (const hit of seriousHitsFromNote(e)) {
+          addSerious(e, wk, hit.violationId, hit.name, e.note || '', hit.reps);
+        }
       }
     }
   }
