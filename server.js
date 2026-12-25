@@ -1437,7 +1437,9 @@ function evaluationFor(db, weekSel) {
         // "Lỗi khác"/phiếu khác ghi đánh nhau, thuốc trong ghi chú:
         // liệt kê vào mục 5, không cộng điểm trừ thêm.
         for (const hit of seriousHitsFromNote(e)) {
-          addSerious(e, wk, hit.violationId, hit.name, e.note || '', hit.reps);
+          // Chi tiết chỉ hiện cụm chứa chữ đánh nhau/thuốc, không hiện
+          // cả ghi chú gộp lỗi khác (vd "không hoàn thành nhiệm vụ...").
+          addSerious(e, wk, hit.violationId, hit.name, hit.clause || '', hit.reps);
         }
       }
     }
