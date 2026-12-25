@@ -1319,7 +1319,37 @@ function evaluationFor(db, weekSel) {
     };
   });
 
-  return { lockedWeeks: locked, latestWeek: latest, selectedWeek: selected, trend, breakdown, common, classesAttention, students };
+  // 5. Học sinh vi phạm lỗi nghiêm trọng: liệt kê hết, lũy kế đến hết
+  // tuần chọn, chỉ tuần đã khoá (để xếp hạnh kiểm).
+  const SERIOUS_IDS = ['vi-pham-quy-che-thi', 'gay-go-danh-nhau', 'hut-thuoc', 'hut-thuoc-la-dien-tu', 'phao-no', 'atgt-bien-ban-cong-an'];
+  const seriousSet = new Set(SERIOUS_IDS);
+  const gvcnSerious = new Map(weekClasses(db, upto).map((c) => [c.lop, c.gvcn]));
+  const seriousByKey = new Map(); const seriousByType = {};
+  for (const id of SERIOUS_IDS) seriousByType[id] = { violationId: id, name: violName.get(id) || id, count: 0 };
+  if (selected != null) {
+    for (const e of db.entries) {
+      if (!seriousSet.has(e.violationId)) continue;
+      const wk = Number(e.week);
+      if (!locked.includes(wk) || wk > selected) continue;
+      let names = (Array.isArray(e.students) ? e.students : []).map((x) => String(x || '').trim()).filter((x) => /\p{L}/u.test(x));
+      if (!names.length) names = namesFromNote(e.note);
+      if (!names.length) names = ['(chưa ghi tên)'];
+      for (const name of names) {
+        const key = `${e.lop}|${name.toLowerCase().replace(/\s+/g, ' ')}`;
+        const cur = seriousByKey.get(key) || { lop: e.lop, gvcn: gvcnSerious.get(e.lop) || '', name, count: 0, items: [] };
+        cur.count += 1;
+        cur.items.push({ week: wk, violationId: e.violationId, name: violName.get(e.violationId) || e.violationId, note: e.note || '' });
+        seriousByKey.set(key, cur);
+        seriousByType[e.violationId].count += 1;
+      }
+    }
+  }
+  const seriousRows = [...seriousByKey.values()]
+    .map((r) => ({ ...r, items: r.items.sort((a, b) => a.week - b.week || a.name.localeCompare(b.name, 'vi')) }))
+    .sort((a, b) => a.lop.localeCompare(b.lop) || a.name.localeCompare(b.name, 'vi'));
+  const serious = { week: selected, totalStudents: seriousRows.filter((r) => r.name !== '(chưa ghi tên)').length, rows: seriousRows, byType: SERIOUS_IDS.map((id) => seriousByType[id]) };
+
+  return { lockedWeeks: locked, latestWeek: latest, selectedWeek: selected, trend, breakdown, common, classesAttention, students, serious };
 }
 
 async function exportEvaluation(db, weekSel) {
@@ -1385,6 +1415,15 @@ async function exportEvaluation(db, weekSel) {
     ['Lớp', 'GVCN', 'Học sinh', 'Số lần', 'Tuần gần nhất', 'Trạng thái', 'AI: mức ưu tiên', 'AI: dấu hiệu chính', 'AI: hướng xử lý cho GVCN']);
   addRows(ws, ev.students.map((r) => [r.lop, r.gvcn, r.name, r.count, r.lastWeek, statusTxt[r.status] || r.status,
     r.ai ? r.ai.priority : '', r.ai ? r.ai.signs : '', r.ai ? r.ai.actions : '']));
+
+  ws = sheet('5 LOI NGHIEM TRONG', [12, 28, 26, 16, 60],
+    `ĐÁNH GIÁ VÀ TỔNG HỢP — 5. HỌC SINH VI PHẠM LỖI NGHIÊM TRỌNG (LŨY KẾ ĐẾN HẾT TUẦN ${ev.serious.week ?? ''})`,
+    ['Lớp', 'GVCN', 'Học sinh', 'Số lần nghiêm trọng', 'Chi tiết lỗi (tuần — lỗi — ghi chú)']);
+  addRows(ws, [
+    [`Tổng số học sinh: ${ev.serious.totalStudents} · ` + ev.serious.byType.map((t) => `${t.name}: ${t.count} lượt`).join(' · ')],
+    ...ev.serious.rows.map((r) => [r.lop, r.gvcn, r.name, r.count,
+      r.items.map((it) => `Tuần ${it.week} — ${it.name}${it.note ? ` — ${it.note}` : ''}`).join('\n')]),
+  ]);
   return wb.xlsx.writeBuffer();
 }
 
